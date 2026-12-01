@@ -20,6 +20,7 @@ import { DashboardFollowUps } from '@/components/dashboard-follow-ups';
 import { DashboardMotionArticle, DashboardMotionSection } from '@/components/dashboard-motion-card';
 import { DashboardLifecycleWarnings } from '@/components/dashboard-lifecycle-warnings';
 import { DashboardPendingActions } from '@/components/dashboard-pending-actions';
+import { DashboardSharedSync } from '@/components/dashboard-shared-sync';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { getDailyReportForDate } from '@/lib/daily-reports';
@@ -29,6 +30,7 @@ import { getDashboardMetrics, getTeamGoalProgress, getTeamGoalTargets, type Metr
 import { getDashboardLifecycleWarnings } from '@/lib/dashboard-lifecycle-warnings';
 import { getDashboardPendingActions } from '@/lib/dashboard-pending-actions';
 import { processCrmLifecycleForPageRequest } from '@/lib/crm-lifecycle-page-request';
+import { getCrmBoardVersion } from '@/lib/crm-board-version';
 import { addImportedMetricTotals, getImportedMetricTotalsForExactRange } from '@/lib/metric-imports';
 import { getDashboardDataFetchWindow, getGoalPeriodWindow, getLocalDayWindow, selectDashboardWindow, type GoalPeriodWindow } from '@/lib/goal-periods';
 import { auxiliaryFunnelStages, mainFunnelStages, normalizeFunnelStage, stageLabels } from '@/lib/funnel';
@@ -63,7 +65,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const pendingActionsCutoff = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   const meetingReminderCutoff = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   await processCrmLifecycleForPageRequest(undefined, now);
-  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads] = await Promise.all([
+  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion] = await Promise.all([
     getCurrentUser(),
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
     getMemberProfiles(),
@@ -112,7 +114,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       },
       orderBy: [{ stageEnteredAt: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true, stage: true, stageEnteredAt: true, meetingAt: true, postFollowUpAt: true }
-    })
+    }),
+    getCrmBoardVersion()
   ]);
 
   const monthlyStartDay = settings?.monthlyStartDay ?? 1;
@@ -186,6 +189,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   ];
 
   return <section className="mx-auto max-w-[1480px] px-5 py-8 md:px-8 md:py-10 xl:px-10">
+    <DashboardSharedSync version={boardVersion} />
     <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Arvello</p>

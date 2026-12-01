@@ -24,6 +24,7 @@ type LeadCardProps = {
 export function LeadCard({ business, result, onApproached, onDiscard }: LeadCardProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLElement>(null);
+  const pendingApproachRequestId = useRef<string | null>(null);
   const [savedCrmHref, setSavedCrmHref] = useState<string | null>(null);
   const [savedCardHeight, setSavedCardHeight] = useState<string>();
   const [approachStatus, setApproachStatus] = useState<string | null>(null);
@@ -47,10 +48,12 @@ export function LeadCard({ business, result, onApproached, onDiscard }: LeadCard
     setError(null);
     setIsSaving(true);
     try {
+      const requestId = pendingApproachRequestId.current ?? crypto.randomUUID();
+      pendingApproachRequestId.current = requestId;
       const response = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ business, channel })
+        body: JSON.stringify({ business, channel, requestId })
       });
       const payload = (await response.json()) as { error?: string; href?: string; lead?: { id?: string } };
       let crmHref: string;
@@ -65,6 +68,7 @@ export function LeadCard({ business, result, onApproached, onDiscard }: LeadCard
       setSavedCardHeight(cardRef.current ? getComputedStyle(cardRef.current).height : undefined);
       setSavedCrmHref(crmHref);
       setApproachStatus(response.status === 409 ? 'Esta empresa já está no CRM.' : 'Abordagem salva no CRM.');
+      pendingApproachRequestId.current = null;
       setIsApproaching(false);
       onApproached?.(business.osmId, crmHref);
     } catch (requestError) {

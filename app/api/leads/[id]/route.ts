@@ -323,6 +323,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             ? `Lead reaberto para ${stage}.`
             : `Etapa alterada para ${stage}.`;
       await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type, note }) });
+      // A mudança para “Abordado” representa uma abordagem no funil. Quando
+      // o usuário já registrou canal e nota nesta mesma atualização, esse
+      // CONTACT detalhado abaixo é suficiente e evita contar duas vezes.
+      if (stage === 'CONTACTED' && lead.stage !== 'CONTACTED' && !(activityNote && activityChannel)) {
+        await tx.activity.create({ data: withCrmActivityActor(actor, {
+          leadId: id,
+          type: 'CONTACT',
+          channel: Channel.OTHER,
+          note: 'Abordagem registrada ao mover a empresa para Abordado.'
+        }) });
+      }
       if (lead.stage === 'WON' && stage !== 'WON') {
         await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'SALE_REVERSED', note: `Negócio reaberto para ${stage}; venda revertida.` }) });
       }

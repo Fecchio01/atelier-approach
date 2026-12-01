@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { getCurrentUser } from '@/lib/auth';
 import { createHumanCrmActor } from '@/lib/crm/actor';
-import { executeCrmCommand } from '@/lib/crm/commands';
+import { executeCrmCommand, withCrmActivityActor } from '@/lib/crm/commands';
 import { prisma } from '@/lib/db';
 import { normalizePublishedPhone, toWhatsAppHref } from '@/lib/contact-links';
 import { saveCandidateFeedback } from '@/lib/research/feedback';
@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const actor = createHumanCrmActor(user.id);
 
   try {
-    const result = await executeCrmCommand(prisma, actor, async (tx) => {
+    const result = await executeCrmCommand(prisma, actor, async (tx, actor) => {
       await tx.$queryRaw`SELECT "id" FROM "atelier"."ProspectCandidate" WHERE "id" = ${id} FOR UPDATE`;
       const candidate = await tx.prospectCandidate.findUnique({ where: { id } });
       if (!candidate) return { kind: 'not_found' as const };
@@ -63,6 +63,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         },
         select: { id: true }
       });
+      await tx.activity.create({ data: withCrmActivityActor(actor, {
+        leadId: lead.id,
+        type: 'CONTACT',
+        note: 'Empresa do Darwin adicionada ao funil na etapa Abordado.'
+      }) });
+      await tx.stageHistory.create({ data: {
+        leadId: lead.id,
+        actorId: actor.id,
+        fromStage: 'NEW',
+        toStage: 'CONTACTED'
+      } });
       await tx.prospectCandidate.update({ where: { id: candidate.id }, data: { leadId: lead.id, status: 'PROMOTED' } });
       await saveCandidateFeedback(tx, { candidateId: candidate.id, outcome: 'ACCEPTED', category: candidate.category, updatedById: user.id });
       return { kind: 'created' as const, leadId: lead.id };
