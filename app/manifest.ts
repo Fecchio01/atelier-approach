@@ -9,17 +9,17 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#f5f3eb',
+    background_color: '#070a0d',
     theme_color: '#0b100e',
     icons: [
       {
-        src: '/icons/arvelo-approach-192.png?v=5',
+        src: '/icons/arvelo-approach-192.png?v=6',
         sizes: '192x192',
         type: 'image/png',
         purpose: 'any'
       },
       {
-        src: '/icons/arvelo-approach-512.png?v=5',
+        src: '/icons/arvelo-approach-512.png?v=6',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'any'
