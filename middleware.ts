@@ -17,7 +17,9 @@ export default auth((request) => {
   const isMessagingWebhook = pathname === '/api/webhooks/messaging';
   const isPublicBrandAsset = pathname.startsWith('/brand/');
   const isPublicDarwinAsset = pathname === '/darwin/darwin-v8-mascot.glb';
-  const isPublicPwaAsset = pathname === '/manifest.webmanifest' || pathname.startsWith('/icons/');
+  const isPublicPwaAsset = pathname === '/manifest.webmanifest'
+    || pathname === '/manifest-v7.webmanifest'
+    || pathname.startsWith('/icons/');
 
   if (pathname === '/login' || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset) {
     return NextResponse.next();
