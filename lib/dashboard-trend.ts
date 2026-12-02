@@ -87,7 +87,7 @@ export function getDashboardTrend(leads: MetricLead[], range: DashboardRange, pe
   if (!buckets.length) return [];
 
   for (const lead of leads) {
-    for (const event of getApproachEvents(lead.activities, lead.stageHistory)) {
+    for (const event of getApproachEvents(lead.activities, lead.stageHistory, lead.candidatePromotion)) {
       const bucket = bucketFor(buckets, event.createdAt);
       if (bucket) bucket.approaches += 1;
     }

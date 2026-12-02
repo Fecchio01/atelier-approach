@@ -86,7 +86,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     },
     orderBy: { periodStart: 'desc' }
     }),
-    prisma.lead.findMany({ select: { id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true, _count: { select: { saleEvents: true } } } }),
+    prisma.lead.findMany({ select: {
+      id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true, syncedAt: true,
+      _count: { select: { saleEvents: true } },
+      prospectCandidate: { select: { feedback: { select: { outcome: true, updatedById: true, updatedAt: true } } } }
+    } }),
     prisma.activity.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, type: true, createdAt: true, note: true }, orderBy: { createdAt: 'asc' } }),
     prisma.stageHistory.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, fromStage: true, toStage: true, createdAt: true } }),
     prisma.saleEvent.findMany({ where: { occurredAt: { gte: fetchWindow.from, lt: fetchWindow.to }, reversedAt: null }, select: { leadId: true, actorId: true, saleValue: true, mrr: true, occurredAt: true } }),
@@ -152,6 +156,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const metricLeads: MetricLead[] = leads.map((lead) => ({
     ...lead,
     hasSaleHistory: lead._count?.saleEvents > 0,
+    candidatePromotion: lead.prospectCandidate?.feedback ? {
+      outcome: lead.prospectCandidate.feedback.outcome,
+      actorId: lead.prospectCandidate.feedback.updatedById,
+      updatedAt: lead.prospectCandidate.feedback.updatedAt,
+      leadSyncedAt: lead.syncedAt
+    } : null,
     activities: (activitiesByLead.get(lead.id) ?? []).map(({ actorId, type, createdAt, note }) => ({ actorId, type, createdAt, note })),
     stageHistory: historyByLead.get(lead.id) ?? [],
     saleEvents: salesByLead.get(lead.id) ?? [],

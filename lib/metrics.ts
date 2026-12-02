@@ -30,6 +30,7 @@ export type MetricLead = {
   wonById?: string | null;
   activities: MetricActivity[];
   stageHistory?: MetricStageEvent[];
+  candidatePromotion?: { outcome: string; actorId: string | null; updatedAt: Date; leadSyncedAt: Date | null } | null;
   saleEvents?: MetricSaleEvent[];
   hasSaleHistory?: boolean;
   followUps: MetricFollowUp[];
@@ -114,7 +115,7 @@ function resultsFor(leads: MetricLead[], range: DashboardRange) {
   let proposalsSent = 0;
   for (const lead of leads) {
     followUpsCompleted += lead.followUps.filter((followUp) => followUp.state === 'COMPLETED' && followUp.completedAt && inRange(followUp.completedAt, range)).length;
-    for (const event of getApproachEvents(lead.activities, lead.stageHistory)) {
+    for (const event of getApproachEvents(lead.activities, lead.stageHistory, lead.candidatePromotion)) {
       if (inRange(event.createdAt, range)) member(event.actorId).approaches += 1;
     }
     const history = lead.stageHistory?.length ? lead.stageHistory : (lead.activities ?? []).flatMap((activity) => {
