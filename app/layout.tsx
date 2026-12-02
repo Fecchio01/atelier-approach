@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: '/icons/arvelo-approach-apple.png?v=7', sizes: '180x180', type: 'image/png' }]
   },
-  manifest: '/manifest.webmanifest?v=7',
+  manifest: null,
   appleWebApp: {
     capable: true,
     title: 'Arvelo Approach',
@@ -28,6 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR">
       <head>
+        <link rel="manifest" href="/manifest.webmanifest?v=7" />
         <link rel="apple-touch-startup-image" href="/launch/ios-390x844.png?v=7" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/launch/ios-393x852.png?v=7" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/launch/ios-402x874.png?v=7" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
