@@ -88,7 +88,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     }),
     prisma.lead.findMany({ select: { id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true, _count: { select: { saleEvents: true } } } }),
     prisma.activity.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, type: true, createdAt: true, note: true }, orderBy: { createdAt: 'asc' } }),
-    prisma.stageHistory.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, toStage: true, createdAt: true } }),
+    prisma.stageHistory.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, fromStage: true, toStage: true, createdAt: true } }),
     prisma.saleEvent.findMany({ where: { occurredAt: { gte: fetchWindow.from, lt: fetchWindow.to }, reversedAt: null }, select: { leadId: true, actorId: true, saleValue: true, mrr: true, occurredAt: true } }),
     prisma.followUp.findMany({
       where: { OR: [

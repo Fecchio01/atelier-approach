@@ -1,6 +1,7 @@
 import type { DashboardRange, MetricLead, MetricStageEvent } from './metrics';
 import { isInterestStage } from './funnel';
 import { getLocalDayWindow } from './goal-periods';
+import { getApproachEvents } from './approach-events';
 
 export type DashboardTrendPeriod = 'day' | 'week' | 'month';
 export type DashboardTrendPoint = { label: string; approaches: number; interests: number };
@@ -86,9 +87,8 @@ export function getDashboardTrend(leads: MetricLead[], range: DashboardRange, pe
   if (!buckets.length) return [];
 
   for (const lead of leads) {
-    for (const activity of lead.activities) {
-      if (activity.type && activity.type !== 'CONTACT') continue;
-      const bucket = bucketFor(buckets, activity.createdAt);
+    for (const event of getApproachEvents(lead.activities, lead.stageHistory)) {
+      const bucket = bucketFor(buckets, event.createdAt);
       if (bucket) bucket.approaches += 1;
     }
 

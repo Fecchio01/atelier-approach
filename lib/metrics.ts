@@ -4,9 +4,10 @@ import { isInterestStage, isMeetingStage } from './funnel';
 import { getLocalDayWindow, isSameLocalDay, type GoalPeriodWindow } from './goal-periods';
 import type { CustomGoalMetric } from './custom-goals';
 import { addImportedMetricTotals, getImportedMetricTotalsForExactRange } from './metric-imports';
+import { getApproachEvents } from './approach-events';
 
 export type MetricActivity = { actorId: string; type?: ActivityType; createdAt: Date; note?: string };
-export type MetricStageEvent = { actorId: string; toStage: LeadStage; createdAt: Date };
+export type MetricStageEvent = { actorId: string; fromStage?: LeadStage | null; toStage: LeadStage; createdAt: Date };
 export type MetricSaleEvent = { actorId: string; saleValue: MetricNumber; mrr: MetricNumber; occurredAt: Date; reversedAt?: Date | null };
 
 export type MetricFollowUp = {
@@ -113,8 +114,8 @@ function resultsFor(leads: MetricLead[], range: DashboardRange) {
   let proposalsSent = 0;
   for (const lead of leads) {
     followUpsCompleted += lead.followUps.filter((followUp) => followUp.state === 'COMPLETED' && followUp.completedAt && inRange(followUp.completedAt, range)).length;
-    for (const activity of lead.activities) {
-      if ((activity.type === 'CONTACT' || !activity.type) && inRange(activity.createdAt, range)) member(activity.actorId).approaches += 1;
+    for (const event of getApproachEvents(lead.activities, lead.stageHistory)) {
+      if (inRange(event.createdAt, range)) member(event.actorId).approaches += 1;
     }
     const history = lead.stageHistory?.length ? lead.stageHistory : (lead.activities ?? []).flatMap((activity) => {
       if (activity.type && activity.type !== 'STAGE_CHANGE') return [];
