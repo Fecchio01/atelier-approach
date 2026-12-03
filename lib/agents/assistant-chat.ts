@@ -28,7 +28,8 @@ export type AssistantChatSources = {
   reportTo: string | null;
   reportAvailable: boolean;
   engine: 'GEMINI' | 'LOCAL';
-  lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean } | null;
+  fallbackReason?: 'NOT_CONFIGURED' | 'TIMEOUT' | 'REQUEST_ERROR' | 'EMPTY_RESPONSE';
+  lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean; hasPhone: boolean } | null;
 };
 
 type ChatContext = {
@@ -45,7 +46,7 @@ export async function answerAssistantChat(
   const goalRequest = detectGoalWriteRequest(message);
   if (goalRequest) {
     if (!goalRequest.kinds.length) {
-      const context = await loadAssistantContext(message, leadId);
+      const context = await loadAssistantContext(message, leadId, conversation);
       return {
         reply: 'Posso salvar as metas semanais, mensais ou as duas na página Metas. Abordagens são calculadas pelo limite diário de prospecção e pelos dias úteis do ciclo; os outros indicadores usam o histórico disponível.',
         sources: { ...context.sources, engine: 'LOCAL' }
@@ -57,26 +58,31 @@ export async function answerAssistantChat(
       refreshTargets: true,
       overrides: goalRequest.overrides[kind]
     })));
-    const context = await loadAssistantContext(message, leadId);
+    const context = await loadAssistantContext(message, leadId, conversation);
     return {
       reply: formatGoalWriteReply(results, context.data.goals),
       sources: { ...context.sources, engine: 'LOCAL' }
     };
   }
 
-  const context = await loadAssistantContext(message, leadId);
-  if (context.sources.lead && /rascunh|mensagem|abord|contat|falar com/.test(message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR'))) {
-    const outreach = await generateApproachDraft(message, context.data, conversation);
+  const context = await loadAssistantContext(message, leadId, conversation);
+  if (context.sources.lead && isExplicitApproachDraftRequest(message)) {
+    const { draft: outreach, fallbackReason } = await generateApproachDraft(message, context.data, conversation);
     return {
       reply: outreach
         ? `Rascunho personalizado para ${context.sources.lead.name}. ${outreach.rationale} Edite e copie quando estiver pronto; Darwin não envia mensagens.`
-        : `Preparei uma versão curta para ${context.sources.lead.name} com as informações disponíveis. Acrescente um detalhe específico da empresa para deixá-la mais pessoal. O texto é editável; Darwin não envia mensagens.`,
+        : `Deixei um texto inicial editável para ${context.sources.lead.name}. O cadastro só confirma nome e etapa, então confira e personalize antes de usar; Darwin não envia mensagens.`,
       draftText: outreach?.message ?? buildLocalApproachDraft(message, context.data),
-      sources: { ...context.sources, engine: outreach ? 'GEMINI' : 'LOCAL' }
+      sources: {
+        ...context.sources,
+        engine: outreach ? 'GEMINI' : 'LOCAL',
+        ...(!outreach && fallbackReason ? { fallbackReason } : {})
+      }
     };
   }
   let reply = context.localReply;
   let engine: AssistantChatSources['engine'] = 'LOCAL';
+  let fallbackReason: AssistantChatSources['fallbackReason'] = 'NOT_CONFIGURED';
 
   if (isGeminiFreeTierConfigured()) {
     try {
@@ -84,13 +90,40 @@ export async function answerAssistantChat(
       if (generated.trim()) {
         reply = generated.trim().slice(0, 1_800);
         engine = 'GEMINI';
+        fallbackReason = undefined;
+      } else {
+        fallbackReason = 'EMPTY_RESPONSE';
       }
-    } catch {
-      console.warn('[agents/chat] Gemini unavailable; using local answer.');
+    } catch (error) {
+      fallbackReason = getGeminiFallbackReason(error);
+      console.warn(`[agents/chat] Gemini ${fallbackReason.toLocaleLowerCase('en-US')}; using local answer.`);
     }
   }
 
-  return { reply, sources: { ...context.sources, engine } };
+  return { reply, sources: { ...context.sources, engine, ...(engine === 'LOCAL' ? { fallbackReason } : {}) } };
+}
+
+function isExplicitApproachDraftRequest(message: string) {
+  const normalized = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ').trim();
+  const output = /\b(?:rascunho|mensagem|abordagem|texto)\b/;
+  const directCommand = /^(?:(?:darwin|por favor)\s*[,!:]?\s*)*(?:(?:pode|poderia)\s+)?(?:faz|faca|fazer|escreve|escrever|redige|redigir|prepare|preparar|crie|criar|monte|montar|gere|gerar|elabore|elaborar)\b/;
+  const directRequest = /\b(?:quero|queria|gostaria)(?:\s+de)?\s+(?:(?:um|uma|o|a)\s+)?(?:rascunho|mensagem|abordagem|texto)\b/;
+  const delegatedCommand = /\b(?:quero|queria|gostaria)\s+que\s+(?:(?:voce|vc)\s+)?(?:faca|escreva|redija|prepare|crie|monte|gere|elabore)\b/;
+  const helpRequest = /\bme ajuda(?:r)?\s+(?:a\s+)?(?:escrever|redigir|preparar|criar|montar)\b/;
+  return (directCommand.test(normalized) && output.test(normalized))
+    || (delegatedCommand.test(normalized) && output.test(normalized))
+    || directRequest.test(normalized)
+    || helpRequest.test(normalized);
+}
+
+function isExplicitNextStepQuestion(message: string) {
+  return /\b(?:e agora|o que (?:eu )?(?:faco|fazemos) agora|que (?:eu )?(?:faco|fazemos) agora|qual (?:e )?(?:o )?proximo passo|o que voce sugere|como devo (?:agir|seguir)|qual a proxima acao)\b/.test(message);
+}
+
+function getGeminiFallbackReason(error: unknown): 'TIMEOUT' | 'REQUEST_ERROR' {
+  const name = error instanceof Error ? error.name : '';
+  const message = error instanceof Error ? error.message : '';
+  return /timeout|timed out|deadline|abort/i.test(`${name} ${message}`) ? 'TIMEOUT' : 'REQUEST_ERROR';
 }
 
 type GoalPeriod = 'WEEKLY' | 'MONTHLY';
@@ -255,7 +288,11 @@ function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
   return periods.join(' ');
 }
 
-async function loadAssistantContext(message: string, leadId?: string): Promise<ChatContext> {
+async function loadAssistantContext(
+  message: string,
+  leadId?: string,
+  conversation: Array<{ role: 'user' | 'assistant'; text: string }> = []
+): Promise<ChatContext> {
   const now = new Date();
   const researchDate = getSaoPauloDateKey(now);
   const preparedAt = now.toISOString();
@@ -323,7 +360,8 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
     stage: leadRecord.stage,
     hasWebsite: Boolean(leadRecord.website),
     hasInstagram: Boolean(leadRecord.instagram),
-    hasWhatsapp: Boolean(leadRecord.whatsapp)
+    hasWhatsapp: Boolean(leadRecord.whatsapp),
+    hasPhone: Boolean(leadRecord.phone)
   } : null;
   const campaign = campaignResult.campaign;
   const research = campaign ? {
@@ -389,7 +427,7 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
     } : null,
     goals: goals as Record<string, { targets: Record<string, number | null>; customGoals: Array<{ name: string; target: number; unit: string }> }> | null,
     lead
-  });
+  }, conversation);
   return {
     sources: {
       preparedAt,
@@ -440,10 +478,10 @@ async function generateApproachDraft(
   message: string,
   data: Record<string, unknown>,
   conversation: Array<{ role: 'user' | 'assistant'; text: string }>
-): Promise<z.infer<typeof approachDraftSchema> | null> {
-  if (!isGeminiFreeTierConfigured()) return null;
+): Promise<{ draft: z.infer<typeof approachDraftSchema> | null; fallbackReason?: AssistantChatSources['fallbackReason'] }> {
+  if (!isGeminiFreeTierConfigured()) return { draft: null, fallbackReason: 'NOT_CONFIGURED' };
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { draft: null, fallbackReason: 'NOT_CONFIGURED' };
 
   try {
     const google = createGoogle({ apiKey });
@@ -472,10 +510,11 @@ async function generateApproachDraft(
       maxRetries: 0,
       timeout: { totalMs: 12_000 }
     });
-    return approachDraftSchema.parse(result.output);
-  } catch {
-    console.warn('[agents/chat] Could not generate contextual outreach draft; using local fallback.');
-    return null;
+    return { draft: approachDraftSchema.parse(result.output) };
+  } catch (error) {
+    const fallbackReason = getGeminiFallbackReason(error);
+    console.warn(`[agents/chat] Draft generation ${fallbackReason.toLocaleLowerCase('en-US')}; using local draft.`);
+    return { draft: null, fallbackReason };
   }
 }
 
@@ -518,8 +557,11 @@ function buildLocalReply(message: string, input: {
   automation: { enabled: boolean; paused: boolean; scheduledTime: string } | null;
   goals: Record<string, { targets: Record<string, number | null>; customGoals: Array<{ name: string; target: number; unit: string }> }> | null;
   lead: AssistantChatSources['lead'];
-}) {
+}, conversation: Array<{ role: 'user' | 'assistant'; text: string }> = []) {
   const lowerMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+  const previousAssistantText = conversation.filter((entry) => entry.role === 'assistant').at(-1)?.text.trim();
+  const previousAssistantReply = previousAssistantText?.match(/\bRascunho atual:\s*([\s\S]*)$/)?.[1].trim() || previousAssistantText;
+  const previousUserMessage = conversation.filter((entry) => entry.role === 'user').at(-1)?.text.trim() ?? '';
   const now = new Date();
   const today = getSaoPauloDateKey(now);
   const currentHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(now));
@@ -536,10 +578,30 @@ function buildLocalReply(message: string, input: {
           : `Não há uma campanha da pesquisa autônoma registrada para hoje (${today}); a execução pode não ter iniciado.`;
   const weekly = input.weekly;
   const lead = input.lead;
+  if (/\b(?:versao|mais curta|mais curto|mais breve|menor|resuma|resumir|encurte|encurtar|reduza|reduzir)\b/.test(lowerMessage)) {
+    if (!previousAssistantReply) return 'Ainda não tenho uma resposta anterior nesta conversa para resumir.';
+    const firstSentence = previousAssistantReply.match(/^.{1,320}?(?:[.!?](?:\s|$)|$)/u)?.[0]?.trim() || previousAssistantReply.slice(0, 240).trim();
+    const compact = firstSentence.length > 120 ? `${firstSentence.slice(0, 117).trimEnd()}…` : firstSentence;
+    return `Versão curta: ${compact}`;
+  }
+  const asksNext = isExplicitNextStepQuestion(lowerMessage) || /\be (?:depois|em seguida)\b/.test(lowerMessage);
+  if (asksNext && !lead) {
+    const recentContext = `${previousUserMessage} ${previousAssistantReply ?? ''}`.toLocaleLowerCase('pt-BR');
+    if (/follow.?up|retorno/.test(recentContext)) {
+      if (!input.reportAvailable || !weekly) return 'Não consegui consultar os follow-ups agora. Abra o CRM ou me diga qual empresa está em contexto para eu orientar o próximo passo.';
+      if (weekly.followUpsOverdue > 0) {
+        return `Comece pelos ${weekly.followUpsOverdue} follow-up${weekly.followUpsOverdue === 1 ? '' : 's'} atrasado${weekly.followUpsOverdue === 1 ? '' : 's'}; há ${weekly.followUpsPending} pendente${weekly.followUpsPending === 1 ? '' : 's'} no período. Registre cada retorno e a próxima data combinada.`;
+      }
+      if (weekly.followUpsPending > 0) return `Há ${weekly.followUpsPending} follow-up${weekly.followUpsPending === 1 ? '' : 's'} pendente${weekly.followUpsPending === 1 ? '' : 's'}. Revise as datas no CRM e conclua cada retorno após registrar a resposta.`;
+      return 'O relatório não mostra follow-ups pendentes neste período. Se você está falando de uma empresa específica, abra o chat pelo card dela para eu consultar a etapa e o histórico.';
+    }
+    if (previousAssistantReply) return `Sobre o que estávamos vendo: ${previousAssistantReply}`;
+    return 'Não tenho uma empresa ou assunto específico em contexto. Quer que eu olhe um lead do CRM ou os números da semana?';
+  }
   if (lead) {
     const channels = [lead.hasWhatsapp ? 'WhatsApp cadastrado' : null, lead.hasInstagram ? 'Instagram cadastrado' : null, lead.hasWebsite ? 'site cadastrado' : null].filter(Boolean);
     const stageLabel = leadStageLabel(lead.stage);
-    if (/proxim|proximo|passo|faco|fazer|sugest/.test(lowerMessage)) {
+    if (asksNext) {
       const nextStep: Record<string, string> = {
         NEW: 'Confira os dados e escolha um canal de primeiro contato.',
         CONTACTED: 'Registre o retorno combinado ou programe um follow-up se ainda não respondeu.',
@@ -553,10 +615,31 @@ function buildLocalReply(message: string, input: {
       };
       return `Para ${lead.name}, na etapa “${stageLabel}”: ${nextStep[lead.stage] ?? 'Revise o histórico e combine um próximo passo com data.'} É uma sugestão baseada apenas na etapa atual; confira o histórico antes de agir.`;
     }
-    return `${lead.name}${lead.category ? ` · ${lead.category}` : ''} está na etapa “${stageLabel}”. ${channels.length ? `Há ${channels.join(', ')}.` : 'Não há canais digitais cadastrados.'} Posso preparar um rascunho de abordagem ou sugerir um próximo passo. Só tenho acesso aos dados cadastrais básicos desta empresa.`;
+    if (/\bwhatsapp\b/.test(lowerMessage)) return lead.hasWhatsapp ? `O cadastro de ${lead.name} tem um WhatsApp informado.` : `Não há WhatsApp cadastrado para ${lead.name}.`;
+    if (/\binstagram\b/.test(lowerMessage)) return lead.hasInstagram ? `O cadastro de ${lead.name} tem um Instagram informado.` : `Não há Instagram cadastrado para ${lead.name}.`;
+    if (/\b(?:telefone|numero|ligar)\b/.test(lowerMessage)) return lead.hasPhone ? `O cadastro de ${lead.name} tem um telefone informado.` : `Não há telefone cadastrado para ${lead.name}.`;
+    if (/\b(?:endereco|localizacao)\b/.test(lowerMessage)) return `O endereço não está incluído nos dados consultados de ${lead.name}; o contexto atual traz nome, segmento, etapa e disponibilidade de canais.`;
+    if (/\b(?:empresa|lead|dados|cadastro|segmento|etapa|canal|contato)\b/.test(lowerMessage)) {
+      return `${lead.name}${lead.category ? ` · ${lead.category}` : ''} está na etapa “${stageLabel}”. ${channels.length ? `Há ${channels.join(', ')}.` : 'Não há canais digitais cadastrados.'} Estes são os dados disponíveis no CRM; não consultei fontes externas.`;
+    }
+    if (/\b(?:erro|mensagem|problema|aviso|tela)\b/.test(lowerMessage)) {
+      return `Não há detalhes desse erro no cadastro de ${lead.name}. Cole o texto exato ou envie um print da tela para eu analisar; só o cadastro da empresa não mostra essa mensagem.`;
+    }
+    if (/\b(?:abord|prospecc|falar com|contatar)\b/.test(lowerMessage)) {
+      return 'Posso ajudar a pensar na abordagem, mas ainda não sei qual objetivo ou canal você quer usar. Se quiser que eu escreva o texto, peça um rascunho explicitamente.';
+    }
+    return `Não encontrei essa resposta nos dados de ${lead.name}. Tenho nome, segmento, etapa e canais cadastrados; diga qual deles você quer consultar ou abra o histórico no CRM.`;
   }
   if (/empresa|lead|conta|oportunidade/.test(lowerMessage) && !input.lead) {
     return 'Para analisar uma empresa específica, abra o chat pelo card dela no CRM ou na fila de próximas ações. Assim consulto o cadastro certo sem adivinhar qual empresa você quis dizer.';
+  }
+  if (/follow.?up|retorno/.test(lowerMessage) && /quant|total|pendente|atrasad|conclu/.test(lowerMessage)) {
+    if (!input.reportAvailable || !weekly) return 'Não consegui consultar a contagem de follow-ups do período atual, então não vou estimar os números.';
+    return `No relatório semanal há ${weekly.followUpsPending} follow-up${weekly.followUpsPending === 1 ? '' : 's'} pendente${weekly.followUpsPending === 1 ? '' : 's'}, ${weekly.followUpsOverdue} atrasado${weekly.followUpsOverdue === 1 ? '' : 's'} e ${weekly.followUpsCompleted} concluído${weekly.followUpsCompleted === 1 ? '' : 's'}.`;
+  }
+  if (/abord/.test(lowerMessage) && /quant|total|registro|registrad/.test(lowerMessage)) {
+    if (!input.reportAvailable || !weekly) return 'Não consegui consultar a contagem de abordagens do período atual, então não vou estimar o total.';
+    return `No relatório semanal foram registradas ${weekly.approaches} abordagens.`;
   }
   const report = input.reportAvailable && weekly
     ? `No relatório semanal: ${weekly.approaches} abordagens, ${weekly.wins} vendas e conversão de ${weekly.conversionPercent ?? 'não informada'}%; ${weekly.followUpsPending} follow-ups pendentes, ${weekly.followUpsCompleted} concluídos e ${weekly.followUpsOverdue} atrasados.`

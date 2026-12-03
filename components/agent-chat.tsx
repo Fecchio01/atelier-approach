@@ -17,7 +17,8 @@ type ChatSources = {
   reportTo: string | null;
   reportAvailable: boolean;
   engine: 'GEMINI' | 'LOCAL';
-  lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean } | null;
+  fallbackReason?: 'NOT_CONFIGURED' | 'TIMEOUT' | 'REQUEST_ERROR' | 'EMPTY_RESPONSE';
+  lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean; hasPhone: boolean } | null;
 };
 
 type Message = { id: string; role: 'user' | 'assistant'; text: string; draftText?: string; sources?: ChatSources };
@@ -113,7 +114,10 @@ export function AgentChat() {
         body: JSON.stringify({
           message,
           ...(selectedLead ? { leadId: selectedLead.id } : {}),
-          conversation: messages.slice(-6).map(({ role, text }) => ({ role, text }))
+          conversation: messages.slice(-6).map(({ role, text, draftText }) => ({
+            role,
+            text: (draftText ? `${text}\nRascunho atual: ${draftText}` : text).slice(0, 500)
+          }))
         }),
         signal: controller.signal
       });
@@ -256,7 +260,14 @@ function SourceNote({ sources }: { sources: ChatSources }) {
     : sources.researchStatus
       ? `pesquisa Overture ${date(`${sources.researchDate}T12:00:00-03:00`)} · ${sources.researchCandidates} candidatas`
       : `pesquisa Overture sem registro em ${date(`${sources.researchDate}T12:00:00-03:00`)} · prevista às ${sources.scheduledTime}`;
-  return <p className="mt-3 border-t border-white/[0.07] pt-2 text-xs leading-4 text-white/50">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${leadStageLabel(sources.lead.stage)}` : research} · {reportRange} · consultado às {time} · {sources.engine === 'GEMINI' ? 'Gemini (faixa gratuita)' : 'resposta local'}</p>;
+  const engineLabel = sources.engine === 'GEMINI'
+    ? 'Gemini (faixa gratuita)'
+    : sources.fallbackReason === 'NOT_CONFIGURED' ? 'resposta local · Gemini não configurado'
+      : sources.fallbackReason === 'TIMEOUT' ? 'resposta local · tempo do Gemini esgotado'
+        : sources.fallbackReason === 'REQUEST_ERROR' ? 'resposta local · Gemini indisponível'
+          : sources.fallbackReason === 'EMPTY_RESPONSE' ? 'resposta local · Gemini sem resposta'
+            : 'resposta local';
+  return <p className="mt-3 border-t border-white/[0.07] pt-2 text-xs leading-4 text-white/50">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${leadStageLabel(sources.lead.stage)}` : research} · {reportRange} · consultado às {time} · {engineLabel}</p>;
 }
 
 function leadStageLabel(stage: string) {
