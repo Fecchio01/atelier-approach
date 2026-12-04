@@ -97,6 +97,34 @@ describe('Darwin chat route and local reply', () => {
     expect(mocks.prisma.researchCampaign.findUnique).not.toHaveBeenCalled();
   });
 
+  test('routes casual conversation through Gemini when the free-tier model is configured', async () => {
+    process.env.CHAT_TEST_GEMINI = 'true';
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY = 'test-key';
+    mocks.generateText.mockResolvedValue({ text: 'Estou bem, obrigado! Como posso ajudar você hoje?' });
+
+    const response = await post({ message: 'você está bem?' });
+    const body = await response.json();
+    const prompt = mocks.generateText.mock.calls[0]?.[0]?.prompt;
+
+    expect(response.status).toBe(200);
+    expect(body.reply).toBe('Estou bem, obrigado! Como posso ajudar você hoje?');
+    expect(body.sources.engine).toBe('GEMINI');
+    expect(body.sources.showDetails).toBe(false);
+    expect(prompt).toContain('interactionType');
+    expect(prompt).not.toContain('45 abordagens');
+    expect(mocks.buildReport).not.toHaveBeenCalled();
+  });
+
+  test('answers “você está bem?” briefly without model or CRM data when Gemini is unavailable', async () => {
+    const response = await post({ message: 'você está bem?' });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.reply).toBe('Estou bem, obrigado por perguntar! Como posso ajudar?');
+    expect(body.sources.engine).toBe('LOCAL');
+    expect(mocks.buildReport).not.toHaveBeenCalled();
+  });
+
   test('keeps a greeting attached to a real question and routes the question normally', async () => {
     const response = await post({ message: 'Oi, quantas abordagens tivemos nesta semana?' });
     const body = await response.json();

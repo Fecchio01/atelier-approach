@@ -69,8 +69,30 @@ export async function answerAssistantChat(
   const socialReply = buildSocialReply(message);
   if (socialReply) {
     const now = new Date();
+    let reply = socialReply;
+    let engine: AssistantChatSources['engine'] = 'LOCAL';
+    let fallbackReason: AssistantChatSources['fallbackReason'] = 'NOT_CONFIGURED';
+
+    // Casual conversation should not load or disclose CRM data, but when the
+    // free-tier model is configured it should still get a chance to respond.
+    if (isGeminiFreeTierConfigured()) {
+      try {
+        const generated = await generateGeminiReply(message, { interactionType: 'casual_conversation', crmContextLoaded: false }, conversation);
+        if (generated.trim()) {
+          reply = generated.trim().slice(0, 1_800);
+          engine = 'GEMINI';
+          fallbackReason = undefined;
+        } else {
+          fallbackReason = 'EMPTY_RESPONSE';
+        }
+      } catch (error) {
+        fallbackReason = getGeminiFallbackReason(error);
+        console.warn(`[agents/chat] Gemini ${fallbackReason.toLocaleLowerCase('en-US')}; using local small-talk reply.`);
+      }
+    }
+
     return {
-      reply: socialReply,
+      reply,
       sources: {
         preparedAt: now.toISOString(),
         researchDate: getSaoPauloDateKey(now),
@@ -81,8 +103,9 @@ export async function answerAssistantChat(
         reportFrom: null,
         reportTo: null,
         reportAvailable: false,
-        engine: 'LOCAL',
+        engine,
         showDetails: false,
+        ...(engine === 'LOCAL' ? { fallbackReason } : {}),
         lead: null
       }
     };
@@ -138,6 +161,7 @@ const LOCAL_CLARIFICATION_REPLY = 'Não entendi direito. Pode me explicar um pou
 
 function buildSocialReply(message: string) {
   const normalized = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
+  if (/^(?:voce|vc) (?:esta|ta) bem[,.!? ]*$/u.test(normalized)) return 'Estou bem, obrigado por perguntar! Como posso ajudar?';
   if (/^(?:oi|ola|opa|e ai|bom dia|boa tarde|boa noite)(?:[,.!? ]+(?:tudo bem|como vai))?[,.!? ]*$/u.test(normalized)) {
     return 'Oi! Como posso ajudar?';
   }
@@ -773,7 +797,7 @@ async function generateGeminiReply(
     ].join(' '),
     prompt: `Contexto atual consultado no servidor:\n${serializedContext}\n\nConversa recente (apenas para continuidade):\n${conversation.map((entry) => `${entry.role === 'user' ? 'Usuário' : 'Darwin'}: ${entry.text}`).join('\n')}\n\nNova pergunta:\n${message}`,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
-    temperature: 0.2,
+    temperature: 0.65,
     maxRetries: 0,
     timeout: { totalMs: 12_000 }
   });
