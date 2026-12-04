@@ -86,6 +86,54 @@ describe('Darwin chat route and local reply', () => {
     expect(body.sources.lead).toMatchObject({ id: selectedLead.id, name: selectedLead.name });
   });
 
+  test('answers a simple greeting briefly without querying or exposing CRM status', async () => {
+    const response = await post({ message: 'oi' });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.reply).toBe('Oi! Como posso ajudar?');
+    expect(body.sources.showDetails).toBe(false);
+    expect(mocks.buildReport).not.toHaveBeenCalled();
+    expect(mocks.prisma.researchCampaign.findUnique).not.toHaveBeenCalled();
+  });
+
+  test('keeps a greeting attached to a real question and routes the question normally', async () => {
+    const response = await post({ message: 'Oi, quantas abordagens tivemos nesta semana?' });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.reply).toContain('12 abordagens');
+  });
+
+  test('asks for context when it cannot interpret a message instead of dumping unrelated CRM status', async () => {
+    const response = await post({ message: 'way' });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.reply).toBe('Não entendi direito. Pode me explicar um pouco mais?');
+    expect(body.reply).not.toMatch(/pesquisa|abordagens|relatório/i);
+    expect(body.sources.showDetails).toBe(false);
+  });
+
+  test('does not assume every mention of the system asks for a CRM analysis', async () => {
+    const response = await post({ message: 'Tenho uma dúvida sobre o sistema.' });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.reply).toBe('Não entendi direito. Pode me explicar um pouco mais?');
+    expect(body.reply).not.toMatch(/relatório|abordagens|pontos de atenção/i);
+    expect(body.sources.showDetails).toBe(false);
+  });
+
+  test('does not treat the word “mensagem” in a normal question as an approach request', async () => {
+    const response = await post({ message: 'O que eu deveria fazer com a mensagem de erro que apareceu no sistema?' });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.draftText).toBeUndefined();
+    expect(body.reply).not.toContain('Dica: personalize a abertura');
+  });
+
   test('uses the recent conversation when the model is unavailable and the user asks what to do next', async () => {
     const response = await post({
       message: 'e o que faço agora?',

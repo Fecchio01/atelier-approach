@@ -17,6 +17,7 @@ type ChatSources = {
   reportTo: string | null;
   reportAvailable: boolean;
   engine: 'GEMINI' | 'LOCAL';
+  showDetails?: boolean;
   fallbackReason?: 'NOT_CONFIGURED' | 'TIMEOUT' | 'REQUEST_ERROR' | 'EMPTY_RESPONSE';
   lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean; hasPhone: boolean } | null;
 };
@@ -217,9 +218,9 @@ export function AgentChat() {
               <textarea id={`darwin-draft-${message.id}`} value={message.draftText} onChange={(event) => setMessages((current) => current.map((item) => item.id === message.id ? { ...item, draftText: event.target.value.slice(0, 1200) } : item))} maxLength={1200} rows={5} className="w-full resize-y rounded-lg border border-white/10 bg-[#171e22] p-3 text-sm leading-6 text-white outline-none focus:border-[var(--atelier-green)]/55" />
               <button type="button" onClick={() => void copyDraft(message)} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--atelier-green)]/35 px-3 text-xs font-medium text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/[0.06] focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)]"><CopyIcon size={15} />{copiedDraftId === message.id ? 'Copiado' : 'Copiar rascunho'}</button>
             </div> : null}
-            {message.sources ? <SourceNote sources={message.sources} /> : null}
+            {message.sources?.showDetails === false ? null : message.sources ? <SourceNote sources={message.sources} /> : null}
           </article>)}
-          {loading ? <div role="status" className="flex max-w-[85%] items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.035] px-3.5 py-3 text-xs text-white/55"><CircleNotchIcon size={15} className="animate-spin text-[var(--atelier-green)] motion-reduce:animate-none" /> Consultando pesquisa e relatório…</div> : null}
+          {loading ? <div role="status" className="flex max-w-[85%] items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.035] px-3.5 py-3 text-xs text-white/55"><CircleNotchIcon size={15} className="animate-spin text-[var(--atelier-green)] motion-reduce:animate-none" /> Darwin está pensando…</div> : null}
           {error ? <p role="alert" className="rounded-lg border border-red-300/25 bg-[#281a1e] p-3 text-xs leading-5 text-red-100">{error}</p> : null}
         </div>
 
@@ -233,7 +234,7 @@ export function AgentChat() {
               onChange={(event) => setDraft(event.target.value.slice(0, 500))}
               maxLength={500}
               autoComplete="off"
-              placeholder="Pergunte sobre a pesquisa ou o CRM…"
+              placeholder="Converse com Darwin…"
               className="min-h-10 min-w-0 flex-1 bg-transparent px-2 text-base text-white outline-none placeholder:text-white/35 sm:text-sm"
             />
             <button type="submit" disabled={loading || draft.trim().length < 2} aria-label="Enviar pergunta" className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)] text-[#101507] transition-colors hover:bg-[var(--atelier-green-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)] disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none">
