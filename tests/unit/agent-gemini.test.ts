@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { analyzeLeadWithGeminiWhenAllowed, generateGeminiReview, isGeminiFreeTierConfigured } from '../../lib/agents/gemini';
+import { analyzeLeadWithGeminiWhenAllowed, geminiProviderOptions, generateGeminiReview, getGeminiModelId, isGeminiFreeTierConfigured } from '../../lib/agents/gemini';
 
 const input = {
   id: 'lead-1', version: 2, name: 'Oficina Exemplo', stage: 'PROPOSAL', phone: '+5511999999999',
@@ -79,9 +79,21 @@ describe('Gemini review adapter', () => {
     }));
 
     expect(result.engine).toBe('GEMINI');
-    expect(result.model).toBe('gemini-3.1-flash-lite');
+    expect(result.model).toBe('gemini-2.5-flash');
     expect(result.usage).toEqual({ inputTokens: 100, outputTokens: 30 });
     expect(result.knownFacts).toContain('Há um telefone salvo no cadastro.');
     expect(result.recommendation.taskType).toBe('WHATSAPP');
+  });
+});
+
+describe('Gemini model selection', () => {
+  test('defaults to a published model id and can be overridden by environment', () => {
+    expect(getGeminiModelId({})).toBe('gemini-2.5-flash');
+    expect(getGeminiModelId({ GEMINI_MODEL_ID: '  gemini-2.5-flash-lite ' })).toBe('gemini-2.5-flash-lite');
+  });
+
+  test('disables thinking tokens on 2.5 models so short answers are not cut to empty', () => {
+    expect(geminiProviderOptions('gemini-2.5-flash')).toEqual({ google: { thinkingConfig: { thinkingBudget: 0 } } });
+    expect(geminiProviderOptions('gemini-3.5-flash')).toBeUndefined();
   });
 });

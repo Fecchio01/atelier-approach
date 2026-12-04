@@ -5,7 +5,18 @@ import { z } from 'zod';
 import { leadAnalysisSchema, type LeadAnalysis } from './contracts';
 import { analyzeLead, type LeadModelInput } from './model';
 
-export const GEMINI_MODEL_ID = 'gemini-3.1-flash-lite';
+// "gemini-3.1-flash-lite" is not a published model id (only "-preview" is), so every call
+// failed and the chat silently fell back to canned local replies. Override with GEMINI_MODEL_ID.
+export const DEFAULT_GEMINI_MODEL_ID = 'gemini-2.5-flash';
+export function getGeminiModelId(env: Record<string, string | undefined> = process.env) {
+  return env.GEMINI_MODEL_ID?.trim() || DEFAULT_GEMINI_MODEL_ID;
+}
+/** Thinking tokens count against maxOutputTokens on 2.5 models and can leave an empty answer. */
+export function geminiProviderOptions(modelId: string) {
+  return modelId.startsWith('gemini-2.5')
+    ? { google: { thinkingConfig: { thinkingBudget: 0 } } }
+    : undefined;
+}
 const MAX_OUTPUT_TOKENS = 300;
 
 const reviewSchema = z.object({
@@ -45,7 +56,7 @@ export async function generateGeminiReview(
   };
   const response = await generate({
     apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY!,
-    modelId: GEMINI_MODEL_ID,
+    modelId: getGeminiModelId(env),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     system: [
       'Você auxilia uma equipe comercial analisando apenas o cadastro resumido fornecido.',
@@ -78,7 +89,7 @@ export async function analyzeLeadWithGeminiWhenAllowed(
   return leadAnalysisSchema.parse({
     ...localAnalysis,
     engine: 'GEMINI',
-    model: GEMINI_MODEL_ID,
+    model: getGeminiModelId(env),
     usage: { inputTokens: generated.inputTokens, outputTokens: generated.outputTokens },
     summary: generated.review.summary,
     recommendation: {
@@ -97,6 +108,7 @@ async function generateStructuredReview(request: GeminiRequest) {
     system: request.system,
     prompt: request.prompt,
     output: Output.object({ schema: reviewSchema }),
+    providerOptions: geminiProviderOptions(request.modelId),
     maxOutputTokens: request.maxOutputTokens,
     temperature: 0.2,
     maxRetries: 0,

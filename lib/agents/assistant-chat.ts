@@ -2,14 +2,14 @@ import { createGoogle } from '@ai-sdk/google';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
 
-import { GEMINI_MODEL_ID, isGeminiFreeTierConfigured } from '@/lib/agents/gemini';
+import { geminiProviderOptions, getGeminiModelId, isGeminiFreeTierConfigured } from '@/lib/agents/gemini';
 import { prisma } from '@/lib/db';
 import { buildRecommendations, buildReport, getRecentReportRange } from '@/lib/reports';
 import { getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { createDarwinGoalSuggestion, type GoalSuggestionResult } from '@/lib/agents/goal-planner';
 import type { GoalMetricKey } from '@/lib/metrics';
 
-const MAX_OUTPUT_TOKENS = 360;
+const MAX_OUTPUT_TOKENS = 600;
 const APPROACH_DRAFT_MAX_TOKENS = 260;
 
 const approachDraftSchema = z.object({
@@ -28,6 +28,8 @@ export type AssistantChatSources = {
   reportTo: string | null;
   reportAvailable: boolean;
   engine: 'GEMINI' | 'LOCAL';
+  /** Why the local answer was used: AI switched off in the server settings, or the AI call failed. */
+  localReason?: 'DISABLED' | 'ERROR';
   lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean } | null;
 };
 
@@ -77,20 +79,32 @@ export async function answerAssistantChat(
   }
   let reply = context.localReply;
   let engine: AssistantChatSources['engine'] = 'LOCAL';
+  let localReason: AssistantChatSources['localReason'] = 'DISABLED';
 
   if (isGeminiFreeTierConfigured()) {
+    localReason = 'ERROR';
     try {
       const generated = await generateGeminiReply(message, context.data, conversation);
       if (generated.trim()) {
         reply = generated.trim().slice(0, 1_800);
         engine = 'GEMINI';
+        localReason = undefined;
+      } else {
+        console.warn('[agents/chat] Gemini returned an empty answer; using local answer.');
       }
-    } catch {
-      console.warn('[agents/chat] Gemini unavailable; using local answer.');
+    } catch (error) {
+      // Log why (status/message only, never the key or the prompt) so a bad model id or quota is visible.
+      console.warn('[agents/chat] Gemini unavailable; using local answer.', geminiErrorSummary(error));
     }
   }
 
-  return { reply, sources: { ...context.sources, engine } };
+  return { reply, sources: { ...context.sources, engine, ...(engine === 'LOCAL' ? { localReason } : {}) } };
+}
+
+function geminiErrorSummary(error: unknown) {
+  if (!error || typeof error !== 'object') return { message: String(error) };
+  const { name, message, statusCode } = error as { name?: string; message?: string; statusCode?: number };
+  return { name, statusCode, message: typeof message === 'string' ? message.slice(0, 300) : undefined };
 }
 
 type GoalPeriod = 'WEEKLY' | 'MONTHLY';
@@ -448,7 +462,8 @@ async function generateApproachDraft(
   try {
     const google = createGoogle({ apiKey });
     const result = await generateText({
-      model: google(GEMINI_MODEL_ID),
+      model: google(getGeminiModelId()),
+      providerOptions: geminiProviderOptions(getGeminiModelId()),
       output: Output.object({ schema: approachDraftSchema }),
       system: [
         'Você é o redator comercial da Arvello e prepara rascunhos de prospecção personalizados para uma pessoa revisar.',
@@ -630,7 +645,8 @@ async function generateGeminiReply(
   const serializedContext = JSON.stringify(data);
   const google = createGoogle({ apiKey });
   const result = await generateText({
-    model: google(GEMINI_MODEL_ID),
+    model: google(getGeminiModelId()),
+    providerOptions: geminiProviderOptions(getGeminiModelId()),
     system: [
       'Você é um assistente de leitura do CRM Arvello Approach. Responda em português brasileiro, com concisão e tom prático.',
       'Use exclusivamente o contexto JSON fornecido para afirmar status, datas, empresas e números. Se a informação não existir nele, diga que não está disponível.',
