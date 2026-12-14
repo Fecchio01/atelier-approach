@@ -7,7 +7,7 @@ import { analyzeLead, type LeadModelInput } from './model';
 
 // "gemini-3.1-flash-lite" is not a published model id (only "-preview" is), so every call
 // failed and the chat silently fell back to canned local replies. Override with GEMINI_MODEL_ID.
-export const DEFAULT_GEMINI_MODEL_ID = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL_ID = 'gemini-3.5-flash-lite';
 export function getGeminiModelId(env: Record<string, string | undefined> = process.env) {
   return env.GEMINI_MODEL_ID?.trim() || DEFAULT_GEMINI_MODEL_ID;
 }

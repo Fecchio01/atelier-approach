@@ -79,7 +79,7 @@ describe('Gemini review adapter', () => {
     }));
 
     expect(result.engine).toBe('GEMINI');
-    expect(result.model).toBe('gemini-2.5-flash');
+    expect(result.model).toBe('gemini-3.5-flash-lite');
     expect(result.usage).toEqual({ inputTokens: 100, outputTokens: 30 });
     expect(result.knownFacts).toContain('Há um telefone salvo no cadastro.');
     expect(result.recommendation.taskType).toBe('WHATSAPP');
@@ -88,7 +88,7 @@ describe('Gemini review adapter', () => {
 
 describe('Gemini model selection', () => {
   test('defaults to a published model id and can be overridden by environment', () => {
-    expect(getGeminiModelId({})).toBe('gemini-2.5-flash');
+    expect(getGeminiModelId({})).toBe('gemini-3.5-flash-lite');
     expect(getGeminiModelId({ GEMINI_MODEL_ID: '  gemini-2.5-flash-lite ' })).toBe('gemini-2.5-flash-lite');
   });
 
