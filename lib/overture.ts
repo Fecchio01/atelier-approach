@@ -246,7 +246,22 @@ export function normalizeOverturePlaces(
     });
   }
 
-  return businesses;
+  const typedName = normalizeSearchTerm(criteria.businessName ?? '');
+  return typedName ? rankByNameSimilarity(businesses, typedName) : businesses;
+}
+
+/** Best name match first: exact, then starts-with, then contains, then fuzzy matches. */
+function rankByNameSimilarity(businesses: ExternalBusiness[], typedName: string) {
+  const rank = (name: string) => {
+    const normalized = normalizeSearchTerm(name);
+    if (normalized === typedName) return 0;
+    if (normalized.startsWith(typedName)) return 1;
+    return normalized.includes(typedName) ? 2 : 3;
+  };
+  return businesses
+    .map((business, index) => ({ business, index, rank: rank(business.name) }))
+    .sort((first, second) => first.rank - second.rank || first.business.name.length - second.business.name.length || first.index - second.index)
+    .map(({ business }) => business);
 }
 
 export function mergeBusinessSources(osmBusinesses: ExternalBusiness[], overtureBusinesses: ExternalBusiness[]) {
@@ -353,7 +368,7 @@ export function buildOvertureQuery(
     WHERE bbox.xmin BETWEEN ${bounds.west} AND ${bounds.east}
       AND bbox.ymin BETWEEN ${bounds.south} AND ${bounds.north}
       AND operating_status IS DISTINCT FROM 'permanently_closed'
-      AND coalesce(confidence, 0) >= ${getMinOvertureConfidence()}
+      ${criteria.businessName ? '' : `AND coalesce(confidence, 0) >= ${getMinOvertureConfidence()}`}
       AND ${searchCondition}
       ${automotiveProductExclusion}
       ${opticalBusinessExclusion}
@@ -366,7 +381,7 @@ export function matchesOvertureSearch(
   criteria: OvertureSearchCriteria
 ) {
   const businessName = normalizeSearchTerm(criteria.businessName ?? '');
-  if (businessName) return normalizeSearchTerm(business.name).includes(businessName);
+  if (businessName) return nameMatchesQuery(normalizeSearchTerm(business.name), businessName);
 
   if (isDefaultAutomotiveNiche(criteria.niche)) {
     return isTargetAutomotiveService(business.category ?? null, business.categoryHierarchy ?? null, business.name);
@@ -413,6 +428,38 @@ export function matchesOvertureSearch(
   return terms.some((term) => matchesWholeSearchPhrase(searchableText, term));
 }
 
+function maxTypos(token: string) {
+  return token.length >= 8 ? 2 : token.length >= 5 ? 1 : 0;
+}
+
+function levenshtein(first: string, second: string) {
+  const previous = Array.from({ length: second.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= first.length; row += 1) {
+    let diagonal = previous[0];
+    previous[0] = row;
+    for (let column = 1; column <= second.length; column += 1) {
+      const above = previous[column];
+      previous[column] = Math.min(
+        previous[column] + 1,
+        previous[column - 1] + 1,
+        diagonal + (first[row - 1] === second[column - 1] ? 0 : 1)
+      );
+      diagonal = above;
+    }
+  }
+  return previous[second.length];
+}
+
+/** Same rule as the SQL search: each typed word matches a name word exactly, as a prefix or within a few typos. */
+export function nameMatchesQuery(normalizedName: string, normalizedQuery: string) {
+  if (normalizedName.includes(normalizedQuery)) return true;
+  const words = normalizedName.split(' ').filter(Boolean);
+  return normalizedQuery.split(' ').filter(Boolean).every((token) => words.some((word) =>
+    word === token
+    || (token.length >= 3 && word.startsWith(token))
+    || (maxTypos(token) > 0 && levenshtein(word, token) <= maxTypos(token))));
+}
+
 function isClothingNiche(niche: string) {
   return ['loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'clothing', 'clothing store', 'apparel', 'apparel store',
     'fashion store', 'fashion boutique', 'moda feminina', 'moda masculina', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'multimarcas']
@@ -431,7 +478,18 @@ function buildOvertureSearchCondition(
   const businessName = normalizeSearchTerm(criteria.businessName ?? '');
   const normalizedCategoryText = `regexp_replace(replace(replace(${categoryText}, '_', ' '), '-', ' '), '\\s+', ' ', 'g')`;
   const normalizedNameText = `regexp_replace(replace(replace(${nameText}, '_', ' '), '-', ' '), '\\s+', ' ', 'g')`;
-  if (businessName) return `contains(${normalizedNameText}, '${escapeSqlString(businessName)}')`;
+  if (businessName) {
+    // Like a search box: every typed word must match a word of the name, tolerating small typos.
+    const tokens = businessName.split(' ').filter(Boolean);
+    const tokenConditions = tokens.map((token) => {
+      const literal = escapeSqlString(token);
+      const typos = maxTypos(token);
+      const prefix = token.length >= 3 ? ` OR starts_with(word, '${literal}')` : '';
+      const fuzzy = typos > 0 ? ` OR levenshtein(word, '${literal}') <= ${typos}` : '';
+      return `list_bool_or(list_transform(string_split(${normalizedNameText}, ' '), word -> word = '${literal}'${prefix}${fuzzy}))`;
+    });
+    return `(contains(${normalizedNameText}, '${escapeSqlString(businessName)}') OR (${tokenConditions.join(' AND ')}))`;
+  }
   if (isDefaultAutomotiveNiche(criteria.niche)) {
     const serviceCategories = TARGET_AUTO_SERVICE_CATEGORY_PATTERN.source.replaceAll("'", "''");
     const serviceNames = TARGET_AUTO_SERVICE_NAME_PATTERN.source.replaceAll("'", "''");

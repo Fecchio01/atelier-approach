@@ -433,3 +433,30 @@ describe('Overture result quality', () => {
     expect(normalizeOverturePlaces(rows, { niche: 'loja de roupa' }).map((business) => business.name)).toEqual(['First Class']);
   });
 });
+
+describe('Overture search by company name', () => {
+  const rows = [
+    { id: '1', name: 'Odontologia Riachuelo', category: 'dentist', category_hierarchy: 'health_and_medical dentist' },
+    { id: '2', name: 'Lojas Riachuelo Bourbon', category: 'clothing_store', category_hierarchy: 'shopping clothing_store' },
+    { id: '3', name: 'Riachuelo', category: 'clothing_store', category_hierarchy: 'shopping clothing_store' },
+    { id: '4', name: 'Cavalera', category: 'clothing_store', category_hierarchy: 'shopping clothing_store' }
+  ];
+
+  test('puts the closest name first', () => {
+    expect(normalizeOverturePlaces(rows, { niche: '', businessName: 'riachuelo' }).map((business) => business.name))
+      .toEqual(['Riachuelo', 'Odontologia Riachuelo', 'Lojas Riachuelo Bourbon']);
+  });
+
+  test('tolerates a typo and word order like a search box', () => {
+    expect(normalizeOverturePlaces(rows, { niche: '', businessName: 'cavalra' }).map((business) => business.name)).toEqual(['Cavalera']);
+    expect(normalizeOverturePlaces(rows, { niche: '', businessName: 'bourbon riachuelo' }).map((business) => business.name))
+      .toEqual(['Lojas Riachuelo Bourbon']);
+  });
+
+  test('does not apply the confidence floor to a company searched by name', () => {
+    const sql = buildOvertureQuery({ west: -51.3, south: -30.2, east: -51, north: -29.95 }, '2026-11-18.0',
+      ['s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/part-0.parquet'], { niche: '', businessName: 'cavalra' });
+    expect(sql).not.toContain('coalesce(confidence, 0) >=');
+    expect(sql).toContain('levenshtein(word,');
+  });
+});
