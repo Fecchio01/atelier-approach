@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { DuckDBInstance } from '@duckdb/node-api';
 
-import { buildDuckDbInstanceConfig, buildOvertureQuery, buildStacFileQuery, mergeBusinessSources, normalizeOverturePlaces, planOvertureSearchAreas, searchOvertureBusinesses, splitOvertureSearchArea } from '../../lib/overture';
+import { buildDuckDbInstanceConfig, buildOvertureQuery,
+  fixBrazilianPhone, buildStacFileQuery, mergeBusinessSources, normalizeOverturePlaces, planOvertureSearchAreas, searchOvertureBusinesses, splitOvertureSearchArea } from '../../lib/overture';
 
 describe('Overture automotive places', () => {
   test('configures DuckDB home and extensions in Vercel writable temporary storage at startup', async () => {
@@ -399,16 +400,22 @@ describe('Overture result quality', () => {
   const release = '2026-11-18.0';
   const file = `s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/part-0.parquet`;
 
-  test('drops low-confidence places in SQL, with a default of 0.5', () => {
+  test('drops low-confidence places in SQL, with a default of 0.7', () => {
     const sql = buildOvertureQuery(bounds, release, [file], { niche: 'barbearia' });
-    expect(sql).toContain('coalesce(confidence, 0) >= 0.5');
-    expect(sql).toContain('confidence');
+    expect(sql).toContain('coalesce(confidence, 0) >= 0.7');
+    expect(sql).toContain('ORDER BY coalesce(confidence, 0) DESC');
+  });
+
+  test('adds the missing 55 to Brazilian numbers listed with only DDD', () => {
+    expect(fixBrazilianPhone('+51980283963', 'BR')).toBe('+5551980283963');
+    expect(fixBrazilianPhone('+555132591163', 'BR')).toBe('+555132591163');
+    expect(fixBrazilianPhone('+51980283963', 'PE')).toBe('+51980283963');
   });
 
   test('lets the confidence floor be tuned through OVERTURE_MIN_CONFIDENCE', () => {
-    process.env.OVERTURE_MIN_CONFIDENCE = '0.7';
+    process.env.OVERTURE_MIN_CONFIDENCE = '0.85';
     try {
-      expect(buildOvertureQuery(bounds, release, [file], { niche: 'barbearia' })).toContain('coalesce(confidence, 0) >= 0.7');
+      expect(buildOvertureQuery(bounds, release, [file], { niche: 'barbearia' })).toContain('coalesce(confidence, 0) >= 0.85');
     } finally {
       delete process.env.OVERTURE_MIN_CONFIDENCE;
     }

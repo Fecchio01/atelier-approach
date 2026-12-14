@@ -17,7 +17,7 @@ export const DEFAULT_OVERTURE_NICHE = 'estética automotiva';
 // Overture scores how likely each place is to exist at that location (0-1). Below ~0.5 it is
 // mostly stale or duplicated records (e.g. chains that left the city), which looked like
 // "companies that do not exist" in the research. Tunable without a deploy via env.
-const DEFAULT_MIN_OVERTURE_CONFIDENCE = 0.5;
+const DEFAULT_MIN_OVERTURE_CONFIDENCE = 0.7;
 export function getMinOvertureConfidence() {
   const configured = Number(process.env.OVERTURE_MIN_CONFIDENCE);
   return Number.isFinite(configured) && configured >= 0 && configured <= 1 ? configured : DEFAULT_MIN_OVERTURE_CONFIDENCE;
@@ -182,7 +182,7 @@ export async function searchOvertureArea(
   bounds: SearchBounds,
   criteria: OvertureSearchCriteria = { niche: DEFAULT_OVERTURE_NICHE }
 ): Promise<OvertureAreaResult> {
-  const key = `${bounds.west},${bounds.south},${bounds.east},${bounds.north}:${normalizeSearchTerm(criteria.niche)}:${normalizeSearchTerm(criteria.businessName ?? '')}:${criteria.release ?? 'latest'}`;
+  const key = `${bounds.west},${bounds.south},${bounds.east},${bounds.north}:${normalizeSearchTerm(criteria.niche)}:${normalizeSearchTerm(criteria.businessName ?? '')}:${criteria.release ?? 'latest'}:${getMinOvertureConfidence()}`;
   const cached = queryCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
@@ -233,7 +233,7 @@ export function normalizeOverturePlaces(
     businesses.push({
       osmId: `overture/${id}`,
       name: name?.trim() || 'Nome comercial não informado',
-      phone: stringValue(row.phone),
+      phone: fixBrazilianPhone(stringValue(row.phone), stringValue(row.country)),
       website: website && !isSocialContactUrl(website) ? website : null,
       instagram: contactUrls.find((url) => urlHost(url) === 'instagram.com') ?? null,
       whatsapp: contactUrls.find((url) => ['wa.me', 'api.whatsapp.com', 'wa.link'].includes(urlHost(url))) ?? null,
@@ -248,6 +248,17 @@ export function normalizeOverturePlaces(
 
   const typedName = normalizeSearchTerm(criteria.businessName ?? '');
   return typedName ? rankByNameSimilarity(businesses, typedName) : businesses;
+}
+
+/**
+ * Some Overture records list a Brazilian number as "+" + DDD + subscriber without the 55
+ * country code (e.g. +51980283963 for Porto Alegre), which would produce a wrong WhatsApp link.
+ */
+export function fixBrazilianPhone(phone: string | null, country: string | null) {
+  if (!phone || country?.toUpperCase() !== 'BR' || !phone.trim().startsWith('+')) return phone;
+  const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('55')) return phone;
+  return /^[1-9][1-9](?:9\d{8}|[2-5]\d{7})$/.test(digits) ? `+55${digits}` : phone;
 }
 
 /** Best name match first: exact, then starts-with, then contains, then fuzzy matches. */
@@ -372,6 +383,7 @@ export function buildOvertureQuery(
       AND ${searchCondition}
       ${automotiveProductExclusion}
       ${opticalBusinessExclusion}
+    ORDER BY coalesce(confidence, 0) DESC, (phones[1] IS NOT NULL) DESC, (websites[1] IS NOT NULL) DESC, id
     LIMIT ${MAX_OVERTURE_RESULTS}
   `;
 }
