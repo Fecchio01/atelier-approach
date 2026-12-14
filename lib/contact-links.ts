@@ -60,6 +60,18 @@ export function toWhatsAppHref(value: string | null | undefined): string | null 
   }
 }
 
+/**
+ * WhatsApp link guessed from a published phone. Brazilian landlines (subscriber starting 2-5)
+ * almost never have WhatsApp, so only mobile numbers (9 digits, starting with 9) qualify.
+ * Explicit wa.me/api.whatsapp.com links from a source still go through toWhatsAppHref.
+ */
+export function phoneToWhatsAppHref(value: string | null | undefined): string | null {
+  const phone = normalizePublishedPhone(value);
+  if (!phone) return null;
+  if (phone.startsWith('+55') && !/^\+55\d{2}9\d{8}$/.test(phone)) return null;
+  return toWhatsAppHref(phone);
+}
+
 function normalizeNumber(value: string, allowBrazilLocal: boolean): string | null {
   let digits = value.replace(/\D/g, '');
   if (allowBrazilLocal && !value.startsWith('+')) {

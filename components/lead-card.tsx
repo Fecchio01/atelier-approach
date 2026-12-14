@@ -11,7 +11,7 @@ import { displayCompanyName } from '@/lib/display-name';
 import { normalizeInstagramProfileUrl } from '@/lib/social-links';
 import { googleMapsSearchUrl } from '@/lib/google-maps-url';
 import { getCompanyBrandImage } from '@/lib/company-branding';
-import { normalizePublishedPhone, toWhatsAppHref } from '@/lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 import { getDashboardCardMotionProps } from './motion-primitives';
 
 type LeadCardProps = {
@@ -37,7 +37,7 @@ export function LeadCard({ business, result, onApproached, onDiscard }: LeadCard
   const [isDiscarding, setIsDiscarding] = useState(false);
   const whatsappHref = toWhatsAppHref(business.whatsapp);
   const publishedPhone = normalizePublishedPhone(business.phone);
-  const phoneAsWhatsAppHref = !whatsappHref ? toWhatsAppHref(publishedPhone) : null;
+  const phoneAsWhatsAppHref = !whatsappHref ? phoneToWhatsAppHref(publishedPhone) : null;
   const instagramHref = toInstagramHref(business.instagram);
   const websiteHref = toWebsiteHref(business.website);
   const googleMapsHref = googleMapsSearchUrl({ name: business.name, address: business.address, category: business.category, latitude: business.latitude, longitude: business.longitude });

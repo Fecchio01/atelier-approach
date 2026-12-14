@@ -2,7 +2,7 @@ import { Channel, Prisma } from '@prisma/client';
 
 import { getCurrentUser } from '../../../lib/auth';
 import { prisma } from '../../../lib/db';
-import { normalizePublishedPhone, toWhatsAppHref } from '../../../lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '../../../lib/contact-links';
 import { createHumanCrmActor } from '../../../lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '../../../lib/crm/commands';
 
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
           website: optionalText(business?.website),
           instagram: optionalText(business?.instagram),
           whatsapp: toWhatsAppHref(optionalText(business?.whatsapp))
-            ?? toWhatsAppHref(normalizePublishedPhone(optionalText(business?.phone))),
+            ?? phoneToWhatsAppHref(optionalText(business?.phone)),
           address: optionalText(business?.address),
           category: optionalText(business?.category),
           latitude: typeof business?.latitude === 'number' ? business.latitude : null,

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { normalizePublishedPhone, toWhatsAppHref } from '../../lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '../../lib/contact-links';
 
 test.each([
   ['0800 123 4567', '08001234567'],
@@ -57,4 +57,17 @@ test.each([
   'https://wa.me:444/5511999998888', 'javascript:5511999998888'
 ])('rejects an invalid or unresolved WhatsApp target %s', (value) => {
   expect(toWhatsAppHref(value)).toBeNull();
+});
+
+test('a published phone only becomes a WhatsApp link when it is a Brazilian mobile number', () => {
+  expect(phoneToWhatsAppHref('(51) 99912-3456')).toBe('https://wa.me/5551999123456');
+  expect(phoneToWhatsAppHref('+555199123456')).toBeNull();
+  expect(phoneToWhatsAppHref('+555132585634')).toBeNull();
+  expect(phoneToWhatsAppHref('(51) 3258-5634')).toBeNull();
+  expect(phoneToWhatsAppHref('0800 123 4567')).toBeNull();
+  expect(phoneToWhatsAppHref(null)).toBeNull();
+});
+
+test('an explicit WhatsApp link from the source is kept even for a landline number', () => {
+  expect(toWhatsAppHref('https://wa.me/555132585634')).toBe('https://wa.me/555132585634');
 });

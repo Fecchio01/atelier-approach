@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { normalizePublishedPhone, toWhatsAppHref } from '../lib/contact-links';
+import { phoneToWhatsAppHref, toWhatsAppHref } from '../lib/contact-links';
 
 type Candidate = {
   id: string;
@@ -197,7 +197,7 @@ function CandidateRow({ candidate }: { candidate: Candidate }) {
   const safeWebsite = safeExternalUrl(candidate.website);
   const safeInstagram = safeExternalUrl(candidate.instagram);
   const safeWhatsapp = toWhatsAppHref(candidate.whatsapp)
-    ?? toWhatsAppHref(normalizePublishedPhone(candidate.phone));
+    ?? phoneToWhatsAppHref(candidate.phone);
   return (
     <li className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
       <div className="min-w-0">

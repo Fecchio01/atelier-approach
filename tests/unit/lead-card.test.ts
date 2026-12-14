@@ -141,7 +141,9 @@ test('offers WhatsApp from a published phone and rejects an Instagram post URL',
 
   const landline: ExternalBusiness = { ...phoneAsWhatsApp, phone: '+55 11 3333-4444' };
   const landlineMarkup = renderToStaticMarkup(React.createElement(LeadCard, { business: landline, result: scoreBusiness(landline) }));
-  expect(landlineMarkup).toContain('href="https://wa.me/551133334444"');
+  // A landline is shown as a phone, but is not guessed to be a WhatsApp number.
+  expect(landlineMarkup).not.toContain('wa.me/');
+  expect(landlineMarkup).toContain('href="tel:+551133334444"');
   expect(landlineMarkup).toContain('>+55 11 3333-4444</a>');
 
   const noPhone: ExternalBusiness = { ...phoneAsWhatsApp, phone: null };

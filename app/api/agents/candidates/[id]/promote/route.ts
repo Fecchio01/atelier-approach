@@ -5,7 +5,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { createHumanCrmActor } from '@/lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '@/lib/crm/commands';
 import { prisma } from '@/lib/db';
-import { normalizePublishedPhone, toWhatsAppHref } from '@/lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 import { saveCandidateFeedback } from '@/lib/research/feedback';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -53,7 +53,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           website: candidate.website,
           instagram: candidate.instagram,
           whatsapp: toWhatsAppHref(candidate.whatsapp)
-            ?? toWhatsAppHref(normalizePublishedPhone(candidate.phone)),
+            ?? phoneToWhatsAppHref(candidate.phone),
           address: candidate.address,
           category: candidate.category,
           latitude: candidate.latitude,

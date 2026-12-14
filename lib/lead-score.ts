@@ -1,5 +1,5 @@
 import type { ExternalBusiness } from './osm';
-import { normalizePublishedPhone, toWhatsAppHref } from './contact-links';
+import { phoneToWhatsAppHref, toWhatsAppHref } from './contact-links';
 
 export type BusinessScore = {
   score: number;
@@ -8,7 +8,7 @@ export type BusinessScore = {
 
 export function approachabilityRank(business: ExternalBusiness) {
   const whatsappAction = toWhatsAppHref(business.whatsapp)
-    ?? toWhatsAppHref(normalizePublishedPhone(business.phone));
+    ?? phoneToWhatsAppHref(business.phone);
   if (whatsappAction && business.instagram) return 0;
   if (whatsappAction) return 1;
   if (business.instagram || business.website) return 2;

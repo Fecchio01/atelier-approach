@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowClockwiseIcon, ArrowSquareOutIcon, CircleNotchIcon, MapPinIcon } from '@phosphor-icons/react';
 import { DarwinCompanion, type DarwinMode } from './darwin-companion';
 import { useDarwinPresence } from './darwin-presence';
-import { normalizePublishedPhone, toWhatsAppHref } from '@/lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 import { isCampaignBatchReady } from '@/lib/research/campaign-batch';
 import { AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
 type FeedbackReason = 'DUPLICATE' | 'WRONG_NICHE' | 'INVALID_BUSINESS' | 'INSUFFICIENT_DATA' | 'OTHER';
@@ -330,7 +330,7 @@ function CandidateCard({ candidate, promoting, discarding, error, confirmingIden
   const googleMapsHref = safeExternalUrl(recordedMapsUrl) ?? `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
   const whatsappHref = toWhatsAppHref(candidate.whatsapp);
   const publishedPhone = normalizePublishedPhone(candidate.phone);
-  const phoneAsWhatsAppHref = !whatsappHref ? toWhatsAppHref(publishedPhone) : null;
+  const phoneAsWhatsAppHref = !whatsappHref ? phoneToWhatsAppHref(publishedPhone) : null;
   const actionableWhatsAppHref = whatsappHref ?? phoneAsWhatsAppHref;
   const whatsappNumber = actionableWhatsAppHref
     ? `+${new URL(actionableWhatsAppHref).pathname.replace(/\D/g, '')}`
