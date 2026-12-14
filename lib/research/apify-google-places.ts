@@ -3,7 +3,10 @@ import type { ExternalBusiness } from '@/lib/osm';
 const APIFY_API = 'https://api.apify.com/v2';
 const ACTOR_ID = 'compass~crawler-google-places';
 const MAX_TOTAL_CHARGE_USD = 0.6;
-const MAX_PLACES_PER_SEARCH = 60;
+const MAX_PLACES_PER_SEARCH = 20;
+const NAME_SEARCH_MAX_PLACES = 5;
+const NAME_SEARCH_MAX_CHARGE_USD = 0.1;
+const NAME_SEARCH_TIMEOUT_MS = 50_000;
 const REQUEST_TIMEOUT_MS = 55_000;
 
 type ApifyRun = {
@@ -72,10 +75,7 @@ export async function getApifyGooglePlacesSearch(runId: string, input: { city: s
   }
   if (!run.defaultDatasetId) return { status: 'SUCCEEDED', businesses: [] };
 
-  const fields = [
-    'title', 'categoryName', 'website', 'domain', 'phone', 'totalScore', 'reviewsCount', 'placeId', 'url',
-    'neighborhood', 'address', 'imageUrl', 'images', 'imageUrls', 'location', 'latitude', 'longitude'
-  ].join(',');
+  const fields = APIFY_FIELDS;
   const datasetResponse = await fetch(buildUrl(`/datasets/${encodeURIComponent(run.defaultDatasetId)}/items`, {
     clean: 'true',
     limit: String(MAX_PLACES_PER_SEARCH),
@@ -87,6 +87,47 @@ export async function getApifyGooglePlacesSearch(runId: string, input: { city: s
     ? rows.map((row) => normalizeApifyPlace(row, input)).filter((row): row is ExternalBusiness => row !== null)
     : [];
   return { status: 'SUCCEEDED', businesses };
+}
+
+const APIFY_FIELDS = [
+  'title', 'categoryName', 'website', 'domain', 'phone', 'totalScore', 'reviewsCount', 'placeId', 'url',
+  'neighborhood', 'address', 'imageUrl', 'images', 'imageUrls', 'location', 'latitude', 'longitude'
+].join(',');
+
+/**
+ * Looks up one company by name on Google Maps, synchronously, with a small
+ * place cap and a low spend cap. Meant as a fallback when Overture has no match.
+ */
+export async function searchApifyGooglePlacesByName(input: { name: string; city: string; region: string }): Promise<ExternalBusiness[]> {
+  const token = requireApifyToken();
+  const name = input.name.trim().slice(0, 120);
+  if (!name) return [];
+  const locationQuery = [input.city.trim(), input.region.trim(), 'Brazil'].filter(Boolean).join(', ');
+  const response = await fetch(buildUrl(`/acts/${ACTOR_ID}/run-sync-get-dataset-items`, {
+    maxTotalChargeUsd: String(NAME_SEARCH_MAX_CHARGE_USD),
+    timeout: '45',
+    clean: 'true',
+    limit: String(NAME_SEARCH_MAX_PLACES),
+    fields: APIFY_FIELDS
+  }), {
+    method: 'POST',
+    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      searchStringsArray: [name],
+      locationQuery,
+      maxCrawledPlacesPerSearch: NAME_SEARCH_MAX_PLACES,
+      language: 'pt-BR',
+      skipClosedPlaces: true,
+      scrapeContacts: false
+    }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(NAME_SEARCH_TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`Apify não concluiu a busca por nome (HTTP ${response.status}).`);
+  const rows = await response.json() as unknown;
+  return Array.isArray(rows)
+    ? rows.map((row) => normalizeApifyPlace(row, input)).filter((row): row is ExternalBusiness => row !== null)
+    : [];
 }
 
 function normalizeApifyPlace(value: unknown, input: { city: string; region: string }): ExternalBusiness | null {

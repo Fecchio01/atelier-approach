@@ -14,9 +14,11 @@ import {
   planOvertureSearchAreas,
   splitOvertureSearchArea
 } from '../../../lib/overture';
+import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
 import { enrichProspectBatch, searchProspectArea } from '../../../lib/research/search-service';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 const UNAVAILABLE_MESSAGE = 'Não foi possível consultar a base Overture nesta região agora. Nenhuma lista de outra fonte foi misturada; tente novamente em alguns instantes.';
 const RATE_LIMIT_MESSAGE = 'Muitas buscas em pouco tempo. Aguarde um minuto antes de tentar novamente.';
@@ -124,7 +126,10 @@ export async function GET(request: Request) {
   };
 
   try {
-    const businesses = await consumeOverturePage(overtureSearch, user.id);
+    let businesses = await consumeOverturePage(overtureSearch, user.id);
+    if (!businesses.length && !hasMoreOvertureAreas(overtureSearch) && filters.businessName && city && isApifyGooglePlacesEnabled()) {
+      businesses = await searchNameOnGoogleMaps(filters, city, region ?? '', user.id);
+    }
     const overtureSearchId = crypto.randomUUID();
     if (hasMoreOvertureAreas(overtureSearch)) {
       const expiresAt = new Date(Date.now() + SEARCH_FILTER_TTL_MS);
@@ -205,6 +210,18 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
 
   if (!successfulAreaQueries && failedAreaQueries) throw new OvertureUnavailableError();
   return businesses;
+}
+
+async function searchNameOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string) {
+  try {
+    const found = await searchApifyGooglePlacesByName({ name: filters.businessName, city, region });
+    return await filterBusinessesForResponse(found, filters, ownerId);
+  } catch (error) {
+    console.error('[api/search] Apify name lookup failed', {
+      error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
+    });
+    return [];
+  }
 }
 
 function hasMoreOvertureAreas(savedSearch: SavedSearch) {
