@@ -128,6 +128,13 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
       && campaign.nationalSearchVersion !== AUTONOMOUS_NATIONAL_SEARCH_VERSION);
     if (!incomplete || resumeAttempted.current.has(incomplete.id)) return;
     resumeAttempted.current.add(incomplete.id);
+    // Remember across visits: leaving Darwin and coming back must not restart the search
+    // (which kept adding unrelated companies) once it was already resumed for this campaign.
+    const storageKey = `darwin-resume:${incomplete.id}:${AUTONOMOUS_NATIONAL_SEARCH_VERSION}`;
+    try {
+      if (window.localStorage.getItem(storageKey)) return;
+      window.localStorage.setItem(storageKey, String(Date.now()));
+    } catch { /* storage can be unavailable; the in-memory guard still applies */ }
     void fetch('/api/agents/campaigns/resume-today', { method: 'POST' })
       .then(() => refresh())
       .catch(() => { /* scheduled automation will retry if this request fails */ });

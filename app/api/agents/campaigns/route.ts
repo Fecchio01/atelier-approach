@@ -26,11 +26,11 @@ function fitScoreFor(item: StoredCandidate, niche: string) {
     longitude: candidate.longitude, status: 'NEW' }).fitScore;
 }
 
-/** Strong niche fit and well-documented companies first; weak fits (< 80) only if nothing better exists. */
+/** Only strong niche fits (>= 80), best-documented companies first. */
 function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: string) {
   const scored = items.map((item) => ({ item, fit: fitScoreFor(item, niche), quality: dataQualityScore({ osmId: '', source: 'Overture', ...item.candidate } as never) }));
-  const strong = scored.filter(({ fit }) => fit >= 80);
-  return (strong.length ? strong : scored)
+  return scored
+    .filter(({ fit }) => fit >= 80)
     .sort((first, second) => second.fit - first.fit || second.quality - first.quality || first.item.candidate.name.localeCompare(second.item.candidate.name, 'pt-BR'))
     .map(({ item }) => item);
 }
