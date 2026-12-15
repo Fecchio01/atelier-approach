@@ -155,5 +155,9 @@ function chooseTermsForNiche(niche: string) {
     'studio de pilates': ['pilates', 'pilates studio'],
     'studios de pilates': ['pilates', 'pilates studio']
   };
-  return nicheAliases[normalized] ?? [niche];
+  if (nicheAliases[normalized]) return nicheAliases[normalized];
+  if (/roupa|moda|vestuario|boutique|multimarcas|lingerie/.test(normalized)) {
+    return [niche, 'clothing store', 'clothing', 'clothes store', 'apparel', 'fashion', 'boutique', 'lingerie store'];
+  }
+  return [niche];
 }

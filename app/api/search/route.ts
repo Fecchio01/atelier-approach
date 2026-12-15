@@ -1,7 +1,7 @@
 import { getCurrentUser } from '../../../lib/auth';
 import { prisma } from '../../../lib/db';
 import type { Prisma } from '@prisma/client';
-import { approachabilityRank, scoreBusiness } from '../../../lib/lead-score';
+import { approachabilityRank, dataQualityScore, scoreBusiness } from '../../../lib/lead-score';
 import {
   createOsmSearchService,
   ExternalBusiness,
@@ -239,10 +239,8 @@ function sameNamedLocation(first: ExternalBusiness, second: ExternalBusiness) {
 
 function sortForResearchPage(businesses: ExternalBusiness[]) {
   return [...businesses].sort((first, second) => {
-    const firstScore = scoreBusiness(first);
-    const secondScore = scoreBusiness(second);
-    return approachabilityRank(first) - approachabilityRank(second)
-      || secondScore.score - firstScore.score
+    return dataQualityScore(second) - dataQualityScore(first)
+      || approachabilityRank(first) - approachabilityRank(second)
       || first.name.localeCompare(second.name, 'pt-BR');
   });
 }

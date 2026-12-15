@@ -16,6 +16,23 @@ export function approachabilityRank(business: ExternalBusiness) {
   return 4;
 }
 
+/**
+ * How trustworthy and actionable a company's published data is (higher is better).
+ * Explicit WhatsApp/Instagram/site published by the company count more than a guessed
+ * WhatsApp link built from a mobile phone number.
+ */
+export function dataQualityScore(business: ExternalBusiness) {
+  let points = 0;
+  if (toWhatsAppHref(business.whatsapp)) points += 4;
+  if (business.instagram) points += 3;
+  if (business.website) points += 3;
+  if (business.phone) points += 2;
+  if (!business.whatsapp && phoneToWhatsAppHref(business.phone)) points += 1;
+  if (business.address) points += 1;
+  if (business.imageUrl) points += 1;
+  return points;
+}
+
 export function scoreBusiness(business: ExternalBusiness): BusinessScore {
   const reasons: string[] = [];
 

@@ -49,7 +49,7 @@ const UNRELATED_AUTO_PLACE_PATTERN = /retirement home|casa de repouso|residencia
 const OPTICAL_BUSINESS_PATTERN = /(^| )(otica|oticas|otico|oticos|optica|opticas|optico|opticos|optic|optics|optical|optical store|optical shop|optician|opticians|optometrist|optometria|optometry|eyewear|eyeglass|glasses store|vision center)( |$)/;
 const VEHICLE_BUSINESS_PATTERN = /(^| )(auto dealer|car dealer|car dealership|automotive dealer|vehicle dealer|used vehicle dealer|motorcycle dealer|auto sales|car sales|vehicle sales|auto repair|automotive repair|car repair|vehicle repair|auto parts|car parts|vehicle parts|car wash|auto wash|automotive store|used car dealer|concessionaria|loja de carros|loja de veiculos|revenda de veiculos|automoveis|carros usados)( |$)|\b(car multimarcas|multimarcas automotiva|multimarcas automotive|veiculos multimarcas)\b/;
 const CLOTHING_CATEGORY_PATTERN = /(^| )(clothing|clothing store|clothes store|apparel|apparel store|fashion|fashion store|fashion boutique|clothing boutique|boutique|lingerie store|underwear store)( |$)/;
-const CLOTHING_EXCLUDED_PRIMARY_PATTERN = /(^| )(shoe store|shoe shop|jewelry store|jewelry|jeweler|luggage store|luggage|handbag store|fashion accessories store|fashion accessories|watch store|sunglasses store)( |$)/;
+const CLOTHING_EXCLUDED_PRIMARY_PATTERN = /(^| )(shoe store|shoe shop|jewelry store|jewelry|jeweler|luggage store|luggage|handbag store|fashion accessories store|fashion accessories|watch store|sunglasses store|bridal shop|bridal store|bridal|wedding dress|wedding shop|costume store|costume shop|uniform store|fabric store|textile store)( |$)/;
 const CLOTHING_CATEGORY_TERMS = ['clothing', 'clothing store', 'clothes store', 'apparel', 'apparel store', 'fashion', 'fashion store', 'fashion boutique', 'clothing boutique', 'boutique', 'lingerie store', 'underwear store'];
 const CLOTHING_NAME_TERMS = [
   'loja de roupa', 'loja de roupas', 'roupa', 'roupas', 'vestuario', 'clothing store', 'clothing',
@@ -405,13 +405,17 @@ export function matchesOvertureSearch(
     if (OPTICAL_BUSINESS_PATTERN.test(searchableText) || VEHICLE_BUSINESS_PATTERN.test(searchableText)) return false;
     // Shoes, jewelry and bags share the "fashion" hierarchy but are not clothing stores.
     if (CLOTHING_EXCLUDED_PRIMARY_PATTERN.test(normalizeSearchTerm(business.category ?? ''))) return false;
-    const categoryText = normalizeSearchTerm(`${business.category ?? ''} ${business.categoryHierarchy ?? ''}`);
+    // The shared "fashion" hierarchy also holds bridal shops, tailors, etc.: trust the specific
+    // category, and only fall back to the hierarchy when Overture gave no specific one.
+    const categoryText = isGenericPlaceCategory(business.category)
+      ? normalizeSearchTerm(`${business.category ?? ''} ${business.categoryHierarchy ?? ''}`)
+      : normalizeSearchTerm(business.category ?? '');
     const hasClothingCategory = CLOTHING_CATEGORY_PATTERN.test(categoryText);
     const hasClothingNameEvidence = CLOTHING_NAME_TERMS.some((term) => matchesWholeSearchPhrase(normalizeSearchTerm(business.name), term));
     // "Multimarcas" is common in car dealer names. It only means clothing here
     // when Overture also identifies an apparel category or the name says clothing.
     if (normalizedNiche === 'multimarcas' && !hasClothingCategory && !hasClothingNameEvidence) return false;
-    if (!hasClothingCategory && !hasClothingNameEvidence) return false;
+    if (!hasClothingCategory && !(hasClothingNameEvidence && isGenericPlaceCategory(business.category))) return false;
     return true;
   }
 

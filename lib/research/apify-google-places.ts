@@ -3,7 +3,7 @@ import type { ExternalBusiness } from '@/lib/osm';
 const APIFY_API = 'https://api.apify.com/v2';
 const ACTOR_ID = 'compass~crawler-google-places';
 const MAX_TOTAL_CHARGE_USD = 0.6;
-const MAX_PLACES_PER_SEARCH = 20;
+const MAX_PLACES_PER_SEARCH = 30;
 const NAME_SEARCH_MAX_PLACES = 5;
 const NAME_SEARCH_MAX_CHARGE_USD = 0.1;
 const NAME_SEARCH_TIMEOUT_MS = 50_000;

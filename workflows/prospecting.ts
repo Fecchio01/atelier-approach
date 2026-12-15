@@ -3,8 +3,10 @@ import { sleep } from 'workflow';
 import { countVisibleCampaignCandidates, filterAvailableCampaignBusinesses, persistCampaignCandidates } from '@/lib/research/candidates';
 import { enrichProspectBatch, resolveProspectSearchPlan, searchProspectArea, splitProspectSearchArea } from '@/lib/research/search-service';
 import { getApifyGooglePlacesSearch, isApifyGooglePlacesEnabled, startApifyGooglePlacesSearch } from '@/lib/research/apify-google-places';
-import { AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { analyzeProspect, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { dataQualityScore } from '@/lib/lead-score';
 import { matchesOvertureSearch } from '@/lib/overture';
+import type { ExternalBusiness } from '@/lib/osm';
 import type { OvertureSearchArea } from '@/lib/overture';
 
 type CampaignCheckpoint = {
@@ -125,7 +127,7 @@ async function processProspectingCampaignArea(campaignId: string) {
   try {
     const result = await searchProspectArea(area, { niche: campaign.niche, release: campaign.release ?? undefined });
     const remaining = Math.max(0, campaign.maxCandidates - availableCount);
-    const nicheMatchedBusinesses = result.businesses.filter((business) => matchesOvertureSearch(business, { niche: campaign.niche }));
+    const nicheMatchedBusinesses = qualifiedBusinesses(result.businesses, campaign.niche);
     const eligibleBusinesses = await filterAvailableCampaignBusinesses(prisma, campaign.id, nicheMatchedBusinesses);
     const enriched = await enrichProspectBatch(eligibleBusinesses.slice(0, remaining));
     const filtered = enriched.filter((business) => (!campaign.criteria || !readBooleanCriterion(campaign.criteria, 'phoneOnly') || Boolean(business.phone || business.whatsapp))
@@ -230,6 +232,22 @@ async function processProspectingCampaignArea(campaignId: string) {
   }
 }
 
+/**
+ * Only companies whose Overture/Maps category matches the niche (fit >= 80) reach the daily list,
+ * with the best-documented ones (WhatsApp, Instagram, site, phone) first.
+ */
+function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string) {
+  return businesses
+    .filter((business) => matchesOvertureSearch(business, { niche }))
+    .filter((business) => analyzeProspect({
+      niche, name: business.name, category: business.category ?? null, categoryHierarchy: business.categoryHierarchy ?? null,
+      address: business.address ?? null, phone: business.phone ?? null, website: business.website ?? null,
+      instagram: business.instagram ?? null, whatsapp: business.whatsapp ?? null,
+      latitude: business.latitude ?? null, longitude: business.longitude ?? null, status: 'NEW'
+    }).fitScore >= 80)
+    .sort((first, second) => dataQualityScore(second) - dataQualityScore(first));
+}
+
 function parseCheckpoint(value: unknown): CampaignCheckpoint {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { areas: [] };
   const parsed = value as {
@@ -315,7 +333,7 @@ async function processApifyCampaignBatch(
   const latestCheckpoint = parseCheckpoint(current.checkpoint);
   const remaining = Math.max(0, maxCandidates - availableCount);
   const eligible = result.status === 'SUCCEEDED'
-    ? await filterAvailableCampaignBusinesses(prisma, campaignId, result.businesses.filter((business) => matchesOvertureSearch(business, { niche })))
+    ? await filterAvailableCampaignBusinesses(prisma, campaignId, qualifiedBusinesses(result.businesses, niche))
     : [];
   const batch = eligible.slice(0, remaining);
 

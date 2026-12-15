@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LeadCard } from '@/components/lead-card';
 import { DEFAULT_SEARCH_FILTERS, SearchForm, type SearchFilters, type SearchResultBatch } from '@/components/search-form';
 import { PageHeading, Surface } from '@/components/ui';
-import { approachabilityRank, scoreBusiness } from '@/lib/lead-score';
+import { approachabilityRank, dataQualityScore, scoreBusiness } from '@/lib/lead-score';
 import type { ExternalBusiness } from '@/lib/osm';
 
 type ScoredBusiness = ExternalBusiness & ReturnType<typeof scoreBusiness>;
@@ -23,7 +23,7 @@ const SEARCH_SCROLL_KEY = 'atelier-approach:search-scroll';
 function scoreAndSort(businesses: ExternalBusiness[]) {
   return businesses
     .map((business) => ({ ...business, ...scoreBusiness(business) }))
-    .sort((first, second) => approachabilityRank(first) - approachabilityRank(second) || second.score - first.score || first.name.localeCompare(second.name, 'pt-BR'));
+    .sort((first, second) => dataQualityScore(second) - dataQualityScore(first) || approachabilityRank(first) - approachabilityRank(second) || first.name.localeCompare(second.name, 'pt-BR'));
 }
 
 export default function PesquisaPage() {
@@ -148,7 +148,7 @@ export default function PesquisaPage() {
       setBusinesses((previous) => {
         const byOsmId = new Map(previous.map((business) => [business.osmId, business]));
         for (const business of nextBusinesses) byOsmId.set(business.osmId, business);
-        return [...byOsmId.values()].sort((first, second) => approachabilityRank(first) - approachabilityRank(second) || second.score - first.score || first.name.localeCompare(second.name, 'pt-BR'));
+        return [...byOsmId.values()].sort((first, second) => dataQualityScore(second) - dataQualityScore(first) || approachabilityRank(first) - approachabilityRank(second) || first.name.localeCompare(second.name, 'pt-BR'));
       });
       setSearchId(payload.searchId);
       setHasMore(payload.hasMore);
