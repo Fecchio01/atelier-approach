@@ -191,7 +191,9 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
         savedSearch.seenBusinesses.push(business);
         return true;
       });
-      savedSearch.overtureQueue.push(...sortForResearchPage(unseen));
+      // Keep the whole queue ordered by data quality so each page takes the best-documented
+      // companies across every area searched so far, not just the first area returned.
+      savedSearch.overtureQueue = sortForResearchPage([...savedSearch.overtureQueue, ...unseen]);
       if (result.hitLimit) {
         const children = splitOvertureSearchArea(area);
         savedSearch.overtureAreas.splice(Math.min(8, savedSearch.overtureAreas.length), 0, ...children);

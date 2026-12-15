@@ -6,7 +6,8 @@ import { prisma } from '@/lib/db';
 import { createResearchCampaignSchema } from '@/lib/research/contracts';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { startProspectingCampaign } from '@/lib/research/runtime';
-import { getSaoPauloDateKey } from '@/lib/research/autonomous';
+import { analyzeProspect, getSaoPauloDateKey } from '@/lib/research/autonomous';
+import { dataQualityScore } from '@/lib/lead-score';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
 import { isCampaignBatchReady } from '@/lib/research/campaign-batch';
 
@@ -14,6 +15,25 @@ export const runtime = 'nodejs';
 
 const MAX_DAILY_CANDIDATE_BUDGET = 20;
 const DISPATCH_LEASE_MS = 60_000;
+
+type StoredCandidate = { candidate: { name: string; category: string | null; phone: string | null; website: string | null; instagram: string | null; whatsapp: string | null; address: string | null; imageUrl: string | null; latitude: number | null; longitude: number | null } };
+
+// Re-scored with the current niche rules, so candidates saved by older runs are ranked fairly too.
+function fitScoreFor(item: StoredCandidate, niche: string) {
+  const { candidate } = item;
+  return analyzeProspect({ niche, name: candidate.name, category: candidate.category, address: candidate.address, phone: candidate.phone,
+    website: candidate.website, instagram: candidate.instagram, whatsapp: candidate.whatsapp, latitude: candidate.latitude,
+    longitude: candidate.longitude, status: 'NEW' }).fitScore;
+}
+
+/** Strong niche fit and well-documented companies first; weak fits (< 80) only if nothing better exists. */
+function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: string) {
+  const scored = items.map((item) => ({ item, fit: fitScoreFor(item, niche), quality: dataQualityScore({ osmId: '', source: 'Overture', ...item.candidate } as never) }));
+  const strong = scored.filter(({ fit }) => fit >= 80);
+  return (strong.length ? strong : scored)
+    .sort((first, second) => second.fit - first.fit || second.quality - first.quality || first.item.candidate.name.localeCompare(second.item.candidate.name, 'pt-BR'))
+    .map(({ item }) => item);
+}
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -50,8 +70,8 @@ export async function GET(request: Request) {
         && typeof (campaign.checkpoint as { nationalSearchVersion?: unknown }).nationalSearchVersion === 'number'
         ? (campaign.checkpoint as { nationalSearchVersion: number }).nationalSearchVersion : undefined,
       candidateCount: availableCandidateCount,
-      candidates: isCampaignBatchReady({ ...campaign, candidateCount: availableCandidateCount }) ? campaign.candidates
-      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche))
+      candidates: isCampaignBatchReady({ ...campaign, candidateCount: availableCandidateCount }) ? bestCandidatesFirst(campaign.candidates
+      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche)), campaign.niche)
       .slice(0, campaign.maxCandidates)
       .map((item) => {
       const lead = leadByExternalId.get(item.candidate.externalId);
