@@ -16,20 +16,33 @@ export const runtime = 'nodejs';
 const MAX_DAILY_CANDIDATE_BUDGET = 20;
 const DISPATCH_LEASE_MS = 60_000;
 
-type StoredCandidate = { candidate: { name: string; category: string | null; phone: string | null; website: string | null; instagram: string | null; whatsapp: string | null; address: string | null; imageUrl: string | null; latitude: number | null; longitude: number | null } };
+type StoredCandidate = { candidate: { name: string; category: string | null; status: 'NEW' | 'REVIEW_IDENTITY' | 'APPROVED' | 'REJECTED' | 'PROMOTED'; commercialAnalysis: unknown; phone: string | null; website: string | null; instagram: string | null; whatsapp: string | null; address: string | null; imageUrl: string | null; latitude: number | null; longitude: number | null } };
 
-// Re-scored with the current niche rules, so candidates saved by older runs are ranked fairly too.
-function fitScoreFor(item: StoredCandidate, niche: string) {
+// Re-scored with the current niche rules, so candidates saved by older runs show the real fit
+// (not the stale 42%) and are ranked fairly.
+function freshAnalysis(item: StoredCandidate, niche: string) {
   const { candidate } = item;
-  return analyzeProspect({ niche, name: candidate.name, category: candidate.category, address: candidate.address, phone: candidate.phone,
-    website: candidate.website, instagram: candidate.instagram, whatsapp: candidate.whatsapp, latitude: candidate.latitude,
-    longitude: candidate.longitude, status: 'NEW' }).fitScore;
+  const stored = candidate.commercialAnalysis && typeof candidate.commercialAnalysis === 'object' && !Array.isArray(candidate.commercialAnalysis)
+    ? candidate.commercialAnalysis as Record<string, unknown> : {};
+  return analyzeProspect({ niche, name: candidate.name, category: candidate.category,
+    categoryHierarchy: typeof stored.categoryHierarchy === 'string' ? stored.categoryHierarchy : null,
+    address: candidate.address, phone: candidate.phone, website: candidate.website, instagram: candidate.instagram,
+    whatsapp: candidate.whatsapp, latitude: candidate.latitude, longitude: candidate.longitude, status: candidate.status });
 }
 
-/** Only strong niche fits (>= 80), best-documented companies first. */
-function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: string) {
-  const scored = items.map((item) => ({ item, fit: fitScoreFor(item, niche), quality: dataQualityScore({ osmId: '', source: 'Overture', ...item.candidate } as never) }));
-  return scored
+/** Only strong niche fits (>= 80), best-documented companies first, with the current analysis attached. */
+function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: string): T[] {
+  return items
+    .map((item) => {
+      const analysis = freshAnalysis(item, niche);
+      const stored = item.candidate.commercialAnalysis;
+      const merged = { ...(stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}), ...analysis };
+      return {
+        item: { ...item, candidate: { ...item.candidate, commercialAnalysis: merged } } as T,
+        fit: analysis.fitScore,
+        quality: dataQualityScore({ osmId: '', source: 'Overture', ...item.candidate } as never)
+      };
+    })
     .filter(({ fit }) => fit >= 80)
     .sort((first, second) => second.fit - first.fit || second.quality - first.quality || first.item.candidate.name.localeCompare(second.item.candidate.name, 'pt-BR'))
     .map(({ item }) => item);
