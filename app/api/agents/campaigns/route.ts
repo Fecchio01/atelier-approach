@@ -9,7 +9,6 @@ import { startProspectingCampaign } from '@/lib/research/runtime';
 import { analyzeProspect, getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { dataQualityScore } from '@/lib/lead-score';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
-import { isCampaignBatchReady } from '@/lib/research/campaign-batch';
 
 export const runtime = 'nodejs';
 
@@ -83,7 +82,8 @@ export async function GET(request: Request) {
         && typeof (campaign.checkpoint as { nationalSearchVersion?: unknown }).nationalSearchVersion === 'number'
         ? (campaign.checkpoint as { nationalSearchVersion: number }).nationalSearchVersion : undefined,
       candidateCount: availableCandidateCount,
-      candidates: isCampaignBatchReady({ ...campaign, candidateCount: availableCandidateCount }) ? bestCandidatesFirst(campaign.candidates
+      // A finished campaign shows every strong candidate it found, even when fewer than the daily limit qualified.
+      candidates: campaign.status === 'COMPLETED' ? bestCandidatesFirst(campaign.candidates
       .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche)), campaign.niche)
       .slice(0, campaign.maxCandidates)
       .map((item) => {

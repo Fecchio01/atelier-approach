@@ -236,6 +236,8 @@ async function processProspectingCampaignArea(campaignId: string) {
  * Only companies whose Overture/Maps category matches the niche (fit >= 80) reach the daily list,
  * with the best-documented ones (WhatsApp, Instagram, site, phone) first.
  */
+const MIN_DAILY_DATA_QUALITY = 6;
+
 function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string) {
   return businesses
     .filter((business) => matchesOvertureSearch(business, { niche }))
@@ -245,6 +247,8 @@ function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string) {
       instagram: business.instagram ?? null, whatsapp: business.whatsapp ?? null,
       latitude: business.latitude ?? null, longitude: business.longitude ?? null, status: 'NEW'
     }).fitScore >= 80)
+    // A company worth a daily slot has a phone, an address and a site or Instagram (score >= 6).
+    .filter((business) => dataQualityScore(business) >= MIN_DAILY_DATA_QUALITY)
     .sort((first, second) => dataQualityScore(second) - dataQualityScore(first));
 }
 
