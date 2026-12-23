@@ -3,6 +3,7 @@ import { Prisma, type ResearchCampaign } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION, getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { dailyKeyPrefix, isRoutineKey, routineKey, routineTargets } from '@/lib/research/daily-plan';
+import { isCityLocked, parsePreferences, type ContactRequirement } from '@/lib/research/preferences';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { startProspectingCampaign } from '@/lib/research/runtime';
@@ -72,9 +73,10 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
           return Response.json({ skipped: true, reason: 'schedule_was_changed_after_its_window' });
         }
         if (!changedTooLate) {
-          const targets = routineTargets(dateKey, settings?.prospectingNiches ?? [], settings?.prospectingDailyLimit ?? 10);
+          const preferences = parsePreferences(settings?.darwinPreferences);
+          const targets = routineTargets(dateKey, settings?.prospectingNiches ?? [], settings?.prospectingDailyLimit ?? 10, preferences.cities);
           const routine = [];
-          for (const [index, target] of targets.entries()) routine.push(await createRoutineCampaign(dateKey, index, target));
+          for (const [index, target] of targets.entries()) routine.push(await createRoutineCampaign(dateKey, index, target, preferences.require));
           campaigns = [...routine, ...existing];
         }
       }
@@ -91,7 +93,7 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
   }
 }
 
-async function createRoutineCampaign(dateKey: string, index: number, target: ReturnType<typeof routineTargets>[number]) {
+async function createRoutineCampaign(dateKey: string, index: number, target: ReturnType<typeof routineTargets>[number], require: ContactRequirement[]) {
   const idempotencyKey = routineKey(dateKey, index);
   const plan = await resolveProspectSearchPlan({ region: target.region, city: target.city, maxAreas: INITIAL_AREAS });
   if (!plan.areas.length) throw new Error('Não foi possível definir uma área para a pesquisa diária.');
@@ -108,7 +110,7 @@ async function createRoutineCampaign(dateKey: string, index: number, target: Ret
         city: target.city,
         maxCandidates: target.count,
         maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
-        criteria: { automatic: true, phoneOnly: false, digitalPresence: false },
+        criteria: { automatic: true, phoneOnly: false, digitalPresence: false, require, lockCity: target.lockCity },
         checkpoint: { areas: plan.areas },
         release: plan.release
       }
@@ -139,7 +141,7 @@ export async function advanceDailyCampaign(initial: ResearchCampaign): Promise<R
       const checkpoint = campaign.checkpoint && typeof campaign.checkpoint === 'object' && !Array.isArray(campaign.checkpoint)
         ? campaign.checkpoint as { nationalFallbackUsed?: unknown; nationalSearchVersion?: unknown }
         : {};
-      if (checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION) {
+      if (isCityLocked(campaign.criteria) || (checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
         return Response.json({ campaignId: campaign.id, status: campaign.status, reused: true, shortfall: true });
       }
 

@@ -1,17 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, any>;
-const db = vi.hoisted(() => ({ campaigns: [] as Array<Record<string, any>>, settings: null as Record<string, any> | null, started: [] as string[] }));
+const db = vi.hoisted(() => ({ campaigns: [] as Array<Record<string, any>>, settings: null as Record<string, any> | null, started: [] as string[], crm: { followUpDelayDays: 2 } as Record<string, any> }));
 
 vi.mock('@/lib/db', () => {
   const matches = (row: Row, key: any) => typeof key === 'string' ? row.idempotencyKey === key : row.idempotencyKey.startsWith(key.startsWith);
   return { prisma: {
+    crmSettings: {
+      findUnique: async () => db.crm,
+      upsert: async ({ update }: Row) => (db.crm = { ...db.crm, ...update })
+    },
     agentAutomationSettings: {
       findUnique: async () => db.settings,
       upsert: async ({ update }: Row) => (db.settings = { ...db.settings, ...update })
     },
     researchCampaign: {
-      findMany: async ({ where }: Row) => db.campaigns.filter((row) => matches(row, where.idempotencyKey)),
+      findMany: async ({ where }: Row) => db.campaigns.filter((row) => where.id ? where.id.in.includes(row.id) : matches(row, where.idempotencyKey)),
       findUnique: async ({ where }: Row) => db.campaigns.find((row) => row.id === where.id || row.idempotencyKey === where.idempotencyKey) ?? null,
       aggregate: async ({ where }: Row) => ({ _sum: { maxCandidates: db.campaigns.filter((row) => matches(row, where.idempotencyKey)).reduce((total, row) => total + row.maxCandidates, 0) } }),
       create: async ({ data }: Row) => {
@@ -23,6 +27,11 @@ vi.mock('@/lib/db', () => {
         const row = db.campaigns.find((item) => item.id === where.id);
         if (row) Object.assign(row, data);
         return { count: row ? 1 : 0 };
+      },
+      deleteMany: async ({ where }: Row) => {
+        const index = db.campaigns.findIndex((item) => item.id === where.id);
+        if (index >= 0) db.campaigns.splice(index, 1);
+        return { count: index >= 0 ? 1 : 0 };
       },
       update: async ({ where, data }: Row) => Object.assign(db.campaigns.find((item) => item.id === where.id)!, data)
     }
@@ -43,6 +52,7 @@ beforeEach(() => {
   process.env.CRON_SECRET = 'test-secret';
   db.campaigns.length = 0;
   db.started.length = 0;
+  db.crm = { followUpDelayDays: 2 };
   db.settings = { paused: false, prospectingEnabled: true, prospectingDailyLimit: 10, prospectingTime: '07:00', prospectingNiches: [] };
 });
 
@@ -82,5 +92,29 @@ describe('daily research plan', () => {
     expect(await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: '2020-01-01', items: [{ niche: 'academia' }] }])).toContain('Só consigo');
     await applyDarwinActions([{ type: 'SET_PAUSED', enabled: true }, { type: 'SET_DAILY_LIMIT', limit: 15 }, { type: 'SET_DAILY_CLOSE', hour: 20 }]);
     expect(db.settings).toMatchObject({ paused: true, prospectingDailyLimit: 15, dailyCloseTime: '20:00' });
+  });
+
+  it('undoes the last change and cancels planned searches', async () => {
+    db.settings!.prospectingNiches = ['15x loja de roupas'];
+    await applyDarwinActions([{ type: 'SET_ROUTINE_NICHES', items: [{ niche: 'academia', count: 4 }] }]);
+    await applyDarwinActions([{ type: 'UNDO' }]);
+    expect(db.settings!.prospectingNiches).toEqual(['15x loja de roupas']);
+
+    await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: tomorrow, items: [{ niche: 'barbearia', count: 3 }] }]);
+    expect(await applyDarwinActions([{ type: 'CANCEL_PLANNED' }])).toContain('Cancelei 1');
+    expect(db.campaigns).toEqual([]);
+
+    await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: tomorrow, items: [{ niche: 'pet shop', count: 2 }] }]);
+    await applyDarwinActions([{ type: 'UNDO' }]);
+    expect(db.campaigns).toEqual([]);
+    expect(db.settings!.prospectingNiches).toEqual(['15x loja de roupas']);
+  });
+
+  it('applies chosen cities and contact requirements to new searches', async () => {
+    await applyDarwinActions([{ type: 'SET_CITIES', cities: [{ city: 'Campinas', state: 'sp' }] }, { type: 'SET_REQUIREMENTS', require: ['whatsapp'] }, { type: 'SET_FOLLOW_UP_DAYS', days: 5 }]);
+    await cron();
+    expect(db.campaigns[0]).toMatchObject({ city: 'Campinas', region: 'Campinas, SP', criteria: { require: ['whatsapp'], lockCity: true } });
+    expect(db.crm.followUpDelayDays).toBe(5);
+    expect(await applyDarwinActions([{ type: 'SHOW_SETTINGS' }])).toContain('Campinas/SP');
   });
 });

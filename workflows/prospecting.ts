@@ -4,6 +4,7 @@ import { countVisibleCampaignCandidates, filterAvailableCampaignBusinesses, pers
 import { enrichProspectBatch, resolveProspectSearchPlan, searchProspectArea, splitProspectSearchArea } from '@/lib/research/search-service';
 import { getApifyGooglePlacesSearch, isApifyGooglePlacesEnabled, startApifyGooglePlacesSearch } from '@/lib/research/apify-google-places';
 import { analyzeProspect, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { isCityLocked, meetsRequirements, readRequirements, type ContactRequirement } from '@/lib/research/preferences';
 import { dataQualityScore } from '@/lib/lead-score';
 import { matchesOvertureSearch } from '@/lib/overture';
 import type { ExternalBusiness } from '@/lib/osm';
@@ -57,13 +58,14 @@ async function processProspectingCampaignArea(campaignId: string) {
   // One optional Maps lookup per automatic Darwin campaign, never one per Overture tile.
   // The API is off unless an operator explicitly enables it and configures a server token.
   if (readBooleanCriterion(campaign.criteria, 'automatic') && isApifyGooglePlacesEnabled() && !checkpoint.apifyCompleted) {
-    const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint);
+    const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria));
     if (apifyResult === 'WAITING') return { completed: false, status: 'RUNNING', waitingForApify: true };
     if (apifyResult === 'SAVED') return { completed: false, status: 'RUNNING' };
   }
 
   if (!checkpoint.areas.length) {
-    if (!checkpoint.nationalFallbackUsed || checkpoint.nationalSearchVersion !== AUTONOMOUS_NATIONAL_SEARCH_VERSION) {
+    // A city chosen by the user is never widened to the rest of the country.
+    if (!isCityLocked(campaign.criteria) && (!checkpoint.nationalFallbackUsed || checkpoint.nationalSearchVersion !== AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
       let plan;
       try {
         plan = await resolveProspectSearchPlan({
@@ -130,7 +132,8 @@ async function processProspectingCampaignArea(campaignId: string) {
     const nicheMatchedBusinesses = qualifiedBusinesses(result.businesses, campaign.niche);
     const eligibleBusinesses = await filterAvailableCampaignBusinesses(prisma, campaign.id, nicheMatchedBusinesses);
     const enriched = await enrichProspectBatch(eligibleBusinesses.slice(0, remaining));
-    const filtered = enriched.filter((business) => (!campaign.criteria || !readBooleanCriterion(campaign.criteria, 'phoneOnly') || Boolean(business.phone || business.whatsapp))
+    const filtered = enriched.filter((business) => meetsRequirements(business, readRequirements(campaign.criteria))
+      && (!campaign.criteria || !readBooleanCriterion(campaign.criteria, 'phoneOnly') || Boolean(business.phone || business.whatsapp))
       && (!campaign.criteria || !readBooleanCriterion(campaign.criteria, 'digitalPresence') || Boolean(business.website || business.instagram)));
     const batch = filtered.slice(0, remaining);
     // Search smaller tiles when the source returned no/sparse results too.
@@ -286,7 +289,8 @@ async function processApifyCampaignBatch(
   region: string,
   maxCandidates: number,
   availableCount: number,
-  checkpoint: CampaignCheckpoint
+  checkpoint: CampaignCheckpoint,
+  require: ContactRequirement[]
 ): Promise<'CONTINUE' | 'WAITING' | 'SAVED'> {
   if (!checkpoint.apifyAttempted) {
     const reserved = await prisma.researchCampaign.updateMany({
@@ -337,7 +341,7 @@ async function processApifyCampaignBatch(
   const latestCheckpoint = parseCheckpoint(current.checkpoint);
   const remaining = Math.max(0, maxCandidates - availableCount);
   const eligible = result.status === 'SUCCEEDED'
-    ? await filterAvailableCampaignBusinesses(prisma, campaignId, qualifiedBusinesses(result.businesses, niche))
+    ? await filterAvailableCampaignBusinesses(prisma, campaignId, qualifiedBusinesses(result.businesses, niche).filter((business) => meetsRequirements(business, require)))
     : [];
   const batch = eligible.slice(0, remaining);
 

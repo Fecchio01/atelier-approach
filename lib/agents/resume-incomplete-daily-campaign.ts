@@ -3,6 +3,7 @@ import type { ResearchCampaign } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { isCityLocked } from '@/lib/research/preferences';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { startProspectingCampaign } from '@/lib/research/runtime';
@@ -26,7 +27,7 @@ export async function resumeIncompleteDailyCampaign() {
 }
 
 async function resumeCampaign(campaign: ResearchCampaign) {
-  if (campaign.status !== 'COMPLETED') return { resumed: false, reason: 'not_completed' };
+  if (campaign.status !== 'COMPLETED' || isCityLocked(campaign.criteria)) return { resumed: false, reason: 'not_completed' };
 
   const availableCount = await countVisibleCampaignCandidates(prisma, campaign.id);
   if (availableCount >= campaign.maxCandidates) {

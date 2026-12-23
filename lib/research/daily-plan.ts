@@ -1,4 +1,5 @@
 import { chooseDailyProspectingTarget, getSaoPauloDateKey } from '@/lib/research/autonomous';
+import type { PreferredCity } from '@/lib/research/preferences';
 
 /*
  * A day can hold several research campaigns, one per niche:
@@ -27,14 +28,21 @@ export function formatNicheEntry(niche: string, count?: number | null) {
   return count ? `${count}x ${niche}` : niche;
 }
 
+/** The preferred city of a date; the chosen cities take turns, one per day. */
+export function preferredCity(dateKey: string, cities: PreferredCity[]) {
+  if (!cities.length) return null;
+  const day = Math.floor(Date.parse(`${dateKey}T12:00:00Z`) / 86_400_000);
+  const { city, state } = cities[day % cities.length];
+  return { city, region: `${city}, ${state}` };
+}
+
 /** What the routine searches on a date: every niche with its quantity, or one niche of the rotation. */
-export function routineTargets(dateKey: string, niches: string[], dailyLimit: number) {
+export function routineTargets(dateKey: string, niches: string[], dailyLimit: number, cities: PreferredCity[] = []) {
   const entries = niches.map(parseNicheEntry);
+  const chosen = preferredCity(dateKey, cities);
+  const place = (niche: string[]) => ({ ...chooseDailyProspectingTarget(dateKey, niche), ...chosen, lockCity: Boolean(chosen) });
   if (entries.some((entry) => entry.count !== null)) {
-    return entries.map((entry) => ({
-      ...chooseDailyProspectingTarget(dateKey, [entry.niche]),
-      count: Math.min(20, Math.max(1, entry.count ?? dailyLimit))
-    }));
+    return entries.map((entry) => ({ ...place([entry.niche]), count: Math.min(20, Math.max(1, entry.count ?? dailyLimit)) }));
   }
-  return [{ ...chooseDailyProspectingTarget(dateKey, niches), count: dailyLimit }];
+  return [{ ...place(niches), count: dailyLimit }];
 }
