@@ -1,3 +1,4 @@
+import { readDailyCloseTime } from '@/lib/agents/daily-close-setting';
 import { prisma } from '@/lib/db';
 import { closeDailyReportForDate } from '@/lib/daily-reports';
 
@@ -15,10 +16,11 @@ export async function closeDayIfScheduled(request: Request, now = new Date()) {
   try {
     const settings = await prisma.agentAutomationSettings.findUnique({
       where: { id: 'team' },
-      select: { paused: true, dailyCloseTime: true }
+      select: { paused: true }
     });
-    if (!settings?.dailyCloseTime || settings.paused) return false;
-    if (saoPauloHour(now) !== Number(settings.dailyCloseTime.slice(0, 2))) return false;
+    if (settings?.paused) return false;
+    const closeTime = await readDailyCloseTime();
+    if (!closeTime || saoPauloHour(now) !== Number(closeTime.slice(0, 2))) return false;
     return (await closeDailyReportForDate(now, 'system:darwin-daily-close', now)).created;
   } catch (error) {
     console.error('[cron/daily-close] Could not close the day on schedule', error);

@@ -3,6 +3,7 @@ import { generateText, Output } from 'ai';
 import { z } from 'zod';
 
 import { geminiProviderOptions, getGeminiModelId, isGeminiFreeTierConfigured } from '@/lib/agents/gemini';
+import { readDailyCloseTime, writeDailyCloseTime } from '@/lib/agents/daily-close-setting';
 import { detectScheduleCommand, formatHour, type ScheduleCommand } from '@/lib/agents/schedule-command';
 import { saoPauloHour } from '@/lib/agents/scheduled-daily-close';
 import { prisma } from '@/lib/db';
@@ -111,16 +112,19 @@ export async function answerAssistantChat(
 }
 
 async function applyScheduleCommand(command: ScheduleCommand, now = new Date()) {
-  const patch = command.target === 'DAILY_CLOSE'
-    ? { dailyCloseTime: command.hour === null ? null : formatHour(command.hour) }
-    : { prospectingTime: formatHour(command.hour), prospectingTimeUpdatedAt: now };
-  const data = { ...patch, updatedBy: 'darwin-chat' };
+  const data = command.target === 'DAILY_CLOSE'
+    ? { updatedBy: 'darwin-chat' }
+    : { prospectingTime: formatHour(command.hour), prospectingTimeUpdatedAt: now, updatedBy: 'darwin-chat' };
   const settings = await prisma.agentAutomationSettings.upsert({
     where: { id: 'team' },
     create: { id: 'team', ...data },
     update: data,
     select: { paused: true, prospectingEnabled: true }
   });
+  if (command.target === 'DAILY_CLOSE') {
+    const saved = await writeDailyCloseTime(command.hour === null ? null : formatHour(command.hour));
+    if (!saved) return 'Ainda não consigo salvar o horário do fechamento: falta a coluna "dailyCloseTime" no banco de dados do sistema. Nada foi alterado.';
+  }
   if (command.target === 'DAILY_CLOSE' && command.hour === null) {
     return 'Pronto: desativei o fechamento em horário escolhido. O dia continua sendo arquivado à meia-noite.';
   }
@@ -325,8 +329,9 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
   }).then((campaign) => ({ campaign, available: true })).catch(() => ({ campaign: null, available: false }));
   const settingsPromise = prisma.agentAutomationSettings.findUnique({
     where: { id: 'team' },
-    select: { prospectingTime: true, prospectingEnabled: true, paused: true, dailyCloseTime: true }
+    select: { prospectingTime: true, prospectingEnabled: true, paused: true }
   }).catch(() => null);
+  const dailyCloseTime = await readDailyCloseTime();
   const goalsPromise = prisma.goal.findMany({
     where: {
       ownerId: '__team__',
@@ -455,7 +460,7 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
       consultedAt: preparedAt,
       timezone: 'America/Sao_Paulo',
       dailyResearch: research,
-      automation: settings ? { enabled: settings.prospectingEnabled, paused: settings.paused, scheduledTime: settings.prospectingTime, dailyCloseTime: settings.dailyCloseTime ?? 'meia-noite' } : null,
+      automation: settings ? { enabled: settings.prospectingEnabled, paused: settings.paused, scheduledTime: settings.prospectingTime, dailyCloseTime: dailyCloseTime ?? 'meia-noite' } : null,
       scheduleHelp: 'Para mudar horários, o usuário escreve no chat, por exemplo "feche o dia às 20h" ou "pesquise às 8h".',
       weeklyReport: weeklyData,
       goals,
