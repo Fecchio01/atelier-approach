@@ -1,7 +1,8 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type ResearchCampaign } from '@prisma/client';
 
 import { prisma } from '@/lib/db';
-import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION, chooseDailyProspectingTarget, getSaoPauloDateKey } from '@/lib/research/autonomous';
+import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION, getSaoPauloDateKey } from '@/lib/research/autonomous';
+import { dailyKeyPrefix, isRoutineKey, routineKey, routineTargets } from '@/lib/research/daily-plan';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { startProspectingCampaign } from '@/lib/research/runtime';
@@ -47,52 +48,82 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
     }
 
     const dateKey = getSaoPauloDateKey();
-    const idempotencyKey = `autonomous:${dateKey}`;
-    let campaign = await prisma.researchCampaign.findUnique({ where: { idempotencyKey } });
+    const existing = await prisma.researchCampaign.findMany({
+      where: { ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID, idempotencyKey: { startsWith: dailyKeyPrefix(dateKey) } },
+      orderBy: { createdAt: 'asc' }
+    });
+    const configuredHour = Number((configuredTime ?? '09:00').slice(0, 2));
+    let campaigns = existing;
     if (expectedHour !== undefined && currentHour !== expectedHour) {
-      const configuredHour = Number((configuredTime ?? '09:00').slice(0, 2));
       const retryWindowOpen = currentHour !== null && currentHour >= configuredHour;
-      const recoverableDispatch = retryWindowOpen && campaign && (
+      campaigns = existing.filter((campaign) => retryWindowOpen && (
         campaign.status === 'FAILED'
         || (campaign.status === 'RUNNING' && !campaign.workflowRunId && campaign.dispatchAttemptedAt
           && campaign.dispatchAttemptedAt.getTime() + DISPATCH_LEASE_MS <= Date.now())
-      );
-      if (!recoverableDispatch) return Response.json({ skipped: true, reason: 'outside_scheduled_hour' });
-    }
-    const configuredHour = Number((configuredTime ?? '09:00').slice(0, 2));
-    if (expectedHour !== undefined && expectedHour >= configuredHour && !campaign
-      && changedAfterScheduledTime(dateKey, configuredTime ?? '09:00', settings?.prospectingTimeUpdatedAt)) {
-      return Response.json({ skipped: true, reason: 'schedule_was_changed_after_its_window' });
-    }
-    if (!campaign) {
-      const target = chooseDailyProspectingTarget(dateKey, settings?.prospectingNiches ?? []);
-      const plan = await resolveProspectSearchPlan({ region: target.region, city: target.city, maxAreas: INITIAL_AREAS });
-      if (!plan.areas.length) throw new Error('Não foi possível definir uma área para a pesquisa diária.');
-
-      try {
-        campaign = await prisma.researchCampaign.create({
-          data: {
-            ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID,
-            idempotencyKey,
-            requestFingerprint: `${dateKey}:${target.niche}:${target.region}`,
-            name: `Pesquisa diária · ${target.niche} · ${target.city}`,
-            niche: target.niche,
-            region: target.region,
-            city: target.city,
-            maxCandidates: settings?.prospectingDailyLimit ?? 10,
-            maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
-            criteria: { automatic: true, phoneOnly: false, digitalPresence: false },
-            checkpoint: { areas: plan.areas },
-            release: plan.release
-          }
-        });
-      } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-        campaign = await prisma.researchCampaign.findUnique({ where: { idempotencyKey } });
+      ));
+      if (!campaigns.length) return Response.json({ skipped: true, reason: 'outside_scheduled_hour' });
+    } else {
+      const hasRoutine = existing.some((campaign) => isRoutineKey(campaign.idempotencyKey));
+      const replaced = existing.some((campaign) => toCheckpointRecord(campaign.criteria).replacesRoutine === true);
+      const changedTooLate = expectedHour !== undefined && expectedHour >= configuredHour
+        && changedAfterScheduledTime(dateKey, configuredTime ?? '09:00', settings?.prospectingTimeUpdatedAt);
+      if (!hasRoutine && !replaced) {
+        if (changedTooLate && !existing.length) {
+          return Response.json({ skipped: true, reason: 'schedule_was_changed_after_its_window' });
+        }
+        if (!changedTooLate) {
+          const targets = routineTargets(dateKey, settings?.prospectingNiches ?? [], settings?.prospectingDailyLimit ?? 10);
+          const routine = [];
+          for (const [index, target] of targets.entries()) routine.push(await createRoutineCampaign(dateKey, index, target));
+          campaigns = [...routine, ...existing];
+        }
       }
     }
 
-    if (!campaign) return Response.json({ error: 'Não foi possível salvar a pesquisa diária.' }, { status: 500 });
+    const results = [];
+    for (const campaign of campaigns) results.push(await advanceDailyCampaign(campaign));
+    if (results.length === 1) return results[0];
+    const bodies = await Promise.all(results.map((result) => result.json()));
+    return Response.json({ campaigns: bodies }, { status: Math.max(200, ...results.map((result) => result.status)) });
+  } catch (error) {
+    console.error('[cron/autonomous-prospecting] Daily research failed', error);
+    return Response.json({ error: 'Não foi possível iniciar a pesquisa diária.' }, { status: 500 });
+  }
+}
+
+async function createRoutineCampaign(dateKey: string, index: number, target: ReturnType<typeof routineTargets>[number]) {
+  const idempotencyKey = routineKey(dateKey, index);
+  const plan = await resolveProspectSearchPlan({ region: target.region, city: target.city, maxAreas: INITIAL_AREAS });
+  if (!plan.areas.length) throw new Error('Não foi possível definir uma área para a pesquisa diária.');
+
+  try {
+    return await prisma.researchCampaign.create({
+      data: {
+        ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID,
+        idempotencyKey,
+        requestFingerprint: `${dateKey}:${target.niche}:${target.region}`,
+        name: `Pesquisa diária · ${target.niche} · ${target.city}`,
+        niche: target.niche,
+        region: target.region,
+        city: target.city,
+        maxCandidates: target.count,
+        maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
+        criteria: { automatic: true, phoneOnly: false, digitalPresence: false },
+        checkpoint: { areas: plan.areas },
+        release: plan.release
+      }
+    });
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+    const current = await prisma.researchCampaign.findUnique({ where: { idempotencyKey } });
+    if (!current) throw error;
+    return current;
+  }
+}
+
+/** Starts, resumes or retries one campaign of the day. */
+export async function advanceDailyCampaign(initial: ResearchCampaign): Promise<Response> {
+    let campaign: ResearchCampaign | null = initial;
     if (campaign.status === 'COMPLETED') {
       const availableCount = await countVisibleCampaignCandidates(prisma, campaign.id);
       if (availableCount >= campaign.maxCandidates) {
@@ -222,10 +253,6 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
     }
 
     return Response.json({ campaignId: campaign.id, workflowRunId: workflow.runId, status: 'RUNNING', reused: false });
-  } catch (error) {
-    console.error('[cron/autonomous-prospecting] Daily research failed', error);
-    return Response.json({ error: 'Não foi possível iniciar a pesquisa diária.' }, { status: 500 });
-  }
 }
 
 function toCheckpointRecord(value: Prisma.JsonValue): Record<string, unknown> {

@@ -6,7 +6,8 @@ import { prisma } from '@/lib/db';
 import { createResearchCampaignSchema } from '@/lib/research/contracts';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { startProspectingCampaign } from '@/lib/research/runtime';
-import { analyzeProspect, getSaoPauloDateKey } from '@/lib/research/autonomous';
+import { analyzeProspect } from '@/lib/research/autonomous';
+import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { dataQualityScore } from '@/lib/lead-score';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
 
@@ -55,10 +56,10 @@ export async function GET(request: Request) {
   const autonomousToday = url.searchParams.get('scope') === 'autonomous-today';
   const campaigns = await prisma.researchCampaign.findMany({
     where: autonomousToday
-      ? { ownerId: 'team', idempotencyKey: `autonomous:${getSaoPauloDateKey()}` }
+      ? { ownerId: 'team', idempotencyKey: { startsWith: dailyKeyPrefix() } }
       : { OR: [{ ownerId: user.id }, { ownerId: 'team' }] },
     orderBy: { createdAt: 'desc' },
-    take: autonomousToday ? 1 : 20,
+    take: autonomousToday ? 12 : 20,
     include: {
       candidates: {
         orderBy: { firstSeenAt: 'desc' },

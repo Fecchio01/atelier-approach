@@ -6,6 +6,7 @@ import { prisma } from '@/lib/db';
 import { createHumanCrmActor } from '@/lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '@/lib/crm/commands';
 import { buildNextBestActions, getSaoPauloDateKey, saoPauloDayBounds, type NextActionLead } from '@/lib/agents/next-best-actions';
+import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 
 export const runtime = 'nodejs';
@@ -27,7 +28,7 @@ export async function GET() {
   const now = new Date();
   const today = getSaoPauloDateKey(now);
   const { start: dayStart } = saoPauloDayBounds(today);
-  const [leads, pendingTasks, pendingFollowUps, overdueFollowUpCount, campaign] = await Promise.all([
+  const [leads, pendingTasks, pendingFollowUps, overdueFollowUpCount, campaigns] = await Promise.all([
     prisma.lead.findMany({
       where: { stage: { in: [...openStages] }, discardedAt: null },
       select: {
@@ -40,20 +41,23 @@ export async function GET() {
     prisma.crmTask.findMany({ where: { state: 'PENDING' }, select: { leadId: true } }),
     prisma.followUp.findMany({ where: { state: 'PENDING' }, select: { leadId: true } }),
     prisma.followUp.count({ where: { state: 'PENDING', dueDate: { lt: dayStart } } }),
-    prisma.researchCampaign.findUnique({
-      where: { idempotencyKey: `autonomous:${today}` },
+    prisma.researchCampaign.findMany({
+      where: { ownerId: 'team', idempotencyKey: { startsWith: dailyKeyPrefix(today) } },
+      orderBy: { createdAt: 'desc' },
       select: { id: true, status: true, candidates: { where: { candidate: { status: 'REVIEW_IDENTITY', discardedAt: null, leadId: null } }, select: { candidateId: true } } }
     })
   ]);
 
-  const availableCandidateCount = campaign ? await countVisibleCampaignCandidates(prisma, campaign.id) : 0;
+  const counts = await Promise.all(campaigns.map((item) => countVisibleCampaignCandidates(prisma, item.id)));
+  const availableCandidateCount = counts.reduce((total, count) => total + count, 0);
+  const campaign = campaigns.find((item) => item.status === 'RUNNING' || item.status === 'QUEUED') ?? campaigns[0];
   const leadsWithOpenWork = new Set([...pendingTasks, ...pendingFollowUps].map(({ leadId }) => leadId));
   const suggestions = buildNextBestActions(leads as NextActionLead[], leadsWithOpenWork, now);
   return Response.json({
     preparedAt: now.toISOString(),
     summary: {
       research: { status: campaign?.status ?? 'NOT_RUN', candidates: availableCandidateCount },
-      identityPending: campaign?.candidates.length ?? 0,
+      identityPending: campaigns.reduce((total, item) => total + item.candidates.length, 0),
       overdueFollowUps: overdueFollowUpCount,
       actionableSuggestions: suggestions.length
     },

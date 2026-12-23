@@ -3,9 +3,10 @@ import { generateText, Output } from 'ai';
 import { z } from 'zod';
 
 import { geminiProviderOptions, getGeminiModelId, isGeminiFreeTierConfigured } from '@/lib/agents/gemini';
-import { readDailyCloseTime, writeDailyCloseTime } from '@/lib/agents/daily-close-setting';
-import { detectScheduleCommand, formatHour, type ScheduleCommand } from '@/lib/agents/schedule-command';
-import { saoPauloHour } from '@/lib/agents/scheduled-daily-close';
+import { readDailyCloseTime } from '@/lib/agents/daily-close-setting';
+import { applyDarwinActions, interpretDarwinCommand, mightBeSettingsRequest, type DarwinAction } from '@/lib/agents/darwin-commands';
+import { detectScheduleCommand } from '@/lib/agents/schedule-command';
+import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { prisma } from '@/lib/db';
 import { buildRecommendations, buildReport, getRecentReportRange } from '@/lib/reports';
 import { getSaoPauloDateKey } from '@/lib/research/autonomous';
@@ -47,13 +48,6 @@ export async function answerAssistantChat(
   leadId?: string,
   conversation: Array<{ role: 'user' | 'assistant'; text: string }> = []
 ): Promise<{ reply: string; draftText?: string; sources: AssistantChatSources }> {
-  const scheduleCommand = detectScheduleCommand(message);
-  if (scheduleCommand) {
-    const reply = await applyScheduleCommand(scheduleCommand);
-    const context = await loadAssistantContext(message, leadId);
-    return { reply, sources: { ...context.sources, engine: 'LOCAL' } };
-  }
-
   const goalRequest = detectGoalWriteRequest(message);
   if (goalRequest) {
     if (!goalRequest.kinds.length) {
@@ -74,6 +68,22 @@ export async function answerAssistantChat(
       reply: formatGoalWriteReply(results, context.data.goals),
       sources: { ...context.sources, engine: 'LOCAL' }
     };
+  }
+
+  if (mightBeSettingsRequest(message)) {
+    const actions = await interpretDarwinCommand(message, conversation);
+    // Without the AI, the plain "às 20h" phrasing still works.
+    const schedule = actions ? null : detectScheduleCommand(message);
+    const fallback: DarwinAction[] = schedule
+      ? [schedule.target === 'RESEARCH' ? { type: 'SET_RESEARCH_TIME', hour: schedule.hour }
+        : schedule.hour === null ? { type: 'DISABLE_DAILY_CLOSE' } : { type: 'SET_DAILY_CLOSE', hour: schedule.hour }]
+      : [];
+    const requested = actions ?? fallback;
+    if (requested.length) {
+      const reply = await applyDarwinActions(requested);
+      const updated = await loadAssistantContext(message, leadId);
+      return { reply, sources: { ...updated.sources, engine: actions ? 'GEMINI' : 'LOCAL' } };
+    }
   }
 
   const context = await loadAssistantContext(message, leadId);
@@ -109,33 +119,6 @@ export async function answerAssistantChat(
   }
 
   return { reply, sources: { ...context.sources, engine, ...(engine === 'LOCAL' ? { localReason } : {}) } };
-}
-
-async function applyScheduleCommand(command: ScheduleCommand, now = new Date()) {
-  const data = command.target === 'DAILY_CLOSE'
-    ? { updatedBy: 'darwin-chat' }
-    : { prospectingTime: formatHour(command.hour), prospectingTimeUpdatedAt: now, updatedBy: 'darwin-chat' };
-  const settings = await prisma.agentAutomationSettings.upsert({
-    where: { id: 'team' },
-    create: { id: 'team', ...data },
-    update: data,
-    select: { paused: true, prospectingEnabled: true }
-  });
-  if (command.target === 'DAILY_CLOSE') {
-    const saved = await writeDailyCloseTime(command.hour === null ? null : formatHour(command.hour));
-    if (!saved) return 'Ainda não consigo salvar o horário do fechamento: falta a coluna "dailyCloseTime" no banco de dados do sistema. Nada foi alterado.';
-  }
-  if (command.target === 'DAILY_CLOSE' && command.hour === null) {
-    return 'Pronto: desativei o fechamento em horário escolhido. O dia continua sendo arquivado à meia-noite.';
-  }
-  const hour = command.hour as number;
-  const today = saoPauloHour(now) < hour ? 'a partir de hoje' : 'a partir de amanhã';
-  const paused = settings.paused ? ' A automação está pausada nas Configurações, então só roda quando for reativada.' : '';
-  if (command.target === 'DAILY_CLOSE') {
-    return `Pronto: vou fechar o dia todos os dias às ${formatHour(hour)}, ${today}. O fechamento pode acontecer alguns minutos depois da hora, e o que for registrado depois dele não entra no retrato desse dia.${paused}`;
-  }
-  const disabled = settings.prospectingEnabled ? '' : ' A pesquisa diária está desligada nas Configurações.';
-  return `Pronto: a pesquisa diária agora roda às ${formatHour(hour)}, ${today}.${paused}${disabled}`;
 }
 
 function geminiErrorSummary(error: unknown) {
@@ -310,9 +293,12 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
   const now = new Date();
   const researchDate = getSaoPauloDateKey(now);
   const preparedAt = now.toISOString();
-  const campaignPromise = prisma.researchCampaign.findUnique({
-    where: { idempotencyKey: `autonomous:${researchDate}` },
+  const campaignPromise = prisma.researchCampaign.findMany({
+    where: { ownerId: 'team', idempotencyKey: { startsWith: dailyKeyPrefix(researchDate) } },
+    orderBy: { createdAt: 'asc' },
     select: {
+      niche: true,
+      maxCandidates: true,
       status: true,
       candidateCount: true,
       createdAt: true,
@@ -326,10 +312,10 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
         }
       }
     }
-  }).then((campaign) => ({ campaign, available: true })).catch(() => ({ campaign: null, available: false }));
+  }).then((campaigns) => ({ campaigns, available: true })).catch(() => ({ campaigns: [], available: false }));
   const settingsPromise = prisma.agentAutomationSettings.findUnique({
     where: { id: 'team' },
-    select: { prospectingTime: true, prospectingEnabled: true, paused: true }
+    select: { prospectingTime: true, prospectingEnabled: true, paused: true, prospectingDailyLimit: true, prospectingNiches: true }
   }).catch(() => null);
   const dailyCloseTime = await readDailyCloseTime();
   const goalsPromise = prisma.goal.findMany({
@@ -377,12 +363,16 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
     hasInstagram: Boolean(leadRecord.instagram),
     hasWhatsapp: Boolean(leadRecord.whatsapp)
   } : null;
-  const campaign = campaignResult.campaign;
+  const campaigns = campaignResult.campaigns;
+  // One summary for the day: the unfinished search wins, so "running" is not hidden by a finished one.
+  const campaign = campaigns.find((item) => item.status === 'RUNNING' || item.status === 'QUEUED') ?? campaigns[0];
+  const candidateTotal = campaigns.reduce((total, item) => total + item.candidateCount, 0);
   const research = campaign ? {
     status: campaign.status,
-    candidateCount: campaign.candidateCount,
+    candidateCount: candidateTotal,
     createdAt: campaign.createdAt.toISOString(),
-    candidates: campaign.candidates.map(({ candidate }) => ({
+    searches: campaigns.map((item) => ({ niche: item.niche, requested: item.maxCandidates, found: item.candidateCount, status: item.status })),
+    candidates: campaigns.flatMap((item) => item.candidates).slice(0, 8).map(({ candidate }) => ({
       name: candidate.name,
       category: candidate.category,
       identityReviewNeeded: candidate.status === 'REVIEW_IDENTITY',
@@ -449,7 +439,7 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
       scheduledTime: settings?.prospectingTime ?? '09:00',
       researchAvailable: campaignResult.available,
       researchStatus: campaign?.status ?? null,
-      researchCandidates: campaign?.candidateCount ?? 0,
+      researchCandidates: candidateTotal,
       reportFrom: report?.period.from.toISOString() ?? null,
       reportTo: report?.period.to.toISOString() ?? null,
       reportAvailable: Boolean(report),
@@ -460,8 +450,8 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
       consultedAt: preparedAt,
       timezone: 'America/Sao_Paulo',
       dailyResearch: research,
-      automation: settings ? { enabled: settings.prospectingEnabled, paused: settings.paused, scheduledTime: settings.prospectingTime, dailyCloseTime: dailyCloseTime ?? 'meia-noite' } : null,
-      scheduleHelp: 'Para mudar horários, o usuário escreve no chat, por exemplo "feche o dia às 20h" ou "pesquise às 8h".',
+      automation: settings ? { enabled: settings.prospectingEnabled, paused: settings.paused, scheduledTime: settings.prospectingTime, dailyCloseTime: dailyCloseTime ?? 'meia-noite', dailyLimit: settings.prospectingDailyLimit, routineNiches: settings.prospectingNiches } : null,
+      scheduleHelp: 'O usuário pode pedir no chat: horários da pesquisa e do fechamento, ligar, desligar ou pausar, quantidade diária, nichos de todo dia e pesquisas para uma data, por exemplo "amanhã pesquise 3 barbearias e 4 academias".',
       weeklyReport: weeklyData,
       goals,
       selectedLead: lead,

@@ -1,6 +1,9 @@
+import type { ResearchCampaign } from '@prisma/client';
+
 import { prisma } from '@/lib/db';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
-import { AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION, getSaoPauloDateKey } from '@/lib/research/autonomous';
+import { AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { startProspectingCampaign } from '@/lib/research/runtime';
 
@@ -10,10 +13,20 @@ export async function resumeIncompleteDailyCampaign() {
   const settings = await prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } });
   if (settings?.paused || settings?.prospectingEnabled === false) return { resumed: false, reason: 'paused' };
 
-  const campaign = await prisma.researchCampaign.findUnique({
-    where: { idempotencyKey: `autonomous:${getSaoPauloDateKey()}` }
+  const campaigns = await prisma.researchCampaign.findMany({
+    where: { ownerId: 'team', idempotencyKey: { startsWith: dailyKeyPrefix() } },
+    orderBy: { createdAt: 'asc' }
   });
-  if (!campaign || campaign.status !== 'COMPLETED') return { resumed: false, reason: 'not_completed' };
+  let outcome: Awaited<ReturnType<typeof resumeCampaign>> = { resumed: false, reason: 'not_completed' };
+  for (const campaign of campaigns) {
+    const result = await resumeCampaign(campaign);
+    if (result.resumed || !outcome.resumed) outcome = result;
+  }
+  return outcome;
+}
+
+async function resumeCampaign(campaign: ResearchCampaign) {
+  if (campaign.status !== 'COMPLETED') return { resumed: false, reason: 'not_completed' };
 
   const availableCount = await countVisibleCampaignCandidates(prisma, campaign.id);
   if (availableCount >= campaign.maxCandidates) {

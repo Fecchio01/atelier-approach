@@ -4,6 +4,7 @@ import { answerAssistantChat } from '@/lib/agents/assistant-chat';
 import { getCurrentUser } from '@/lib/auth';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 const MAX_BODY_BYTES = 8_192;
 const requestSchema = z.object({

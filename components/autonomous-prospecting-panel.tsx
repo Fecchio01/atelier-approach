@@ -141,6 +141,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
   }, [campaigns, enabled, paused, refresh]);
 
   const latest = campaigns[0];
+  const todayLimit = campaigns.length ? campaigns.reduce((total, campaign) => total + campaign.maxCandidates, 0) : dailyLimit;
   const running = campaigns.some((campaign) => campaign.status === 'RUNNING' || campaign.status === 'QUEUED');
   const activeCampaign = campaigns.find((campaign) => campaign.status === 'RUNNING')
     ?? campaigns.find((campaign) => campaign.status === 'QUEUED');
@@ -249,8 +250,8 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
 
     <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 xl:grid-cols-4">
       <StatusItem label="Automação" value={stateLabel} />
-      <StatusItem label="Limite de hoje" value={`${dailyLimit} empresas`} />
-      <StatusItem label="Ativas hoje" value={`${Math.min(dailyLimit, activeCount)} / ${dailyLimit}`} />
+      <StatusItem label="Limite de hoje" value={`${todayLimit} empresas`} />
+      <StatusItem label="Ativas hoje" value={`${Math.min(todayLimit, activeCount)} / ${todayLimit}`} />
       <StatusItem label="Última execução" value={latest ? formatDate(latest.createdAt) : 'Aguardando a execução diária'} />
     </div>
     {error ? <p role="alert" className="mt-4 rounded-lg border border-red-300/25 bg-[#281a1e] p-3 text-sm text-red-100">{error}</p> : null}
@@ -260,7 +261,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
         {showDiscarded ? 'Ocultar' : 'Ver'} descartadas ({discardedCount})
       </button> : null}
       {campaigns.length ? campaigns.map((campaign) => {
-        const campaignLimit = Math.min(dailyLimit, campaign.maxCandidates);
+        const campaignLimit = campaign.maxCandidates;
         const activeCandidates = campaign.candidates.filter(({ candidate }) => !candidate.discardedAt && candidate.status !== 'REJECTED').slice(0, campaignLimit);
         const discardedCandidates = campaign.candidates.filter(({ candidate }) => Boolean(candidate.discardedAt) && !candidate.leadId);
         const batchReady = isCampaignBatchReady(campaign);

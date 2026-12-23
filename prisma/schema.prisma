@@ -494,6 +494,7 @@ model AgentAutomationSettings {
   prospectingTime         String   @default("09:00")
   prospectingTimeUpdatedAt DateTime?
   prospectingNiches       String[] @default([])
+  dailyCloseTime          String?
   updatedAt               DateTime @updatedAt
   updatedBy               String?
 }

@@ -4,7 +4,8 @@ import { AgentNextActions } from '@/components/agent-next-actions';
 import { AutonomousProspectingPanel, type AutonomousCampaign, type ProspectAnalysis } from '@/components/autonomous-prospecting-panel';
 import { automationPolicy } from '@/lib/agents/policy';
 import { prisma } from '@/lib/db';
-import { analyzeProspect, getSaoPauloDateKey } from '@/lib/research/autonomous';
+import { analyzeProspect } from '@/lib/research/autonomous';
+import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { getCategoryCalibration } from '@/lib/research/feedback';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
 import { isCampaignBatchReady } from '@/lib/research/campaign-batch';
@@ -15,9 +16,9 @@ export default async function AgentsPage() {
     prisma.cadenceEnrollment.count({ where: { status: { in: ['ACTIVE', 'WAITING_HUMAN'] } } }),
     prisma.crmTask.count({ where: { state: 'PENDING', effectKey: { startsWith: 'cadence:' } } }),
     prisma.researchCampaign.findMany({
-      where: { ownerId: 'team', idempotencyKey: `autonomous:${getSaoPauloDateKey()}` },
+      where: { ownerId: 'team', idempotencyKey: { startsWith: dailyKeyPrefix() } },
       orderBy: { createdAt: 'desc' },
-      take: 1,
+      take: 12,
       include: { candidates: { orderBy: { firstSeenAt: 'desc' }, take: 100, include: { candidate: { include: { evidence: { orderBy: { capturedAt: 'desc' }, take: 8 }, feedback: { select: { outcome: true, reason: true } } } } } } }
     })
   ]);

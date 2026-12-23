@@ -257,7 +257,7 @@ function SourceNote({ sources }: { sources: ChatSources }) {
     : sources.researchStatus
       ? `pesquisa Overture ${date(`${sources.researchDate}T12:00:00-03:00`)} · ${sources.researchCandidates} candidatas`
       : `pesquisa Overture sem registro em ${date(`${sources.researchDate}T12:00:00-03:00`)} · prevista às ${sources.scheduledTime}`;
-  return <p className="mt-3 border-t border-white/[0.07] pt-2 text-xs leading-4 text-white/50">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${leadStageLabel(sources.lead.stage)}` : research} · {reportRange} · consultado às {time} · {sources.engine === 'GEMINI' ? 'Gemini (faixa gratuita)' : sources.localReason === 'ERROR' ? 'resposta local (IA indisponível agora)' : 'resposta local (IA desativada)'}</p>;
+  return <p className="mt-3 border-t border-white/[0.07] pt-2 text-xs leading-4 text-white/50">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${leadStageLabel(sources.lead.stage)}` : research} · {reportRange} · consultado às {time} · {sources.engine === 'GEMINI' ? 'Gemini (faixa gratuita)' : sources.localReason === 'ERROR' ? 'resposta local (IA indisponível agora)' : sources.localReason === 'DISABLED' ? 'resposta local (IA desativada)' : 'resposta do sistema'}</p>;
 }
 
 function leadStageLabel(stage: string) {
