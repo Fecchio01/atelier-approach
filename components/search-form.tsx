@@ -89,7 +89,8 @@ export function SearchForm({ onResults, onSearchStart, onFailure, filters, onFil
 
     try {
       const response = await fetch(`/api/search?${params}`);
-      const payload = (await response.json()) as Partial<SearchResultBatch> & { error?: string };
+      // A server timeout returns an error page instead of JSON.
+      const payload = (await response.json().catch(() => ({ error: 'A pesquisa demorou mais do que o esperado. Tente de novo ou escolha um estado e uma cidade.' }))) as Partial<SearchResultBatch> & { error?: string };
 
       if (!response.ok || !payload.businesses || typeof payload.searchId !== 'string' || typeof payload.hasMore !== 'boolean') {
         throw new Error(payload.error ?? 'Não foi possível concluir a pesquisa.');

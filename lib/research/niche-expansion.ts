@@ -33,8 +33,8 @@ export async function expandNicheTerms(niche: string): Promise<string[]> {
       ].join(' '),
       prompt: JSON.stringify({ nicho: niche.slice(0, 80) }),
       temperature: 0,
-      maxRetries: 1,
-      abortSignal: AbortSignal.timeout(12_000)
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(8_000)
     });
     const terms = cleanSearchTerms(result.output.terms);
     if (terms.length) expansions.set(key, terms);

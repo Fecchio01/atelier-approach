@@ -30,8 +30,8 @@ export async function resolveProspectSearchPlan(input: {
   };
 }
 
-export async function searchProspectArea(area: OvertureSearchArea, criteria: ProspectSearchCriteria) {
-  return searchOvertureArea(area, criteria);
+export async function searchProspectArea(area: OvertureSearchArea, criteria: ProspectSearchCriteria, timeoutMs?: number) {
+  return searchOvertureArea(area, criteria, timeoutMs);
 }
 
 export async function enrichProspectBatch(businesses: ExternalBusiness[]) {

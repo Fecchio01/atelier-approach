@@ -112,6 +112,26 @@ export function planOvertureSearchAreas(bounds: SearchBounds, national = false, 
   return [...prioritized, ...rest];
 }
 
+const CITY_CENTER_TILE_DEGREES = 0.25;
+
+/**
+ * A 1-degree tile over a big city takes longer to download than a request may run, while its
+ * centre answers in time. Manual searches therefore start with small central tiles.
+ */
+export function withCityCentersFirst(areas: OvertureSearchArea[]): OvertureSearchArea[] {
+  const half = CITY_CENTER_TILE_DEGREES / 2;
+  const centers = areas.flatMap((area) => {
+    if (area.east - area.west <= CITY_CENTER_TILE_DEGREES) return [];
+    const point = NATIONAL_FOCUS_POINTS.find((candidate) => areaContains(area, candidate));
+    if (!point) return [];
+    return [{
+      west: Math.max(area.west, point.longitude - half), east: Math.min(area.east, point.longitude + half),
+      south: Math.max(area.south, point.latitude - half), north: Math.min(area.north, point.latitude + half), depth: 2
+    }];
+  });
+  return [...centers, ...areas];
+}
+
 export function splitOvertureSearchArea(area: OvertureSearchArea): OvertureSearchArea[] {
   if (area.depth >= 6 || (area.east - area.west <= 0.05 && area.north - area.south <= 0.05)) return [];
   const middleLongitude = (area.west + area.east) / 2;
@@ -144,18 +164,19 @@ export async function searchOvertureBusinesses(
 
 export async function searchOvertureArea(
   bounds: SearchBounds,
-  criteria: OvertureSearchCriteria = { niche: DEFAULT_OVERTURE_NICHE }
+  criteria: OvertureSearchCriteria = { niche: DEFAULT_OVERTURE_NICHE },
+  timeoutMs = OVERTURE_QUERY_TIMEOUT_MS
 ): Promise<OvertureAreaResult> {
   const key = `${bounds.west},${bounds.south},${bounds.east},${bounds.north}:${normalizeSearchTerm(criteria.niche)}:${normalizeSearchTerm(criteria.businessName ?? '')}:${cleanSearchTerms(criteria.terms).join('|')}:${criteria.release ?? 'latest'}:${getMinOvertureConfidence()}`;
   const cached = queryCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
   const release = criteria.release ?? await getLatestRelease();
-  const files = (await executeDuckDbQuery(buildStacFileQuery(bounds, release)))
+  const files = (await executeDuckDbQuery(buildStacFileQuery(bounds, release), timeoutMs))
     .map((row) => stringValue(row.url))
     .filter((url): url is string => Boolean(url && isOverturePlaceFile(url, release)));
   if (!files.length) return { businesses: [], hitLimit: false };
-  const rows = await executeDuckDbQuery(buildOvertureQuery(bounds, release, files, criteria));
+  const rows = await executeDuckDbQuery(buildOvertureQuery(bounds, release, files, criteria), timeoutMs);
   const result = { businesses: normalizeOverturePlaces(rows, criteria), hitLimit: rows.length >= MAX_OVERTURE_RESULTS };
   queryCache.set(key, { value: result, expiresAt: Date.now() + QUERY_CACHE_TTL_MS });
   removeExpiredQueries();
@@ -625,7 +646,7 @@ async function getLatestRelease() {
   return catalog.latest;
 }
 
-async function executeDuckDbQuery(sql: string): Promise<OvertureRow[]> {
+async function executeDuckDbQuery(sql: string, timeoutMs = OVERTURE_QUERY_TIMEOUT_MS): Promise<OvertureRow[]> {
   duckDbPromise ??= createDuckDbInstance();
   const instance = await duckDbPromise;
   const connection = await instance.connect();
@@ -638,7 +659,7 @@ async function executeDuckDbQuery(sql: string): Promise<OvertureRow[]> {
       timeout = setTimeout(() => {
         connection.interrupt();
         reject(new Error('A consulta Overture excedeu o tempo limite.'));
-      }, OVERTURE_QUERY_TIMEOUT_MS);
+      }, timeoutMs);
     });
     const reader = await Promise.race([queryPromise, queryTimeout]);
     return reader.getRowObjectsJS() as OvertureRow[];

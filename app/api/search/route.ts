@@ -12,7 +12,8 @@ import {
   DEFAULT_OVERTURE_NICHE,
   matchesOvertureSearch,
   planOvertureSearchAreas,
-  splitOvertureSearchArea
+  splitOvertureSearchArea,
+  withCityCentersFirst
 } from '../../../lib/overture';
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
@@ -29,6 +30,12 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const SEARCH_FILTER_TTL_MS = 15 * 60_000;
 const INITIAL_RESULTS_PER_PAGE = 60;
 const MAX_OVERTURE_AREAS_PER_REQUEST = 4;
+// The platform kills the request at 60s; answer before that with whatever was found.
+const SEARCH_BUDGET_MS = 52_000;
+const MAX_AREA_QUERY_MS = 45_000;
+const MIN_TIME_FOR_ANOTHER_AREA_MS = 20_000;
+const MIN_TIME_FOR_ANOTHER_BATCH_MS = 12_000;
+const ENRICHMENT_BATCH_SIZE = 20;
 const searchAttemptsByUser = new Map<string, number[]>();
 // OpenStreetMap is used only to resolve state/city bounds. Prospect records
 // always come from Overture; this route never falls back to OSM business data.
@@ -93,6 +100,7 @@ export async function GET(request: Request) {
     }
   }
 
+  const deadline = Date.now() + SEARCH_BUDGET_MS;
   const niche = searchParams.get('niche')?.trim();
   const region = searchParams.get('region')?.trim();
   const city = searchParams.get('city')?.trim() || undefined;
@@ -123,14 +131,14 @@ export async function GET(request: Request) {
   const overtureSearch: SavedSearch = {
     filters,
     expiresAt: Date.now() + SEARCH_FILTER_TTL_MS,
-    overtureAreas: planOvertureSearchAreas(bounds, national, region ?? ''),
+    overtureAreas: withCityCentersFirst(planOvertureSearchAreas(bounds, national, region ?? '')),
     overtureQueue: [],
     seenBusinessIds: new Set(),
     seenBusinesses: []
   };
 
   try {
-    let businesses = await consumeOverturePage(overtureSearch, user.id);
+    let businesses = await consumeOverturePage(overtureSearch, user.id, deadline);
     if (!businesses.length && !hasMoreOvertureAreas(overtureSearch) && filters.businessName && city && isApifyGooglePlacesEnabled()) {
       businesses = await searchNameOnGoogleMaps(filters, city, region ?? '', user.id);
     }
@@ -159,11 +167,12 @@ export async function GET(request: Request) {
   }
 }
 
-async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
+async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string, deadline = Date.now() + SEARCH_BUDGET_MS) {
   const businesses: ExternalBusiness[] = [];
   let queriedAreas = 0;
   let successfulAreaQueries = 0;
   let failedAreaQueries = 0;
+  let timedOutAreaQueries = 0;
 
   while (
     businesses.length < MIN_PROGRESSIVE_SEARCH_RESULTS
@@ -171,13 +180,19 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
     && hasMoreOvertureAreas(savedSearch)
   ) {
     if (savedSearch.overtureQueue.length) {
-      const candidates = savedSearch.overtureQueue.splice(0, INITIAL_RESULTS_PER_PAGE - businesses.length);
-      const verifiedCandidates = await enrichProspectBatch(candidates);
-      businesses.push(...await filterBusinessesForResponse(verifiedCandidates, savedSearch.filters, ownerId));
+      // Checking official websites is slow, so large queues are verified in batches.
+      do {
+        const candidates = savedSearch.overtureQueue.splice(0,
+          Math.min(ENRICHMENT_BATCH_SIZE, INITIAL_RESULTS_PER_PAGE - businesses.length));
+        const verifiedCandidates = await enrichProspectBatch(candidates);
+        businesses.push(...await filterBusinessesForResponse(verifiedCandidates, savedSearch.filters, ownerId));
+      } while (savedSearch.overtureQueue.length && businesses.length < INITIAL_RESULTS_PER_PAGE
+        && deadline - Date.now() > MIN_TIME_FOR_ANOTHER_BATCH_MS);
       continue;
     }
 
     if (queriedAreas >= MAX_OVERTURE_AREAS_PER_REQUEST) break;
+    if (queriedAreas && deadline - Date.now() < MIN_TIME_FOR_ANOTHER_AREA_MS) break;
     const area = savedSearch.overtureAreas.shift();
     if (!area) break;
     queriedAreas += 1;
@@ -187,7 +202,7 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
         niche: savedSearch.filters.niche,
         businessName: savedSearch.filters.businessName,
         terms: savedSearch.filters.terms
-      });
+      }, Math.max(5_000, Math.min(MAX_AREA_QUERY_MS, deadline - Date.now() - 5_000)));
       successfulAreaQueries += 1;
       const unseen = result.businesses.filter((business) => {
         if (savedSearch.seenBusinessIds.has(business.osmId)) return false;
@@ -205,6 +220,7 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
       }
     } catch (error) {
       failedAreaQueries += 1;
+      if (error instanceof Error && error.message.includes('tempo limite')) timedOutAreaQueries += 1;
       console.error('[api/search] Overture area query failed', {
         area,
         error: error instanceof Error
@@ -215,7 +231,10 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
     }
   }
 
-  if (!successfulAreaQueries && failedAreaQueries) throw new OvertureUnavailableError();
+  // A slow area was split into smaller ones, so "load more" can still find them.
+  if (!successfulAreaQueries && failedAreaQueries && !(timedOutAreaQueries && savedSearch.overtureAreas.length)) {
+    throw new OvertureUnavailableError();
+  }
   return businesses;
 }
 
