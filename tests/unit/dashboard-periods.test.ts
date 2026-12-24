@@ -132,7 +132,7 @@ describe('dashboard trend data', () => {
     expect(html).toContain('bg-[var(--atelier-surface)]');
   });
 
-  test('renders one column per series and day when the period has activity', () => {
+  test('renders interactive chart lines and points when the period has activity', () => {
     const html = renderToStaticMarkup(createElement(DashboardTrendChart, {
       data: [
         { label: 'seg 05', approaches: 2, interests: 1 },
@@ -140,10 +140,14 @@ describe('dashboard trend data', () => {
       ], periodLabel: 'Esta semana'
     }));
 
-    expect(html.match(/data-testid="dashboard-approaches-column"/g)).toHaveLength(2);
-    expect(html.match(/data-testid="dashboard-interests-column"/g)).toHaveLength(2);
+    expect(html).toContain('data-testid="dashboard-approaches-segment-0"');
+    expect(html).toContain('data-testid="dashboard-interests-segment-0"');
+    expect(html).toContain('data-testid="dashboard-interests-point-0"');
+    expect(html).not.toContain('linha contínua');
     expect(html).toContain('seg 05: 2 abordagens e 1 interesses');
-    expect(html).not.toContain('Mostrando o ciclo mensal');
+    expect(html).toContain('Passe o cursor pelo gráfico para traçar os resultados dia a dia.');
+    expect(html).toContain('Interesses</span>');
+    expect(html).not.toContain('stroke-dasharray="7 5"');
   });
 
   test('shows the monthly cycle when the selected week has no movement', () => {
