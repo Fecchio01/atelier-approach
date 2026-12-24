@@ -14,6 +14,7 @@ import {
   planOvertureSearchAreas,
   splitOvertureSearchArea
 } from '../../../lib/overture';
+import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
 import { enrichProspectBatch, searchProspectArea } from '../../../lib/research/search-service';
 
@@ -46,6 +47,7 @@ class OvertureUnavailableError extends Error {}
 
 type ResearchFilters = {
   niche: string;
+  terms?: string[];
   businessName: string;
   phoneOnly: boolean;
   digitalPresence: boolean;
@@ -116,6 +118,8 @@ export async function GET(request: Request) {
     return unavailableResponse('Não foi possível localizar os limites dessa região. Confira o estado/cidade e tente novamente.');
   }
 
+  if (!filters.businessName) filters.terms = await expandNicheTerms(filters.niche);
+
   const overtureSearch: SavedSearch = {
     filters,
     expiresAt: Date.now() + SEARCH_FILTER_TTL_MS,
@@ -181,7 +185,8 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string) {
     try {
       const result = await searchProspectArea(area, {
         niche: savedSearch.filters.niche,
-        businessName: savedSearch.filters.businessName
+        businessName: savedSearch.filters.businessName,
+        terms: savedSearch.filters.terms
       });
       successfulAreaQueries += 1;
       const unseen = result.businesses.filter((business) => {

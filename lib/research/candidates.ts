@@ -3,13 +3,15 @@ import type { Prisma } from '@prisma/client';
 import type { ExternalBusiness } from '@/lib/osm';
 import { analyzeProspect } from '@/lib/research/autonomous';
 import { matchesOvertureSearch } from '@/lib/overture';
+import { readSearchTerms } from '@/lib/research/niche-terms';
 
 type CandidateQueries = Pick<Prisma.TransactionClient, 'prospectCandidate' | 'researchCampaignCandidate' | 'researchCampaign' | 'lead'>;
 const AVAILABLE_CANDIDATE_STATUSES = ['NEW', 'REVIEW_IDENTITY', 'APPROVED'] as const;
 
 /** Match the count shown in Darwin: campaign results that have not been rejected or discarded. */
 export async function countVisibleCampaignCandidates(db: CandidateQueries, campaignId: string) {
-  const campaign = await db.researchCampaign.findUnique({ where: { id: campaignId }, select: { niche: true } });
+  const campaign = await db.researchCampaign.findUnique({ where: { id: campaignId }, select: { niche: true, criteria: true } });
+  const terms = readSearchTerms(campaign?.criteria);
   if (!campaign) return 0;
 
   const linkedCandidates = await db.researchCampaignCandidate.findMany({
@@ -22,18 +24,18 @@ export async function countVisibleCampaignCandidates(db: CandidateQueries, campa
     },
     select: { candidate: { select: { name: true, category: true, commercialAnalysis: true } } }
   });
-  return linkedCandidates.filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche)).length;
+  return linkedCandidates.filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, terms)).length;
 }
 
 export function matchesStoredCandidateNiche(candidate: {
   name: string;
   category: string | null;
   commercialAnalysis?: Prisma.JsonValue | null;
-}, niche: string) {
+}, niche: string, terms?: string[]) {
   const analysis = candidate.commercialAnalysis;
   const categoryHierarchy = analysis && typeof analysis === 'object' && !Array.isArray(analysis)
     && typeof analysis.categoryHierarchy === 'string' ? analysis.categoryHierarchy : null;
-  return matchesOvertureSearch({ name: candidate.name, category: candidate.category, categoryHierarchy }, { niche });
+  return matchesOvertureSearch({ name: candidate.name, category: candidate.category, categoryHierarchy }, { niche, terms });
 }
 
 /** Avoid wasting enrichment and area capacity on previously discarded/promoted/CRM-linked leads. */
@@ -123,7 +125,8 @@ export async function persistCampaignCandidates(
   campaignId: string,
   businesses: ExternalBusiness[],
   release: string | null,
-  niche: string
+  niche: string,
+  terms?: string[]
 ) {
   const linkedCandidateIds: string[] = [];
 
@@ -136,6 +139,7 @@ export async function persistCampaignCandidates(
     const status = ambiguous || existing?.status === 'REVIEW_IDENTITY' ? 'REVIEW_IDENTITY' : existing?.status ?? 'NEW';
     const commercialAnalysis = analyzeProspect({
       niche,
+      terms,
       name: business.name,
       category: business.category ?? null,
       categoryHierarchy: business.categoryHierarchy ?? null,

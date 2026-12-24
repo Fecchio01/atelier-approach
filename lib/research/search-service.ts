@@ -9,7 +9,7 @@ import {
   type OvertureSearchArea
 } from '@/lib/overture';
 
-export type ProspectSearchCriteria = { niche: string; businessName?: string; release?: string };
+export type ProspectSearchCriteria = { niche: string; businessName?: string; release?: string; terms?: string[] };
 
 const boundsService = createOsmSearchService();
 

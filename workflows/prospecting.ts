@@ -7,6 +7,8 @@ import { analyzeProspect, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA
 import { isCityLocked, meetsRequirements, readRequirements, type ContactRequirement } from '@/lib/research/preferences';
 import { dataQualityScore } from '@/lib/lead-score';
 import { matchesOvertureSearch } from '@/lib/overture';
+import { expandNicheTerms } from '@/lib/research/niche-expansion';
+import { readSearchTerms } from '@/lib/research/niche-terms';
 import type { ExternalBusiness } from '@/lib/osm';
 import type { OvertureSearchArea } from '@/lib/overture';
 
@@ -39,6 +41,16 @@ async function processProspectingCampaignArea(campaignId: string) {
   if (!campaign || campaign.status === 'CANCELLED' || campaign.status === 'FAILED') return { completed: true, status: campaign?.status ?? 'MISSING' };
   if (campaign.status === 'COMPLETED') return { completed: true, status: campaign.status };
 
+  // Stored on the campaign so every later step and screen matches companies the same way.
+  let terms = readSearchTerms(campaign.criteria);
+  if (!terms.length) {
+    terms = await expandNicheTerms(campaign.niche);
+    if (terms.length) {
+      const criteria = campaign.criteria && typeof campaign.criteria === 'object' && !Array.isArray(campaign.criteria) ? campaign.criteria : {};
+      await prisma.researchCampaign.updateMany({ where: { id: campaign.id }, data: { criteria: { ...criteria, searchTerms: terms } } });
+    }
+  }
+
   const checkpoint = parseCheckpoint(campaign.checkpoint);
   const availableCount = await countVisibleCampaignCandidates(prisma, campaign.id);
   if (availableCount >= campaign.maxCandidates) {
@@ -58,7 +70,7 @@ async function processProspectingCampaignArea(campaignId: string) {
   // One optional Maps lookup per automatic Darwin campaign, never one per Overture tile.
   // The API is off unless an operator explicitly enables it and configures a server token.
   if (readBooleanCriterion(campaign.criteria, 'automatic') && isApifyGooglePlacesEnabled() && !checkpoint.apifyCompleted) {
-    const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria));
+    const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria), terms);
     if (apifyResult === 'WAITING') return { completed: false, status: 'RUNNING', waitingForApify: true };
     if (apifyResult === 'SAVED') return { completed: false, status: 'RUNNING' };
   }
@@ -127,9 +139,9 @@ async function processProspectingCampaignArea(campaignId: string) {
 
   const area = checkpoint.areas[0];
   try {
-    const result = await searchProspectArea(area, { niche: campaign.niche, release: campaign.release ?? undefined });
+    const result = await searchProspectArea(area, { niche: campaign.niche, release: campaign.release ?? undefined, terms });
     const remaining = Math.max(0, campaign.maxCandidates - availableCount);
-    const nicheMatchedBusinesses = qualifiedBusinesses(result.businesses, campaign.niche);
+    const nicheMatchedBusinesses = qualifiedBusinesses(result.businesses, campaign.niche, terms);
     const eligibleBusinesses = await filterAvailableCampaignBusinesses(prisma, campaign.id, nicheMatchedBusinesses);
     const enriched = await enrichProspectBatch(eligibleBusinesses.slice(0, remaining));
     const filtered = enriched.filter((business) => meetsRequirements(business, readRequirements(campaign.criteria))
@@ -153,7 +165,7 @@ async function processProspectingCampaignArea(campaignId: string) {
     const nationalCoverageLimitReached = Boolean(checkpoint.nationalCoverageLimitReached)
       || Boolean(checkpoint.nationalFallbackUsed && queuedAreas.length > nextAreas.length);
     await prisma.$transaction(async (tx) => {
-      await persistCampaignCandidates(tx, campaign.id, batch, campaign.release, campaign.niche);
+      await persistCampaignCandidates(tx, campaign.id, batch, campaign.release, campaign.niche, terms);
       const candidateCount = await countVisibleCampaignCandidates(tx, campaign.id);
       const exhausted = candidateCount >= campaign.maxCandidates
         || (checkpoint.nationalFallbackUsed && nextAreas.length === 0 && campaign.completedAreas + 1 >= campaign.maxAreas);
@@ -241,11 +253,11 @@ async function processProspectingCampaignArea(campaignId: string) {
  */
 const MIN_DAILY_DATA_QUALITY = 6;
 
-function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string) {
+function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, terms: string[]) {
   return businesses
-    .filter((business) => matchesOvertureSearch(business, { niche }))
+    .filter((business) => matchesOvertureSearch(business, { niche, terms }))
     .filter((business) => analyzeProspect({
-      niche, name: business.name, category: business.category ?? null, categoryHierarchy: business.categoryHierarchy ?? null,
+      niche, terms, name: business.name, category: business.category ?? null, categoryHierarchy: business.categoryHierarchy ?? null,
       address: business.address ?? null, phone: business.phone ?? null, website: business.website ?? null,
       instagram: business.instagram ?? null, whatsapp: business.whatsapp ?? null,
       latitude: business.latitude ?? null, longitude: business.longitude ?? null, status: 'NEW'
@@ -290,7 +302,8 @@ async function processApifyCampaignBatch(
   maxCandidates: number,
   availableCount: number,
   checkpoint: CampaignCheckpoint,
-  require: ContactRequirement[]
+  require: ContactRequirement[],
+  terms: string[]
 ): Promise<'CONTINUE' | 'WAITING' | 'SAVED'> {
   if (!checkpoint.apifyAttempted) {
     const reserved = await prisma.researchCampaign.updateMany({
@@ -341,12 +354,12 @@ async function processApifyCampaignBatch(
   const latestCheckpoint = parseCheckpoint(current.checkpoint);
   const remaining = Math.max(0, maxCandidates - availableCount);
   const eligible = result.status === 'SUCCEEDED'
-    ? await filterAvailableCampaignBusinesses(prisma, campaignId, qualifiedBusinesses(result.businesses, niche).filter((business) => meetsRequirements(business, require)))
+    ? await filterAvailableCampaignBusinesses(prisma, campaignId, qualifiedBusinesses(result.businesses, niche, terms).filter((business) => meetsRequirements(business, require)))
     : [];
   const batch = eligible.slice(0, remaining);
 
   await prisma.$transaction(async (tx) => {
-    await persistCampaignCandidates(tx, campaignId, batch, null, niche);
+    await persistCampaignCandidates(tx, campaignId, batch, null, niche, terms);
     const candidateCount = await countVisibleCampaignCandidates(tx, campaignId);
     const exhausted = candidateCount >= current.maxCandidates;
     const saved = await tx.researchCampaign.updateMany({

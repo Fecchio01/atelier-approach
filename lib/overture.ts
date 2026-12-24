@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { isGenericBusinessName } from './osm';
 import type { ExternalBusiness } from './osm';
 import type { SearchBounds } from './osm';
+import { cleanSearchTerms, localNicheTerms } from './research/niche-terms';
 
 const STAC_CATALOG_URL = 'https://stac.overturemaps.org/catalog.json';
 const USER_AGENT = 'AtelierApproach/1.0 contato@atelier.local';
@@ -101,7 +102,12 @@ const NICHE_TAXONOMY_TERMS: Record<string, string[]> = {
   'estetica automotiva': ['auto detailing', 'car detailing', 'auto repair', 'car wash']
 };
 
-export type OvertureSearchCriteria = { niche: string; businessName?: string; release?: string };
+export type OvertureSearchCriteria = { niche: string; businessName?: string; release?: string; terms?: string[] };
+
+/** A niche without hand-written rules, matched through translated terms. */
+export function isCustomNiche(niche: string) {
+  return !isDefaultAutomotiveNiche(niche) && !isClothingNiche(niche) && !isFoodBasketNiche(niche) && !hasKnownNicheTaxonomy(niche);
+}
 
 const NATIONAL_FOCUS_POINTS = [
   { longitude: -43.2, latitude: -22.9 }, // Rio de Janeiro
@@ -182,7 +188,7 @@ export async function searchOvertureArea(
   bounds: SearchBounds,
   criteria: OvertureSearchCriteria = { niche: DEFAULT_OVERTURE_NICHE }
 ): Promise<OvertureAreaResult> {
-  const key = `${bounds.west},${bounds.south},${bounds.east},${bounds.north}:${normalizeSearchTerm(criteria.niche)}:${normalizeSearchTerm(criteria.businessName ?? '')}:${criteria.release ?? 'latest'}:${getMinOvertureConfidence()}`;
+  const key = `${bounds.west},${bounds.south},${bounds.east},${bounds.north}:${normalizeSearchTerm(criteria.niche)}:${normalizeSearchTerm(criteria.businessName ?? '')}:${cleanSearchTerms(criteria.terms).join('|')}:${criteria.release ?? 'latest'}:${getMinOvertureConfidence()}`;
   const cached = queryCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
@@ -434,7 +440,10 @@ export function matchesOvertureSearch(
     return false;
   }
 
-  const terms = getNicheSearchTerms(criteria.niche);
+  const terms = getNicheSearchTerms(criteria.niche, criteria.terms);
+  // Car air conditioning, car glass etc. share words with building services.
+  if (isCustomNiche(criteria.niche) && !terms.some((term) => /\b(auto|automotiv|carro|veicul|moto)/.test(term))
+    && /^(automotive|auto |car )/.test(normalizeSearchTerm(business.category ?? ''))) return false;
   if (hasKnownNicheTaxonomy(criteria.niche) && !isGenericPlaceCategory(business.category)) {
     // The place has a specific category: a niche word in its name is not enough
     // ("Restaurante ..." classified as a hotel is not a restaurant).
@@ -511,7 +520,7 @@ function buildOvertureSearchCondition(
     const serviceNames = TARGET_AUTO_SERVICE_NAME_PATTERN.source.replaceAll("'", "''");
     return `(regexp_matches(${categoryText}, '${serviceCategories}') OR regexp_matches(${nameText}, '${serviceNames}'))`;
   }
-  const terms = getNicheSearchTerms(criteria.niche);
+  const terms = getNicheSearchTerms(criteria.niche, criteria.terms);
   const phrase = (term: string) => escapeSqlString(`(^|[^a-z0-9])${escapeRegex(term)}([^a-z0-9]|$)`);
   const categoryMatches = terms.map((term) => `regexp_matches(${normalizedCategoryText}, '${phrase(term)}')`).join(' OR ');
   const nameMatches = terms.map((term) => `regexp_matches(${normalizedNameText}, '${phrase(term)}')`).join(' OR ');
@@ -521,7 +530,7 @@ function buildOvertureSearchCondition(
   return `((${categoryMatches}) OR (${genericPrimary} AND (${nameMatches})))`;
 }
 
-function getNicheSearchTerms(niche: string) {
+function getNicheSearchTerms(niche: string, extraTerms?: string[]) {
   const normalizedNiche = normalizeSearchTerm(niche);
   if (isClothingNiche(normalizedNiche)) {
     return Array.from(new Set([
@@ -534,7 +543,8 @@ function getNicheSearchTerms(niche: string) {
     return Array.from(new Set([...FOOD_BASKET_NAME_TERMS, ...FOOD_RETAIL_CATEGORY_TERMS]));
   }
   const aliases = NICHE_TAXONOMY_TERMS[normalizedNiche] ?? [];
-  return Array.from(new Set([normalizedNiche, ...aliases.map(normalizeSearchTerm)].filter(Boolean)));
+  const custom = isCustomNiche(normalizedNiche) ? [...localNicheTerms(niche), ...cleanSearchTerms(extraTerms)] : [];
+  return Array.from(new Set([normalizedNiche, ...aliases.map(normalizeSearchTerm), ...custom].filter(Boolean)));
 }
 
 function normalizeSearchTerm(value: string) {

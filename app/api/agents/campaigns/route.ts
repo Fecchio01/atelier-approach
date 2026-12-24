@@ -7,6 +7,7 @@ import { createResearchCampaignSchema } from '@/lib/research/contracts';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { startProspectingCampaign } from '@/lib/research/runtime';
 import { analyzeProspect } from '@/lib/research/autonomous';
+import { readSearchTerms } from '@/lib/research/niche-terms';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { dataQualityScore } from '@/lib/lead-score';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
@@ -20,21 +21,21 @@ type StoredCandidate = { candidate: { name: string; category: string | null; sta
 
 // Re-scored with the current niche rules, so candidates saved by older runs show the real fit
 // (not the stale 42%) and are ranked fairly.
-function freshAnalysis(item: StoredCandidate, niche: string) {
+function freshAnalysis(item: StoredCandidate, niche: string, terms: string[]) {
   const { candidate } = item;
   const stored = candidate.commercialAnalysis && typeof candidate.commercialAnalysis === 'object' && !Array.isArray(candidate.commercialAnalysis)
     ? candidate.commercialAnalysis as Record<string, unknown> : {};
-  return analyzeProspect({ niche, name: candidate.name, category: candidate.category,
+  return analyzeProspect({ niche, terms, name: candidate.name, category: candidate.category,
     categoryHierarchy: typeof stored.categoryHierarchy === 'string' ? stored.categoryHierarchy : null,
     address: candidate.address, phone: candidate.phone, website: candidate.website, instagram: candidate.instagram,
     whatsapp: candidate.whatsapp, latitude: candidate.latitude, longitude: candidate.longitude, status: candidate.status });
 }
 
 /** Only strong niche fits (>= 80), best-documented companies first, with the current analysis attached. */
-function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: string): T[] {
+function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: string, terms: string[]): T[] {
   return items
     .map((item) => {
-      const analysis = freshAnalysis(item, niche);
+      const analysis = freshAnalysis(item, niche, terms);
       const stored = item.candidate.commercialAnalysis;
       const merged = { ...(stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}), ...analysis };
       return {
@@ -85,7 +86,7 @@ export async function GET(request: Request) {
       candidateCount: availableCandidateCount,
       // A finished campaign shows every strong candidate it found, even when fewer than the daily limit qualified.
       candidates: campaign.status === 'COMPLETED' ? bestCandidatesFirst(campaign.candidates
-      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche)), campaign.niche)
+      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria))), campaign.niche, readSearchTerms(campaign.criteria))
       .slice(0, campaign.maxCandidates)
       .map((item) => {
       const lead = leadByExternalId.get(item.candidate.externalId);

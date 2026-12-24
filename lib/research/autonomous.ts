@@ -1,4 +1,6 @@
 import type { Prisma } from '@prisma/client';
+import { isCustomNiche } from '@/lib/overture';
+import { cleanSearchTerms, localNicheTerms } from '@/lib/research/niche-terms';
 
 export const AUTONOMOUS_CAMPAIGN_OWNER_ID = 'team';
 export const AUTONOMOUS_CITY_AREA_QUERIES = 32;
@@ -74,6 +76,8 @@ export function analyzeProspect(input: {
   name: string;
   category: string | null;
   categoryHierarchy?: string | null;
+  /** Extra words for niches without hand-written rules. */
+  terms?: string[];
   address: string | null;
   phone: string | null;
   website: string | null;
@@ -83,7 +87,7 @@ export function analyzeProspect(input: {
   longitude: number | null;
   status: 'NEW' | 'REVIEW_IDENTITY' | 'APPROVED' | 'REJECTED' | 'PROMOTED';
 }) {
-  const target = chooseTermsForNiche(input.niche);
+  const target = chooseTermsForNiche(input.niche, input.terms);
   const normalizedName = normalize(input.name);
   const normalizedCategory = normalize([input.category, input.categoryHierarchy].filter(Boolean).join(' '));
   const nameMatches = target.filter((term) => normalizedName.includes(normalize(term)));
@@ -91,9 +95,13 @@ export function analyzeProspect(input: {
   const matchedTerms = Array.from(new Set([...categoryMatches, ...nameMatches]));
   const matchBasis = categoryMatches.length && nameMatches.length ? 'NAME_AND_CATEGORY'
     : categoryMatches.length ? 'CATEGORY' : nameMatches.length ? 'NAME' : 'NONE';
+  // Niches without their own category often only say what they do in the name; trust that when
+  // the source gave no specific category.
+  const nameIsEnough = matchBasis === 'NAME' && isCustomNiche(input.niche)
+    && /^(|business|services|commercial|professional services|shopping|retail|store)$/.test(normalize(input.category ?? ''));
   const baseFitScore = matchBasis === 'NAME_AND_CATEGORY' ? 96
     : matchBasis === 'CATEGORY' ? 88
-      : matchBasis === 'NAME' ? 66
+      : matchBasis === 'NAME' ? (nameIsEnough ? 82 : 66)
         : input.category ? 42 : 30;
   // Identity conflicts lower trust in the association even when terms match.
   const fitScore = input.status === 'REVIEW_IDENTITY' ? Math.min(baseFitScore, 45) : baseFitScore;
@@ -144,7 +152,7 @@ function normalize(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[_-]+/g, ' ');
 }
 
-function chooseTermsForNiche(niche: string) {
+function chooseTermsForNiche(niche: string, extraTerms?: string[]) {
   const normalized = normalize(niche).replace(/\s+/g, ' ').trim();
   const entry = NICHE_CYCLE.find((candidate) => normalize(candidate.name) === normalized);
   if (entry) return [entry.name, ...entry.terms];
@@ -159,5 +167,5 @@ function chooseTermsForNiche(niche: string) {
   if (/roupa|moda|vestuario|boutique|multimarcas|lingerie/.test(normalized)) {
     return [niche, 'clothing store', 'clothing', 'clothes store', 'apparel', 'fashion', 'boutique', 'lingerie store'];
   }
-  return [niche];
+  return Array.from(new Set([niche, ...localNicheTerms(niche), ...cleanSearchTerms(extraTerms)]));
 }
