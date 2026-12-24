@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { countByUpcomingDay, getGoalPace, getPeriodProgress } from '../../lib/dashboard-charts';
+import { countByDay, getGoalPace, getPeriodProgress } from '../../lib/dashboard-charts';
 
 describe('dashboard charts', () => {
   test('tells whether a goal is on pace and what is left per day', () => {
@@ -15,8 +15,8 @@ describe('dashboard charts', () => {
     expect(getPeriodProgress(start, end, new Date('2026-12-24T15:00:00Z'))).toEqual({ elapsed: 0.5, daysLeft: 4 });
   });
 
-  test('counts follow-ups per São Paulo day, starting tomorrow', () => {
-    const days = countByUpcomingDay([new Date('2026-12-26T02:00:00Z'), new Date('2026-12-25T12:00:00Z')], new Date('2026-12-24T15:00:00Z'), 2);
+  test('counts follow-ups per São Paulo day, from the requested offset', () => {
+    const days = countByDay([new Date('2026-12-26T02:00:00Z'), new Date('2026-12-25T12:00:00Z')], new Date('2026-12-24T15:00:00Z'), 1, 2);
     expect(days.map(({ count }) => count)).toEqual([2, 0]);
   });
 });

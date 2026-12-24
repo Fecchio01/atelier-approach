@@ -25,14 +25,14 @@ export function getGoalPace(actual: number, target: number, elapsed: number, day
 
 export type DayCount = { key: string; label: string; count: number };
 
-/** Follow-ups per São Paulo calendar day, starting tomorrow. */
-export function countByUpcomingDay(dates: Date[], now: Date, days = 7): DayCount[] {
+/** Events per São Paulo calendar day, for `days` days starting `from` days from today. */
+export function countByDay(dates: Date[], now: Date, from: number, days: number): DayCount[] {
   const keyOf = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
   const weekday = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short' });
   const counts = new Map<string, number>();
   for (const date of dates) counts.set(keyOf.format(date), (counts.get(keyOf.format(date)) ?? 0) + 1);
   return Array.from({ length: days }, (_, index) => {
-    const date = new Date(now.getTime() + (index + 1) * dayMs);
+    const date = new Date(now.getTime() + (from + index) * dayMs);
     const key = keyOf.format(date);
     return { key, label: `${weekday.format(date).replace('.', '')} ${key.slice(-2)}`, count: counts.get(key) ?? 0 };
   });

@@ -7,7 +7,8 @@ import {
   FunnelIcon,
   MagnifyingGlassIcon,
   PaperPlaneTiltIcon,
-  TargetIcon,
+  LightningIcon,
+  TrophyIcon,
   UserIcon,
   UsersThreeIcon
 } from '@phosphor-icons/react/dist/ssr';
@@ -15,7 +16,7 @@ import {
 import { GoalCharts } from '@/components/charts/goal-charts';
 import { FunnelChart } from '@/components/charts/funnel-chart';
 import { FollowUpChart } from '@/components/charts/follow-up-chart';
-import { countByUpcomingDay, getPeriodProgress } from '@/lib/dashboard-charts';
+import { countByDay, getPeriodProgress } from '@/lib/dashboard-charts';
 import { DashboardPeriodSelector } from '@/components/dashboard-period-selector';
 import { DailyCloseControl } from '@/components/daily-close-control';
 import { DashboardTrendChart } from '@/components/dashboard-trend-chart';
@@ -68,7 +69,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const pendingActionsCutoff = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   const meetingReminderCutoff = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   await processCrmLifecycleForPageRequest(undefined, now);
-  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates] = await Promise.all([
+  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates, recentFollowUpDates] = await Promise.all([
     getCurrentUser(),
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
     getMemberProfiles(),
@@ -126,6 +127,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     prisma.followUp.findMany({
       where: { state: 'PENDING', dueDate: { gte: today.end, lt: new Date(today.end.getTime() + 8 * 24 * 60 * 60 * 1000) } },
       select: { dueDate: true }
+    }),
+    prisma.followUp.findMany({
+      where: { state: 'COMPLETED', completedAt: { gte: new Date(today.start.getTime() - 6 * 24 * 60 * 60 * 1000), lt: today.end } },
+      select: { completedAt: true }
     })
   ]);
 
@@ -195,7 +200,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     label: stageLabels[stage],
     leads: metricLeads.filter((lead) => normalizeFunnelStage(lead.stage) === stage).length
   });
-  const upcomingByDay = countByUpcomingDay(nextFollowUpDates.map(({ dueDate }) => dueDate), now);
+  const upcomingByDay = countByDay(nextFollowUpDates.map(({ dueDate }) => dueDate), now, 1, 7);
+  const completedByDay = countByDay(recentFollowUpDates.flatMap(({ completedAt }) => completedAt ? [completedAt] : []), now, -6, 7);
   const weeklyProgressTime = getPeriodProgress(weeklyPeriod.start, weeklyPeriod.end, now);
   const monthlyProgressTime = getPeriodProgress(monthlyPeriod.start, monthlyPeriod.end, now);
   const periodLabel = period === 'day' ? 'Hoje' : period === 'week' ? 'Esta semana' : 'Este ciclo mensal';
@@ -257,7 +263,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <DashboardMotionSection className="rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><TargetIcon size={19} weight="regular" aria-hidden="true" /></span>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><LightningIcon size={19} weight="regular" aria-hidden="true" /></span>
             <div><h2 className="text-base font-semibold tracking-tight">Meta semanal da equipe</h2><p className="mt-1 text-xs text-white/50">{windowLabel(weeklyPeriod)}</p></div>
           </div>
           <Link href="/metas" className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--atelier-green)] hover:text-white">Editar metas <ArrowSquareOutIcon size={14} aria-hidden="true" /></Link>
@@ -268,7 +274,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <DashboardMotionSection className="rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><TargetIcon size={19} weight="regular" aria-hidden="true" /></span>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><TrophyIcon size={19} weight="regular" aria-hidden="true" /></span>
             <div><h2 className="text-base font-semibold tracking-tight">Meta do ciclo mensal</h2><p className="mt-1 text-xs text-white/50">{windowLabel(monthlyPeriod)} · começa no dia {monthlyStartDay}</p></div>
           </div>
           <Link href="/metas" className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--atelier-green)] hover:text-white">Editar metas <ArrowSquareOutIcon size={14} aria-hidden="true" /></Link>
@@ -287,12 +293,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><CalendarCheckIcon size={19} weight="regular" aria-hidden="true" /></span>
-            <div><h2 className="text-base font-semibold tracking-tight">Follow-ups</h2><p className="mt-1 text-xs text-white/50">Atrasados, de hoje e dos próximos 7 dias.</p></div>
+            <div><h2 className="text-base font-semibold tracking-tight">Follow-ups</h2><p className="mt-1 text-xs text-white/50">Feitos nos últimos 7 dias e agendados para os próximos.</p></div>
           </div>
           <p className="rounded-lg border border-white/[0.07] px-3 py-2 text-xs text-white/50">Concluídos no período <strong className="ml-1 tabular-nums text-white">{selectedMetrics.goalActuals.followUpsCompleted}</strong></p>
         </div>
-        <FollowUpChart overdue={selectedMetrics.overdue.length} today={selectedMetrics.dueToday.length} upcoming={upcomingByDay} />
-        <details className="mt-3 border-t border-white/[0.07] pt-3">
+        <FollowUpChart overdue={selectedMetrics.overdue.length} today={selectedMetrics.dueToday.length} completed={completedByDay} upcoming={upcomingByDay} />
+        {selectedMetrics.overdue.length + selectedMetrics.dueToday.length + selectedMetrics.upcoming.length > 0 && <details className="mt-3 border-t border-white/[0.07] pt-3">
         <summary className="cursor-pointer text-xs font-medium text-[var(--atelier-green)] outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[var(--atelier-green)]">Ver as empresas</summary>
         <div className="mt-4 grid flex-1 gap-4 sm:grid-cols-3 sm:divide-x sm:divide-white/[0.08]">
           <section className="flex min-w-0 flex-col sm:pr-4" aria-labelledby="overdue-followups-heading">
@@ -308,7 +314,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             <DashboardFollowUps followUps={selectedMetrics.upcoming} empty="Nenhum retorno futuro pendente." nameFor={nameFor} upcoming />
           </section>
         </div>
-        </details>
+        </details>}
       </DashboardMotionSection>
 
       <DashboardMotionSection className="flex min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
