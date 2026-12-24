@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { isCustomNiche } from '@/lib/overture';
-import { cleanSearchTerms, localNicheTerms } from '@/lib/research/niche-terms';
+import { cleanSearchTerms, isCustomNiche, localNicheTerms } from '@/lib/research/niche-terms';
 
 export const AUTONOMOUS_CAMPAIGN_OWNER_ID = 'team';
 export const AUTONOMOUS_CITY_AREA_QUERIES = 32;

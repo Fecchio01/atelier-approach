@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { isGenericBusinessName } from './osm';
 import type { ExternalBusiness } from './osm';
 import type { SearchBounds } from './osm';
-import { cleanSearchTerms, localNicheTerms } from './research/niche-terms';
+import { cleanSearchTerms, DEFAULT_OVERTURE_NICHE, isClothingNiche, isCustomNiche, isDefaultAutomotiveNiche, isFoodBasketNiche,
+  localNicheTerms, NICHE_TAXONOMY_TERMS, normalizeSearchTerm } from './research/niche-terms';
+
+export { DEFAULT_OVERTURE_NICHE, isCustomNiche };
 
 const STAC_CATALOG_URL = 'https://stac.overturemaps.org/catalog.json';
 const USER_AGENT = 'AtelierApproach/1.0 contato@atelier.local';
@@ -14,7 +17,6 @@ const MAX_OVERTURE_RESULTS = 100;
 const OVERTURE_QUERY_TIMEOUT_MS = 45_000;
 const CATALOG_TTL_MS = 6 * 60 * 60_000;
 const QUERY_CACHE_TTL_MS = 10 * 60_000;
-export const DEFAULT_OVERTURE_NICHE = 'estética automotiva';
 // Overture scores how likely each place is to exist at that location (0-1). Below ~0.5 it is
 // mostly stale or duplicated records (e.g. chains that left the city), which looked like
 // "companies that do not exist" in the research. Tunable without a deploy via env.
@@ -62,52 +64,8 @@ const FOOD_RETAIL_CATEGORY_TERMS = ['supermarket', 'grocery', 'grocery store', '
 const FOOD_BASKET_NAME_TERMS = ['cesta basica', 'cestas basicas', 'cesta de alimentos', 'cestas de alimentos', 'kit de alimentos', 'food basket', 'basic food basket'];
 const INCOMPATIBLE_FOOD_CATEGORY_PATTERN = /(^| )(automotive|auto dealer|car dealer|vehicle dealer|motorcycle dealer|auto repair|automotive repair|hospital|clinic|medical center|healthcare|restaurant|bar|hotel|school|university|beauty salon|hair salon|real estate|insurance|bank|financial services)( |$)/;
 const CONTACT_URL = /https?:\/\/[^\s,;]+/gi;
-const NICHE_TAXONOMY_TERMS: Record<string, string[]> = {
-  barbearia: ['barber', 'barber shop', 'barbershop'],
-  'salao de beleza': ['beauty salon', 'hair salon'],
-  'clinica odontologica': ['dentist', 'dental', 'dental clinic'],
-  dentista: ['dentist', 'dental'],
-  academia: ['gym', 'fitness center'],
-  pilates: ['pilates studio', 'pilates studios'],
-  'estudio de pilates': ['pilates', 'pilates studio'],
-  'estudios de pilates': ['pilates', 'pilates studio'],
-  'studio de pilates': ['pilates', 'pilates studio'],
-  'studios de pilates': ['pilates', 'pilates studio'],
-  cafeteria: ['cafe', 'coffee shop', 'coffeehouse', 'coffee roaster'],
-  cafe: ['cafe', 'coffee shop', 'coffeehouse', 'coffee roaster'],
-  restaurante: ['restaurant'],
-  imobiliaria: ['real estate agency', 'real estate'],
-  'pet shop': ['pet shop', 'pet store', 'pet supply'],
-  'loja de roupa': ['loja de roupas', 'roupa', 'roupas', 'vestuario', 'clothing store', 'clothing', 'apparel store', 'apparel', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'moda feminina', 'moda masculina', 'lingerie', 'loja de lingerie', 'lingerie store', 'lingerie shop', 'underwear store', 'intimate apparel', 'roupa intima'],
-  'loja de roupas': ['loja de roupa', 'roupa', 'roupas', 'vestuario', 'clothing store', 'clothing', 'apparel store', 'apparel', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'moda feminina', 'moda masculina', 'lingerie', 'loja de lingerie', 'lingerie store', 'lingerie shop', 'underwear store', 'intimate apparel', 'roupa intima'],
-  roupas: ['loja de roupa', 'loja de roupas', 'vestuario', 'clothing store', 'clothing', 'apparel store', 'apparel', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'moda feminina', 'moda masculina', 'lingerie', 'loja de lingerie', 'lingerie store', 'lingerie shop', 'underwear store', 'intimate apparel', 'roupa intima'],
-  vestuario: ['loja de roupa', 'loja de roupas', 'roupas', 'clothing store', 'clothing', 'apparel store', 'apparel', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'moda feminina', 'moda masculina', 'lingerie', 'loja de lingerie', 'lingerie store', 'lingerie shop', 'underwear store', 'intimate apparel', 'roupa intima'],
-  'clothing store': ['clothing', 'apparel store', 'apparel', 'loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'moda feminina', 'moda masculina', 'lingerie', 'loja de lingerie', 'lingerie store', 'lingerie shop', 'underwear store', 'intimate apparel', 'roupa intima'],
-  clothing: ['clothing store', 'apparel store', 'apparel', 'loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'moda feminina', 'moda masculina', 'lingerie', 'loja de lingerie', 'lingerie store', 'lingerie shop', 'underwear store', 'intimate apparel', 'roupa intima'],
-  'apparel store': ['clothing store', 'clothing', 'apparel', 'loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'moda feminina', 'moda masculina', 'lingerie', 'loja de lingerie', 'lingerie store', 'lingerie shop', 'underwear store', 'intimate apparel', 'roupa intima'],
-  'fashion store': ['fashion boutique', 'apparel store', 'apparel', 'clothing store', 'clothing', 'loja de roupa', 'loja de roupas', 'moda feminina', 'moda masculina'],
-  'fashion boutique': ['fashion store', 'apparel store', 'apparel', 'clothing store', 'clothing', 'loja de roupa', 'loja de roupas', 'moda feminina', 'moda masculina'],
-  'moda feminina': ['loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'fashion store', 'fashion boutique', 'womens clothing', "women's clothing", 'lingerie', 'loja de lingerie', 'roupa intima'],
-  'moda masculina': ['loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'fashion store', 'fashion boutique', 'mens clothing', "men's clothing"],
-  'womens clothing': ['women’s clothing', 'fashion store', 'fashion boutique', 'apparel', 'clothing', 'loja de roupa', 'moda feminina'],
-  "women's clothing": ['womens clothing', 'fashion store', 'fashion boutique', 'apparel', 'clothing', 'loja de roupa', 'moda feminina'],
-  'mens clothing': ['men’s clothing', 'fashion store', 'fashion boutique', 'apparel', 'clothing', 'loja de roupa', 'moda masculina'],
-  multimarcas: ['multimarcas', 'loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'clothing store', 'clothing', 'apparel store', 'fashion store', 'fashion boutique', 'moda feminina', 'moda masculina', 'lingerie'],
-  'cesta basica': ['cestas basicas', 'cesta de alimentos', 'cestas de alimentos', 'kit de alimentos', 'food basket', 'basic food basket', 'grocery store', 'supermarket', 'food store', 'food market', 'mercado', 'supermercado', 'mercearia'],
-  'cestas basicas': ['cesta basica', 'cesta de alimentos', 'cestas de alimentos', 'kit de alimentos', 'food basket', 'basic food basket', 'grocery store', 'supermarket', 'food store', 'food market', 'mercado', 'supermercado', 'mercearia'],
-  "men's clothing": ['mens clothing', 'fashion store', 'fashion boutique', 'apparel', 'clothing', 'loja de roupa', 'moda masculina'],
-  oficina: ['automotive repair', 'auto repair', 'mechanic'],
-  'oficina mecanica': ['automotive repair', 'auto repair', 'mechanic'],
-  'lava jato': ['car wash', 'auto wash'],
-  'estetica automotiva': ['auto detailing', 'car detailing', 'auto repair', 'car wash']
-};
 
 export type OvertureSearchCriteria = { niche: string; businessName?: string; release?: string; terms?: string[] };
-
-/** A niche without hand-written rules, matched through translated terms. */
-export function isCustomNiche(niche: string) {
-  return !isDefaultAutomotiveNiche(niche) && !isClothingNiche(niche) && !isFoodBasketNiche(niche) && !hasKnownNicheTaxonomy(niche);
-}
 
 const NATIONAL_FOCUS_POINTS = [
   { longitude: -43.2, latitude: -22.9 }, // Rio de Janeiro
@@ -485,15 +443,6 @@ export function nameMatchesQuery(normalizedName: string, normalizedQuery: string
     || (maxTypos(token) > 0 && levenshtein(word, token) <= maxTypos(token))));
 }
 
-function isClothingNiche(niche: string) {
-  return ['loja de roupa', 'loja de roupas', 'roupas', 'vestuario', 'clothing', 'clothing store', 'apparel', 'apparel store',
-    'fashion store', 'fashion boutique', 'moda feminina', 'moda masculina', 'womens clothing', "women's clothing", 'mens clothing', "men's clothing", 'multimarcas']
-    .includes(normalizeSearchTerm(niche));
-}
-
-function isFoodBasketNiche(niche: string) {
-  return ['cesta basica', 'cestas basicas'].includes(normalizeSearchTerm(niche));
-}
 
 function buildOvertureSearchCondition(
   categoryText: string,
@@ -547,9 +496,6 @@ function getNicheSearchTerms(niche: string, extraTerms?: string[]) {
   return Array.from(new Set([normalizedNiche, ...aliases.map(normalizeSearchTerm), ...custom].filter(Boolean)));
 }
 
-function normalizeSearchTerm(value: string) {
-  return normalizeText(value).replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
 
 function normalizeIdentityLabel(value: string) {
   return normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -567,9 +513,6 @@ function matchesWholeSearchPhrase(text: string, phrase: string) {
   return new RegExp(`(^|[^a-z0-9])${escapeRegex(phrase)}([^a-z0-9]|$)`).test(text);
 }
 
-function isDefaultAutomotiveNiche(niche: string) {
-  return normalizeSearchTerm(niche) === normalizeSearchTerm(DEFAULT_OVERTURE_NICHE);
-}
 
 function isOverturePlaceFile(url: string, release: string) {
   return url.startsWith(`s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/`)
