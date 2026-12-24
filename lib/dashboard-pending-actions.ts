@@ -21,6 +21,8 @@ export type DashboardPendingAction = {
   title: string;
   detail: string;
   actionAt: Date | null;
+  /** Days without progress, for stalled leads. */
+  idleDays?: number;
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -53,7 +55,8 @@ export function getDashboardPendingActions(leads: DashboardActionLead[], now: Da
         kind,
         title: isConversation ? 'Retomar conversa' : 'Definir próximo passo',
         detail: `Sem avanço há ${idleDays} dias. ${isConversation ? 'Retome o contato ou registre o próximo passo.' : 'Envie uma proposta ou agende uma reunião.'}`,
-        actionAt: new Date(lead.stageEnteredAt.valueOf() + staleStageDays * dayMs)
+        actionAt: new Date(lead.stageEnteredAt.valueOf() + staleStageDays * dayMs),
+        idleDays
       });
       continue;
     }

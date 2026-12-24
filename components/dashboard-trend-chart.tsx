@@ -79,7 +79,7 @@ export function DashboardTrendChart({ data, periodLabel }: DashboardTrendChartPr
     </p>
 
     <figure className="mt-3" aria-labelledby="dashboard-trend-heading">
-      <div className="relative h-[190px] pl-9 sm:h-[230px] sm:pl-11" onPointerMove={handlePointerMove} onPointerLeave={() => setHoveredPointIndex(null)}>
+      <div className={`relative pl-9 sm:pl-11 ${approaches + interests === 0 ? 'h-[90px]' : 'h-[190px] sm:h-[230px]'}`} onPointerMove={handlePointerMove} onPointerLeave={() => setHoveredPointIndex(null)}>
         <div className="pointer-events-none absolute inset-y-0 left-0 flex flex-col justify-between pb-0.5 pt-0 text-[10px] tabular-nums text-white/35" aria-hidden="true">
           {ticks.map((tick) => <span key={tick}>{Math.round(tick)}</span>)}
         </div>

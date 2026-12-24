@@ -12,7 +12,10 @@ import {
   UsersThreeIcon
 } from '@phosphor-icons/react/dist/ssr';
 
-import { TeamGoalProgress } from '@/components/team-goal-progress';
+import { GoalCharts } from '@/components/charts/goal-charts';
+import { FunnelChart } from '@/components/charts/funnel-chart';
+import { FollowUpChart } from '@/components/charts/follow-up-chart';
+import { countByUpcomingDay, getPeriodProgress } from '@/lib/dashboard-charts';
 import { DashboardPeriodSelector } from '@/components/dashboard-period-selector';
 import { DailyCloseControl } from '@/components/daily-close-control';
 import { DashboardTrendChart } from '@/components/dashboard-trend-chart';
@@ -65,7 +68,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const pendingActionsCutoff = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   const meetingReminderCutoff = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   await processCrmLifecycleForPageRequest(undefined, now);
-  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion] = await Promise.all([
+  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates] = await Promise.all([
     getCurrentUser(),
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
     getMemberProfiles(),
@@ -119,7 +122,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       orderBy: [{ stageEnteredAt: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true, stage: true, stageEnteredAt: true, meetingAt: true, postFollowUpAt: true }
     }),
-    getCrmBoardVersion()
+    getCrmBoardVersion(),
+    prisma.followUp.findMany({
+      where: { state: 'PENDING', dueDate: { gte: today.end, lt: new Date(today.end.getTime() + 8 * 24 * 60 * 60 * 1000) } },
+      select: { dueDate: true }
+    })
   ]);
 
   const monthlyStartDay = settings?.monthlyStartDay ?? 1;
@@ -184,11 +191,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const nameFor = (id: string) => names.get(id) ?? id;
   const dashboardActions = getDashboardPendingActions(actionLeads, now);
   const teamRows = Object.entries(selectedMetrics.personalResults).sort(([first], [second]) => nameFor(first).localeCompare(nameFor(second)));
-  const funnel = [...mainFunnelStages, ...auxiliaryFunnelStages].map((stage) => ({
+  const funnelItem = (stage: (typeof mainFunnelStages)[number] | (typeof auxiliaryFunnelStages)[number]) => ({
     label: stageLabels[stage],
     leads: metricLeads.filter((lead) => normalizeFunnelStage(lead.stage) === stage).length
-  }));
-  const maxFunnelLeads = Math.max(1, ...funnel.map((item) => item.leads));
+  });
+  const upcomingByDay = countByUpcomingDay(nextFollowUpDates.map(({ dueDate }) => dueDate), now);
+  const weeklyProgressTime = getPeriodProgress(weeklyPeriod.start, weeklyPeriod.end, now);
+  const monthlyProgressTime = getPeriodProgress(monthlyPeriod.start, monthlyPeriod.end, now);
   const periodLabel = period === 'day' ? 'Hoje' : period === 'week' ? 'Esta semana' : 'Este ciclo mensal';
   const dailyDate = localDateParam(now);
   const dashboardMetrics = [
@@ -253,7 +262,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           </div>
           <Link href="/metas" className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--atelier-green)] hover:text-white">Editar metas <ArrowSquareOutIcon size={14} aria-hidden="true" /></Link>
         </div>
-        <div className="mt-4"><TeamGoalProgress progress={weeklyProgress} hasApproaches={weeklyMetrics.approaches > 0} compact /></div>
+        <div className="mt-4"><GoalCharts progress={weeklyProgress} hasApproaches={weeklyMetrics.approaches > 0} {...weeklyProgressTime} /></div>
         {weeklyImports.batchCount > 0 && <p className="mt-3 text-[10px] text-white/45">Inclui {weeklyImports.batchCount} lote{weeklyImports.batchCount === 1 ? '' : 's'} de resultados importados · equipe</p>}
       </DashboardMotionSection>
       <DashboardMotionSection className="rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
@@ -264,7 +273,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           </div>
           <Link href="/metas" className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--atelier-green)] hover:text-white">Editar metas <ArrowSquareOutIcon size={14} aria-hidden="true" /></Link>
         </div>
-        <div className="mt-4"><TeamGoalProgress progress={monthlyProgress} hasApproaches={monthlyMetrics.approaches > 0} compact /></div>
+        <div className="mt-4"><GoalCharts progress={monthlyProgress} hasApproaches={monthlyMetrics.approaches > 0} {...monthlyProgressTime} /></div>
         {monthlyImports.batchCount > 0 && <p className="mt-3 text-[10px] text-white/45">Inclui {monthlyImports.batchCount} lote{monthlyImports.batchCount === 1 ? '' : 's'} de resultados importados · equipe</p>}
       </DashboardMotionSection>
     </div>
@@ -278,10 +287,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><CalendarCheckIcon size={19} weight="regular" aria-hidden="true" /></span>
-            <div><h2 className="text-base font-semibold tracking-tight">Follow-ups</h2><p className="mt-1 text-xs text-white/50">Retornos vencidos, de hoje e os cinco próximos.</p></div>
+            <div><h2 className="text-base font-semibold tracking-tight">Follow-ups</h2><p className="mt-1 text-xs text-white/50">Atrasados, de hoje e dos próximos 7 dias.</p></div>
           </div>
           <p className="rounded-lg border border-white/[0.07] px-3 py-2 text-xs text-white/50">Concluídos no período <strong className="ml-1 tabular-nums text-white">{selectedMetrics.goalActuals.followUpsCompleted}</strong></p>
         </div>
+        <FollowUpChart overdue={selectedMetrics.overdue.length} today={selectedMetrics.dueToday.length} upcoming={upcomingByDay} />
+        <details className="mt-3 border-t border-white/[0.07] pt-3">
+        <summary className="cursor-pointer text-xs font-medium text-[var(--atelier-green)] outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[var(--atelier-green)]">Ver as empresas</summary>
         <div className="mt-4 grid flex-1 gap-4 sm:grid-cols-3 sm:divide-x sm:divide-white/[0.08]">
           <section className="flex min-w-0 flex-col sm:pr-4" aria-labelledby="overdue-followups-heading">
             <h3 id="overdue-followups-heading" className="flex items-center gap-2 text-xs font-semibold text-white/70"><span className="size-1.5 rounded-full bg-rose-300" />Em atraso <span className="tabular-nums text-white/40">{selectedMetrics.overdue.length}</span></h3>
@@ -296,6 +308,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             <DashboardFollowUps followUps={selectedMetrics.upcoming} empty="Nenhum retorno futuro pendente." nameFor={nameFor} upcoming />
           </section>
         </div>
+        </details>
       </DashboardMotionSection>
 
       <DashboardMotionSection className="flex min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
@@ -303,15 +316,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><FunnelIcon size={19} weight="regular" aria-hidden="true" /></span>
           <div><h2 className="text-base font-semibold tracking-tight">Funil atual</h2><p className="mt-1 text-xs text-white/50">Empresas em cada etapa do funil.</p></div>
         </div>
-        <ul className="mt-4 flex flex-1 flex-col divide-y divide-white/[0.07]">
-          {funnel.map((item) => <li key={item.label} className="grid flex-1 grid-cols-[minmax(100px,1fr)_minmax(70px,1.3fr)_2.5rem] items-center gap-3 py-2 text-xs sm:grid-cols-[minmax(120px,1fr)_minmax(90px,1.5fr)_3rem]">
-            <span className="truncate text-white/75">{item.label}</span>
-            <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]" role="progressbar" aria-label={`Leads em ${item.label}`} aria-valuemin={0} aria-valuemax={maxFunnelLeads} aria-valuenow={item.leads}>
-              <span className="block h-full rounded-full bg-[var(--atelier-green)]" style={{ width: `${(item.leads / maxFunnelLeads) * 100}%` }} />
-            </span>
-            <strong className="text-right font-semibold tabular-nums text-white">{item.leads}</strong>
-          </li>)}
-        </ul>
+        <FunnelChart main={mainFunnelStages.map(funnelItem)} auxiliary={auxiliaryFunnelStages.map(funnelItem)} />
       </DashboardMotionSection>
     </div>
 
