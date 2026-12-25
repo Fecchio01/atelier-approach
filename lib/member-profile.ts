@@ -29,6 +29,7 @@ export async function ensureMemberProfile(input: Omit<MemberProfileInput, 'avata
 
 export async function getMemberProfiles() {
   return prisma.memberProfile.findMany({
+    where: { removedAt: null },
     select: { id: true, name: true, email: true, avatarUrl: true },
     orderBy: { name: 'asc' }
   });

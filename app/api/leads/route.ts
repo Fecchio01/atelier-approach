@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { Channel, Prisma } from '@prisma/client';
 
 import { getCurrentUser } from '../../../lib/auth';
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
           if (lead) return Response.json({ lead, alreadyInCrm: true }, { status: 200 });
         }
       }
-      const existingLead = await prisma.lead.findUnique({ where: { osmId }, select: { id: true, discardedAt: true } });
+      const existingLead = await prisma.lead.findUnique({ where: { organizationId_osmId: { organizationId: await currentOrganizationId(), osmId } }, select: { id: true, discardedAt: true } });
       if (existingLead && !existingLead.discardedAt) {
         const actor = createHumanCrmActor(user.id);
         const saveExistingAttempt = () => executeCrmCommand(prisma, actor, async (tx, actor) => {

@@ -1,3 +1,5 @@
+import { organizationOfCampaign } from '@/lib/organization-of';
+import { isPrimaryOrganization, runAsOrganization } from '@/lib/tenant';
 import { prisma } from '@/lib/db';
 import { sleep } from 'workflow';
 import { countVisibleCampaignCandidates, filterAvailableCampaignBusinesses, persistCampaignCandidates } from '@/lib/research/candidates';
@@ -37,6 +39,10 @@ export async function prospectingCampaign(campaignId: string) {
 async function processProspectingCampaignArea(campaignId: string) {
   'use step';
 
+  return runAsOrganization(await organizationOfCampaign(campaignId), () => processCampaignArea(campaignId));
+}
+
+async function processCampaignArea(campaignId: string) {
   const campaign = await prisma.researchCampaign.findUnique({ where: { id: campaignId } });
   if (!campaign || campaign.status === 'CANCELLED' || campaign.status === 'FAILED') return { completed: true, status: campaign?.status ?? 'MISSING' };
   if (campaign.status === 'COMPLETED') return { completed: true, status: campaign.status };
@@ -69,7 +75,7 @@ async function processProspectingCampaignArea(campaignId: string) {
 
   // One optional Maps lookup per automatic Darwin campaign, never one per Overture tile.
   // The API is off unless an operator explicitly enables it and configures a server token.
-  if (readBooleanCriterion(campaign.criteria, 'automatic') && isApifyGooglePlacesEnabled() && !checkpoint.apifyCompleted) {
+  if (readBooleanCriterion(campaign.criteria, 'automatic') && isApifyGooglePlacesEnabled() && !checkpoint.apifyCompleted && await isPrimaryOrganization()) {
     const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria), terms);
     if (apifyResult === 'WAITING') return { completed: false, status: 'RUNNING', waitingForApify: true };
     if (apifyResult === 'SAVED') return { completed: false, status: 'RUNNING' };

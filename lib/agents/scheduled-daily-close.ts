@@ -1,3 +1,4 @@
+import { forEachOrganization } from '@/lib/organizations';
 import { readDailyCloseTime } from '@/lib/agents/daily-close-setting';
 import { prisma } from '@/lib/db';
 import { closeDailyReportForDate } from '@/lib/daily-reports';
@@ -13,6 +14,11 @@ export function saoPauloHour(now: Date) {
 export async function closeDayIfScheduled(request: Request, now = new Date()) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) return false;
+  const closed = await forEachOrganization(() => closeCompanyDay(now));
+  return closed.some(Boolean);
+}
+
+async function closeCompanyDay(now: Date) {
   try {
     const settings = await prisma.agentAutomationSettings.findUnique({
       where: { id: 'team' },

@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
     phoneOnly: input.phoneOnly, digitalPresence: input.digitalPresence
   })).digest('hex');
 
-  let campaign = await prisma.researchCampaign.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+  let campaign = await prisma.researchCampaign.findUnique({ where: { organizationId_idempotencyKey: { organizationId: await currentOrganizationId(), idempotencyKey: input.idempotencyKey } } });
   let reused = Boolean(campaign);
   if (campaign && campaign.ownerId !== user.id) return Response.json({ error: 'Chave de campanha inválida.' }, { status: 409 });
   if (campaign && campaign.requestFingerprint !== requestFingerprint) {
@@ -162,7 +163,7 @@ export async function POST(request: Request) {
       reused = false;
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-      campaign = await prisma.researchCampaign.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+      campaign = await prisma.researchCampaign.findUnique({ where: { organizationId_idempotencyKey: { organizationId: await currentOrganizationId(), idempotencyKey: input.idempotencyKey } } });
       if (!campaign || campaign.ownerId !== user.id || campaign.requestFingerprint !== requestFingerprint) {
         return Response.json({ error: 'A campanha foi criada em outra solicitação. Atualize e tente novamente.' }, { status: 409 });
       }

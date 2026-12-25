@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import type { Prisma } from '@prisma/client';
 
 import type { ExternalBusiness } from '@/lib/osm';
@@ -135,7 +136,7 @@ export async function persistCampaignCandidates(
     const externalId = business.osmId;
     const normalizedName = normalizeCandidateName(business.name);
     const ambiguous = await hasNearbyIdentityConflict(tx, business, normalizedName, source, externalId);
-    const existing = await tx.prospectCandidate.findUnique({ where: { source_externalId: { source, externalId } } });
+    const existing = await tx.prospectCandidate.findUnique({ where: { organizationId_source_externalId: { organizationId: await currentOrganizationId(), source, externalId } } });
     const status = ambiguous || existing?.status === 'REVIEW_IDENTITY' ? 'REVIEW_IDENTITY' : existing?.status ?? 'NEW';
     const commercialAnalysis = analyzeProspect({
       niche,
@@ -154,7 +155,7 @@ export async function persistCampaignCandidates(
     });
     const analyzedAt = new Date();
     const candidate = await tx.prospectCandidate.upsert({
-      where: { source_externalId: { source, externalId } },
+      where: { organizationId_source_externalId: { organizationId: await currentOrganizationId(), source, externalId } },
       create: {
         source,
         externalId,

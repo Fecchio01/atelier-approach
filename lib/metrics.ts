@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import type { ActivityType, GoalPeriodKind, LeadStage, Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { isInterestStage, isMeetingStage } from './funnel';
@@ -272,7 +273,7 @@ export async function upsertTeamGoal(
     : { customGoals: customGoals as Prisma.InputJsonValue };
   const unique = { ownerId: TEAM_GOAL_OWNER, periodKind: period.kind as GoalPeriodKind, periodStart: period.start };
   return database.goal.upsert({
-    where: { ownerId_periodKind_periodStart: unique },
+    where: { organizationId_ownerId_periodKind_periodStart: { organizationId: await currentOrganizationId(), ...unique } },
     create: { ...unique, periodEnd: period.end, ...targetFields, ...customGoalData },
     update: { periodEnd: period.end, ...targetFields, ...customGoalData }
   });

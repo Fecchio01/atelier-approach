@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 
@@ -192,7 +193,7 @@ type GoalSuggestionOptions = {
 
 async function planCycle(kind: GoalPeriodKind, current: GoalPeriodWindow, monthlyStartDay: number, now: Date, options: GoalSuggestionOptions): Promise<GoalSuggestionResult> {
   const key = { ownerId: OWNER_ID, periodKind: kind, periodStart: current.start };
-  const existing = await prisma.goal.findUnique({ where: { ownerId_periodKind_periodStart: key } });
+  const existing = await prisma.goal.findUnique({ where: { organizationId_ownerId_periodKind_periodStart: { organizationId: await currentOrganizationId(), ...key } } });
 
   const historyPeriods = await previousGoalPeriods(current, monthlyStartDay);
   const actuals = await getTeamGoalActualsByPeriod(historyPeriods, now);

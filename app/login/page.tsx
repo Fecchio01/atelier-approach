@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { AuthError } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { ChartLineUpIcon, MagnifyingGlassIcon, SquaresFourIcon } from '@phosphor-icons/react/dist/ssr';
@@ -65,7 +66,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:p-7 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-          <div className="mb-5 flex items-center gap-2 text-xs font-medium text-white/55 lg:mb-10"><span className="size-2 rounded-full bg-[var(--atelier-green)] shadow-[0_0_18px_rgba(167,216,26,.55)]" /> Acesso à equipe Arvello</div>
+          <div className="mb-5 flex items-center gap-2 text-xs font-medium text-white/55 lg:mb-10"><span className="size-2 rounded-full bg-[var(--atelier-green)] shadow-[0_0_18px_rgba(167,216,26,.55)]" /> Acesso à plataforma</div>
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--atelier-green)]">Bem-vindo de volta</p>
           <h2 id="login-title" className="mt-3 text-[clamp(1.75rem,7vw,2.2rem)] font-semibold tracking-[-0.055em] lg:text-5xl">Entrar na plataforma</h2>
           <p className="mt-3 max-w-[37ch] text-sm leading-5 text-white/55 lg:mt-4 lg:leading-6">Use seu e-mail e sua senha para continuar de onde parou.</p>
@@ -78,6 +79,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <label className="block text-sm font-medium" htmlFor="password">Senha<input className="mt-2 block min-h-[52px] w-full rounded-xl border border-white/15 bg-[var(--atelier-surface-raised)] px-4 text-base text-white outline-none placeholder:text-white/25 focus:border-[var(--atelier-green)] lg:min-h-12 lg:text-sm" id="password" name="password" type="password" autoComplete="current-password" placeholder="Sua senha" required /></label>
             <LoginSubmitButton />
           </form>
+          <p className="mt-4 text-center text-sm text-white/55">Ainda não tem conta? <Link className="font-semibold text-[var(--atelier-green)]" href="/cadastro">Criar minha empresa</Link></p>
           <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-5 text-white/40 lg:mt-8 lg:pt-6">Seu perfil e a troca de senha ficam disponíveis dentro da plataforma.</p>
         </div>
       </div>

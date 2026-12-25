@@ -25,6 +25,7 @@ import { DashboardMotionArticle, DashboardMotionSection } from '@/components/das
 import { DashboardLifecycleWarnings } from '@/components/dashboard-lifecycle-warnings';
 import { DashboardPendingActions } from '@/components/dashboard-pending-actions';
 import { DashboardSharedSync } from '@/components/dashboard-shared-sync';
+import { getCurrentOrganization } from '@/lib/organizations';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { getDailyReportForDate } from '@/lib/daily-reports';
@@ -62,6 +63,8 @@ function Result({ label, value }: { label: string; value: string | number }) {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const params = await searchParams;
+  // The original company keeps its name even if this lookup fails.
+  const companyName = (await getCurrentOrganization().catch(() => null))?.name ?? 'Arvello';
   const period: Period = params.period === 'day' || params.period === 'month' ? params.period : 'week';
   const now = new Date();
   const today = getLocalDayWindow(now);
@@ -217,7 +220,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     <DashboardSharedSync version={boardVersion} />
     <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Arvello</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">{companyName}</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] text-white md:text-[2.1rem]">Visão operacional</h1>
         <p className="mt-2 max-w-[60ch] text-sm text-white/55">Indicadores do CRM para {periodLabel.toLowerCase()}{selectedImports.batchCount > 0 ? ` · inclui ${selectedImports.batchCount} lote${selectedImports.batchCount === 1 ? '' : 's'} importado${selectedImports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>
       </div>
@@ -362,7 +365,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     </div>
 
     <footer className="mt-8 flex flex-col gap-1 border-t border-white/[0.07] pt-4 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between">
-      <span><span className="font-medium text-white/65">Arvello</span> · CRM para prospecção de serviços automotivos</span>
+      <span><span className="font-medium text-white/65">{companyName}</span> · CRM para prospecção</span>
     </footer>
   </section>;
 }

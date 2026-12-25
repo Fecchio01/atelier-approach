@@ -1,3 +1,4 @@
+import { canManage, forbiddenMessage } from '@/lib/roles';
 import { z } from 'zod';
 
 import { getCurrentUser } from '@/lib/auth';
@@ -16,6 +17,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  if (!canManage(user)) return Response.json({ error: forbiddenMessage }, { status: 403 });
   const body = z.object({
     paused: z.boolean().optional(),
     prospectingEnabled: z.boolean().optional(),

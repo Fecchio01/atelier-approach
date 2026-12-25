@@ -1,3 +1,4 @@
+import { currentOrganizationId, isPrimaryOrganization } from '@/lib/tenant';
 import { createHash } from 'node:crypto';
 import { Channel, MessagingDirection, MessagingStatus, Prisma } from '@prisma/client';
 
@@ -14,7 +15,7 @@ export async function createMessageDraft(input: { leadId: string; channel: Chann
   if (!lead || lead.stage === 'WON' || lead.stage === 'DISCARDED') throw new Error('Empresa indisponível para contato.');
   const actualContacts = [lead.whatsapp, lead.phone].filter((value): value is string => Boolean(value)).map(normalizeContact);
   if (!actualContacts.includes(normalized)) throw new Error('O destinatário precisa corresponder ao contato salvo no CRM.');
-  const suppressed = await prisma.contactSuppression.findUnique({ where: { channel_normalizedContact: { channel: input.channel, normalizedContact: normalized } } });
+  const suppressed = await prisma.contactSuppression.findUnique({ where: { organizationId_channel_normalizedContact: { organizationId: await currentOrganizationId(), channel: input.channel, normalizedContact: normalized } } });
   if (suppressed) throw new Error('Este contato está na lista de supressão.');
   return prisma.messagingMessage.upsert({
     where: { idempotencyKey: input.idempotencyKey },
@@ -31,7 +32,7 @@ export async function approveMessage(messageId: string, actorId: string) {
     const message = await tx.messagingMessage.findUnique({ where: { id: messageId }, include: { lead: true } });
     if (!message || message.direction !== MessagingDirection.OUTBOUND || message.status !== MessagingStatus.DRAFT) throw new Error('Rascunho não disponível para aprovação.');
     if (message.lead.version !== message.leadVersion || message.lead.stage === 'WON' || message.lead.stage === 'DISCARDED') throw new Error('A empresa mudou; revise o rascunho antes de aprovar.');
-    const suppression = await tx.contactSuppression.findUnique({ where: { channel_normalizedContact: { channel: message.channel, normalizedContact: normalizeContact(message.recipient) } } });
+    const suppression = await tx.contactSuppression.findUnique({ where: { organizationId_channel_normalizedContact: { organizationId: await currentOrganizationId(), channel: message.channel, normalizedContact: normalizeContact(message.recipient) } } });
     if (suppression) throw new Error('Este contato está na lista de supressão.');
     return tx.messagingMessage.update({ where: { id: message.id }, data: { status: MessagingStatus.APPROVED, approvedById: actorId, approvedAt: new Date() } });
   });
@@ -39,7 +40,8 @@ export async function approveMessage(messageId: string, actorId: string) {
 
 export async function sendApprovedMessage(input: { messageId: string; provider?: MessagingProvider }) {
   const provider = input.provider ?? getMessagingProvider();
-  if (!provider) {
+  // The configured provider is the primary company's number; others must not send through it.
+  if (!provider || !await isPrimaryOrganization()) {
     await prisma.messagingMessage.updateMany({ where: { id: input.messageId, status: MessagingStatus.APPROVED }, data: { status: MessagingStatus.BLOCKED } });
     return { status: 'BLOCKED' as const, reason: 'Envio desabilitado: configure um provedor empresarial e credenciais no servidor.' };
   }
@@ -50,7 +52,7 @@ export async function sendApprovedMessage(input: { messageId: string; provider?:
       await tx.messagingMessage.update({ where: { id: current.id }, data: { status: MessagingStatus.BLOCKED } });
       throw new Error('A mensagem ficou inelegível; revise a empresa e aprove novamente.');
     }
-    const suppression = await tx.contactSuppression.findUnique({ where: { channel_normalizedContact: { channel: current.channel, normalizedContact: normalizeContact(current.recipient) } } });
+    const suppression = await tx.contactSuppression.findUnique({ where: { organizationId_channel_normalizedContact: { organizationId: await currentOrganizationId(), channel: current.channel, normalizedContact: normalizeContact(current.recipient) } } });
     if (suppression) {
       await tx.messagingMessage.update({ where: { id: current.id }, data: { status: MessagingStatus.BLOCKED } });
       throw new Error('O contato está suprimido; nenhum envio foi feito.');

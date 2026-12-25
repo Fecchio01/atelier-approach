@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { randomUUID } from 'node:crypto';
 import type { DailyReport as PrismaDailyReport, Prisma } from '@prisma/client';
 
@@ -25,7 +26,7 @@ export async function closeDailyReportForDate(
   closedAt = new Date()
 ): Promise<{ report: DailyReportRecord; created: boolean }> {
   const { start: dayStart, end: dayEnd } = getLocalDayWindow(dayReference);
-  const existing = await prisma.dailyReport.findUnique({ where: { dayStart } });
+  const existing = await prisma.dailyReport.findUnique({ where: { organizationId_dayStart: { organizationId: await currentOrganizationId(), dayStart } } });
   if (existing) return { report: toDailyReportRecord(existing), created: false };
 
   const snapshot = await buildDailyReportSnapshot({ from: dayStart, to: dayEnd, closedAt: closedAt < dayEnd ? dayEnd : closedAt });
@@ -40,7 +41,7 @@ export async function closeDailyReportForDate(
     }],
     skipDuplicates: true
   });
-  const saved = await prisma.dailyReport.findUnique({ where: { dayStart } });
+  const saved = await prisma.dailyReport.findUnique({ where: { organizationId_dayStart: { organizationId: await currentOrganizationId(), dayStart } } });
   if (!saved) throw new Error('O relatório diário não foi persistido.');
 
   return { report: toDailyReportRecord(saved), created: insertion.count === 1 };
@@ -48,7 +49,7 @@ export async function closeDailyReportForDate(
 
 export async function getDailyReportForDate(date: Date): Promise<DailyReportRecord | null> {
   const { start: dayStart } = getLocalDayWindow(date);
-  const report = await prisma.dailyReport.findUnique({ where: { dayStart } });
+  const report = await prisma.dailyReport.findUnique({ where: { organizationId_dayStart: { organizationId: await currentOrganizationId(), dayStart } } });
   return report ? toDailyReportRecord(report) : null;
 }
 
@@ -60,10 +61,12 @@ export async function reopenCurrentDailyReport(reference = new Date()): Promise<
 
 export async function listRecentDailyReports(limit = 30): Promise<DailyReportArchiveItem[]> {
   const take = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 90) : 30;
+  const organizationId = await currentOrganizationId();
   return prisma.$queryRaw<DailyReportArchiveItem[]>`
     SELECT "id", "dayStart",
       COALESCE(("snapshot" #>> '{summary,approaches}')::integer, 0) AS "approaches"
     FROM "DailyReport"
+    WHERE "organizationId" = ${organizationId}
     ORDER BY "dayStart" DESC
     LIMIT ${take}
   `;

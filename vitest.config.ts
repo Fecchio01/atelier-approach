@@ -17,6 +17,7 @@ export default defineConfig({
     alias: { '@': path.dirname(fileURLToPath(import.meta.url)) }
   },
   test: {
+    setupFiles: ['./tests/setup-tenant.ts'],
     exclude: ['tests/e2e/**', '**/*.integration.test.ts', 'node_modules/**', '.next/**', '**/.next*/**', '**/.worktrees/**', '.superpowers/**'],
     fileParallelism: false,
     globalSetup: ['./tests/setup-test-database.ts'],

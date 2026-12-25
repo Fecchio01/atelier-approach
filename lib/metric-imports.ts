@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { createHash } from 'node:crypto';
 import { Prisma, type MetricImportBatch } from '@prisma/client';
 
@@ -177,10 +178,12 @@ export async function createMetricImport(
   const contentHash = fingerprint(normalized);
   await assertCustomGoalsMatchPeriod(normalized, database);
 
+  const organizationId = await currentOrganizationId();
   try {
     return await database.$transaction(async (transaction) => {
       const uniqueWhere = {
-        ownerId_contentHash_periodStart_periodEnd: {
+        organizationId_ownerId_contentHash_periodStart_periodEnd: {
+          organizationId,
           ownerId: normalized.ownerId,
           contentHash,
           periodStart: normalized.periodStart,
@@ -222,8 +225,8 @@ export async function createMetricImport(
     if (!isUniqueConstraintError(error)) throw error;
     const existing = await database.metricImportBatch.findUnique({
       where: {
-        ownerId_contentHash_periodStart_periodEnd: {
-          ownerId: normalized.ownerId, contentHash, periodStart: normalized.periodStart, periodEnd: normalized.periodEnd
+        organizationId_ownerId_contentHash_periodStart_periodEnd: {
+          organizationId, ownerId: normalized.ownerId, contentHash, periodStart: normalized.periodStart, periodEnd: normalized.periodEnd
         }
       },
       include: { rows: { orderBy: [{ metricKey: 'asc' }, { customGoalId: 'asc' }] } }

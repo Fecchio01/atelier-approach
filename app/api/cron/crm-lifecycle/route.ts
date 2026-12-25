@@ -1,3 +1,4 @@
+import { forEachOrganization } from '@/lib/organizations';
 import { processCrmLifecycleForPageRequest } from '../../../../lib/crm-lifecycle-page-request';
 import { createDarwinGoalSuggestions } from '@/lib/agents/goal-planner';
 import { closeDailyReportForDate } from '@/lib/daily-reports';
@@ -9,6 +10,13 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const results = await forEachOrganization(() => runCompanyLifecycle());
+  if (results.length === 1) return results[0];
+  const companies = await Promise.all(results.map((result) => result.json()));
+  return Response.json({ companies }, { status: Math.max(200, ...results.map((result) => result.status)) });
+}
+
+async function runCompanyLifecycle(): Promise<Response> {
   try {
     const now = new Date();
     const today = getLocalDayWindow(now);

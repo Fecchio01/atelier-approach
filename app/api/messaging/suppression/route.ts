@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { Channel } from '@prisma/client';
 import { z } from 'zod';
 
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   const normalizedContact = normalizeContact(parsed.data.contact);
   if (!normalizedContact) return Response.json({ error: 'Contato inválido.' }, { status: 400 });
   const suppression = await prisma.contactSuppression.upsert({
-    where: { channel_normalizedContact: { channel: parsed.data.channel, normalizedContact } },
+    where: { organizationId_channel_normalizedContact: { organizationId: await currentOrganizationId(), channel: parsed.data.channel, normalizedContact } },
     create: { channel: parsed.data.channel, normalizedContact, reason: parsed.data.reason, createdById: user.id },
     update: { reason: parsed.data.reason, createdById: user.id }
   });

@@ -62,7 +62,7 @@ describe('team goal actions', () => {
 
     await expect(saveCustomGoalsForCycle('WEEKLY', JSON.stringify(customGoals))).resolves.toMatchObject({ status: 'saved' });
     expect(mocks.goalUpsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { ownerId_periodKind_periodStart: expect.objectContaining({ ownerId: '__team__', periodKind: 'WEEKLY', periodStart: expect.any(Date) }) },
+      where: { organizationId_ownerId_periodKind_periodStart: expect.objectContaining({ ownerId: '__team__', periodKind: 'WEEKLY', periodStart: expect.any(Date) }) },
       create: expect.objectContaining({ ownerId: '__team__', periodKind: 'WEEKLY', customGoals }),
       update: expect.objectContaining({ customGoals })
     }));
@@ -77,7 +77,7 @@ describe('team goal actions', () => {
 
     await expect(saveCustomGoalsForCycle('MONTHLY', JSON.stringify(customGoals))).resolves.toMatchObject({ status: 'saved' });
     expect(mocks.goalUpsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { ownerId_periodKind_periodStart: { ownerId: '__team__', periodKind: 'MONTHLY', periodStart } },
+      where: { organizationId_ownerId_periodKind_periodStart: { organizationId: 'arvello', ownerId: '__team__', periodKind: 'MONTHLY', periodStart } },
       update: expect.objectContaining({ customGoals })
     }));
   });

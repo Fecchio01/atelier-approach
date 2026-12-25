@@ -1,9 +1,12 @@
+import { canManage, forbiddenMessage } from '@/lib/roles';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { parseServiceData } from '@/lib/service-sales';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!await getCurrentUser()) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  const member = await getCurrentUser();
+  if (!member) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  if (!canManage(member)) return Response.json({ error: forbiddenMessage }, { status: 403 });
   const data = parseServiceData(await request.json().catch(() => null), true);
   if (!data) return Response.json({ error: 'Dados do serviço inválidos.' }, { status: 400 });
   const { id } = await params;

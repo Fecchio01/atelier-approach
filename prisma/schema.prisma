@@ -180,9 +180,10 @@ enum ProspectFeedbackReason {
 }
 
 model Lead {
+  organizationId String @default("arvello")
   id                          String             @id @default(cuid())
   version                     Int                @default(1)
-  osmId                       String             @unique
+  osmId                       String
   name                        String?
   phone                       String?
   website                     String?
@@ -218,6 +219,7 @@ model Lead {
 
   @@index([stage, stageEnteredAt])
   @@index([stage, stageEnteredAt, id], map: "Lead_stage_stageEnteredAt_id_idx")
+  @@unique([organizationId, osmId])
   @@index([discardedAt])
   @@index([postFollowUpAt, id])
   @@index([postFollowUpAt, stage, id], map: "Lead_postFollowUpAt_stage_id_idx")
@@ -269,6 +271,7 @@ model SaleEvent {
 }
 
 model ServiceCatalogItem {
+  organizationId String @default("arvello")
   id            String             @id @default(cuid())
   name          String
   price         Decimal            @db.Decimal(12, 2)
@@ -339,6 +342,7 @@ model MessagingWebhookEvent {
 }
 
 model ContactSuppression {
+  organizationId String @default("arvello")
   id                String   @id @default(cuid())
   channel           Channel
   normalizedContact String
@@ -346,7 +350,7 @@ model ContactSuppression {
   createdAt         DateTime @default(now())
   createdById       String?
 
-  @@unique([channel, normalizedContact])
+  @@unique([organizationId, channel, normalizedContact])
   @@index([createdAt])
 }
 
@@ -501,6 +505,7 @@ model AgentAutomationSettings {
 }
 
 model Goal {
+  organizationId String @default("arvello")
   id                       String         @id @default(cuid())
   ownerId                  String
   periodKind               GoalPeriodKind
@@ -519,7 +524,7 @@ model Goal {
   createdAt                DateTime       @default(now())
   updatedAt                DateTime       @updatedAt
 
-  @@unique([ownerId, periodKind, periodStart])
+  @@unique([organizationId, ownerId, periodKind, periodStart])
   @@index([periodStart])
 }
 
@@ -530,15 +535,19 @@ model TeamGoalSettings {
 }
 
 model DailyReport {
+  organizationId String @default("arvello")
   id         String   @id @default(cuid())
-  dayStart   DateTime @unique
+  dayStart   DateTime
   dayEnd     DateTime
   closedAt   DateTime
   closedById String
   snapshot   Json
+
+  @@unique([organizationId, dayStart])
 }
 
 model MetricImportBatch {
+  organizationId String @default("arvello")
   id          String            @id @default(cuid())
   ownerId     String
   actorId     String
@@ -549,7 +558,7 @@ model MetricImportBatch {
   createdAt   DateTime          @default(now())
   rows        MetricImportRow[]
 
-  @@unique([ownerId, contentHash, periodStart, periodEnd])
+  @@unique([organizationId, ownerId, contentHash, periodStart, periodEnd])
   @@index([ownerId, periodStart, periodEnd])
   @@index([createdAt])
 }
@@ -570,10 +579,13 @@ model MetricImportRow {
 }
 
 model MemberProfile {
+  organizationId String @default("arvello")
   id            String            @id
   name          String
   email         String
   avatarUrl     String?
+  role          MemberRole        @default(OWNER)
+  removedAt     DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   credential    MemberCredential?
@@ -628,9 +640,10 @@ model ResearchDismissal {
 }
 
 model ResearchCampaign {
+  organizationId String @default("arvello")
   id                 String                      @id @default(cuid())
   ownerId            String
-  idempotencyKey     String                      @unique
+  idempotencyKey     String
   requestFingerprint String
   name               String
   niche              String
@@ -653,11 +666,13 @@ model ResearchCampaign {
   updatedAt          DateTime                    @updatedAt
   candidates         ResearchCampaignCandidate[]
 
+  @@unique([organizationId, idempotencyKey])
   @@index([ownerId, createdAt])
   @@index([status, updatedAt])
 }
 
 model ProspectCandidate {
+  organizationId String @default("arvello")
   id                  String                      @id @default(cuid())
   source              String
   externalId          String
@@ -685,7 +700,7 @@ model ProspectCandidate {
   evidence            ResearchEvidence[]
   feedback            ProspectCandidateFeedback?
 
-  @@unique([source, externalId])
+  @@unique([organizationId, source, externalId])
   @@index([normalizedName, latitude, longitude])
   @@index([status, createdAt])
   @@index([discardedAt])
@@ -797,4 +812,27 @@ model AgentOutbox {
   action      AgentAction       @relation(fields: [actionId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt])
+}
+
+enum MemberRole {
+  OWNER
+  MANAGER
+  SELLER
+}
+
+model Organization {
+  id              String    @id @default(cuid())
+  name            String
+  inviteToken     String    @unique
+  niche           String?
+  offering        String?   @db.Text
+  audience        String?   @db.Text
+  cities          String[]  @default([])
+  startingCapital Decimal?  @db.Decimal(14, 2)
+  monthlyProfit   Decimal?  @db.Decimal(14, 2)
+  prospectsPerDay Int       @default(10)
+  existingClients Int?
+  onboardedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }

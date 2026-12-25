@@ -1,3 +1,4 @@
+import { PRIMARY_ORGANIZATION_ID, runAsOrganization } from '@/lib/tenant';
 import { processProviderEvent, providerEventSchema, verifyProviderSignature } from '@/lib/messaging/webhooks';
 
 export const runtime = 'nodejs';
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   const event = providerEventSchema.safeParse(body);
   if (!event.success) return Response.json({ error: 'Evento de provedor inválido.' }, { status: 400 });
   try {
-    const result = await processProviderEvent(provider, event.data);
+    const result = await runAsOrganization(PRIMARY_ORGANIZATION_ID, () => processProviderEvent(provider, event.data));
     return Response.json(result, { status: 200 });
   } catch (error) {
     console.error('Falha ao processar evento de mensagens', { provider, eventId: event.data.eventId, error });

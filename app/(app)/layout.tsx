@@ -1,3 +1,4 @@
+import { getCurrentOrganization } from '@/lib/organizations';
 import { redirect } from 'next/navigation';
 
 import { AppShell } from '@/components/app-shell';
@@ -11,6 +12,8 @@ async function logout() {
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  const organization = await getCurrentOrganization();
+  if (organization && !organization.onboardedAt) redirect('/configurar-empresa');
 
   const avatar = user.image?.startsWith('data:image/')
     ? `/api/profile/avatar/${user.imageVersion}`

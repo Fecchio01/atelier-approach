@@ -1,3 +1,5 @@
+import { forEachOrganization } from '@/lib/organizations';
+import { currentOrganizationId } from '@/lib/tenant';
 import { Prisma, type ResearchCampaign } from '@prisma/client';
 
 import { prisma } from '@/lib/db';
@@ -33,6 +35,13 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const results = await forEachOrganization(() => runCompanyProspecting(expectedHour));
+  if (results.length === 1) return results[0];
+  const companies = await Promise.all(results.map((result) => result.json()));
+  return Response.json({ companies }, { status: Math.max(200, ...results.map((result) => result.status)) });
+}
+
+async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
   try {
     const settings = await prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } });
     if (settings?.paused || settings?.prospectingEnabled === false) {
@@ -117,7 +126,7 @@ async function createRoutineCampaign(dateKey: string, index: number, target: Ret
     });
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-    const current = await prisma.researchCampaign.findUnique({ where: { idempotencyKey } });
+    const current = await prisma.researchCampaign.findUnique({ where: { organizationId_idempotencyKey: { organizationId: await currentOrganizationId(), idempotencyKey } } });
     if (!current) throw error;
     return current;
   }

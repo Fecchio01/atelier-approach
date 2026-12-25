@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
@@ -37,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return { kind: 'already_in_crm' as const, leadId: linkedLead.id };
       }
 
-      const existingLead = await tx.lead.findUnique({ where: { osmId: candidate.externalId }, select: { id: true, discardedAt: true } });
+      const existingLead = await tx.lead.findUnique({ where: { organizationId_osmId: { organizationId: await currentOrganizationId(), osmId: candidate.externalId } }, select: { id: true, discardedAt: true } });
       if (existingLead) {
         if (existingLead.discardedAt) return { kind: 'lead_discarded' as const, leadId: existingLead.id };
         await tx.prospectCandidate.update({ where: { id: candidate.id }, data: { leadId: existingLead.id, status: 'PROMOTED' } });
@@ -97,7 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       const { id } = await params;
       const candidate = await prisma.prospectCandidate.findUnique({ where: { id }, select: { externalId: true, category: true } });
-      const lead = candidate ? await prisma.lead.findUnique({ where: { osmId: candidate.externalId }, select: { id: true, discardedAt: true } }) : null;
+      const lead = candidate ? await prisma.lead.findUnique({ where: { organizationId_osmId: { organizationId: await currentOrganizationId(), osmId: candidate.externalId } }, select: { id: true, discardedAt: true } }) : null;
       if (lead && !lead.discardedAt) {
         await prisma.$transaction(async (tx) => {
           await tx.prospectCandidate.update({ where: { id }, data: { leadId: lead.id, status: 'PROMOTED' } });

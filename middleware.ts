@@ -21,7 +21,7 @@ export default auth((request) => {
     || pathname === '/manifest-v7.webmanifest'
     || pathname.startsWith('/icons/');
 
-  if (pathname === '/login' || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset) {
+  if (pathname === '/login' || pathname === '/cadastro' || pathname.startsWith('/convite/') || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset) {
     return NextResponse.next();
   }
 

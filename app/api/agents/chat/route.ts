@@ -1,3 +1,4 @@
+import { canManage } from '@/lib/roles';
 import { z } from 'zod';
 
 import { answerAssistantChat } from '@/lib/agents/assistant-chat';
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Escreva uma pergunta de até 500 caracteres.' }, { status: 400, headers: noStoreHeaders });
     }
 
-    const answer = await answerAssistantChat(parsed.data.message, parsed.data.leadId, parsed.data.conversation ?? []);
+    const answer = await answerAssistantChat(parsed.data.message, parsed.data.leadId, parsed.data.conversation ?? [], { canManage: canManage(user) });
     return Response.json(answer, { headers: noStoreHeaders });
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) {

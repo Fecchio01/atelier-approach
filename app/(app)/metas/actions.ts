@@ -1,9 +1,11 @@
 'use server';
 
+import { currentOrganizationId } from '@/lib/tenant';
 import { revalidatePath } from 'next/cache';
 import type { Prisma } from '@prisma/client';
 
 import { getCurrentUser } from '@/lib/auth';
+import { canManage, forbiddenMessage } from '@/lib/roles';
 import { parseCustomGoalMetrics } from '@/lib/custom-goals';
 import { removePdfImportedCustomGoals, removeRedundantCustomGoals } from '@/lib/goal-import-state';
 import { parseGoalTargets, type GoalTargetFormValues } from '@/lib/goal-input';
@@ -47,6 +49,7 @@ export async function saveWeeklyGoal(_previous: GoalActionState, formData: FormD
   try {
     const user = await getCurrentUser();
     if (!user) return { status: 'error', message: 'Entre no sistema para salvar a meta.' };
+    if (!canManage(user)) return { status: 'error', message: forbiddenMessage };
 
     const parsed = parseGoalTargets(targetsFromForm(formData));
     if (!parsed.ok) return { status: 'error', message: parsed.message };
@@ -72,6 +75,7 @@ export async function saveMonthlyGoal(_previous: GoalActionState, formData: Form
   try {
     const user = await getCurrentUser();
     if (!user) return { status: 'error', message: 'Entre no sistema para salvar a meta.' };
+    if (!canManage(user)) return { status: 'error', message: forbiddenMessage };
 
     const parsed = parseGoalTargets(targetsFromForm(formData));
     if (!parsed.ok) return { status: 'error', message: parsed.message };
@@ -116,6 +120,7 @@ export async function saveCustomGoalsForCycle(kind: 'WEEKLY' | 'MONTHLY', custom
   try {
     const user = await getCurrentUser();
     if (!user) return { status: 'error', message: 'Entre no sistema para salvar o indicador.' };
+    if (!canManage(user)) return { status: 'error', message: forbiddenMessage };
     if (kind !== 'WEEKLY' && kind !== 'MONTHLY') {
       return { status: 'error', message: 'Escolha um ciclo válido para salvar o indicador.' };
     }
@@ -135,7 +140,7 @@ export async function saveCustomGoalsForCycle(kind: 'WEEKLY' | 'MONTHLY', custom
         : getGoalPeriodWindow(kind, now, settings?.monthlyStartDay ?? 1);
       const unique = { ownerId: teamOwnerId, periodKind: kind, periodStart: period.start };
       await transaction.goal.upsert({
-        where: { ownerId_periodKind_periodStart: unique },
+        where: { organizationId_ownerId_periodKind_periodStart: { organizationId: await currentOrganizationId(), ...unique } },
         create: { ...unique, periodEnd: period.end, customGoals: cleanCustomGoals as Prisma.InputJsonValue },
         update: { periodEnd: period.end, customGoals: cleanCustomGoals as Prisma.InputJsonValue }
       });
@@ -152,6 +157,7 @@ export async function removeRedundantGoalsFromCycle(kind: 'WEEKLY' | 'MONTHLY'):
   try {
     const user = await getCurrentUser();
     if (!user) return { status: 'error', message: 'Entre no sistema para ajustar as metas.' };
+    if (!canManage(user)) return { status: 'error', message: forbiddenMessage };
     if (kind !== 'WEEKLY' && kind !== 'MONTHLY') return { status: 'error', message: 'Escolha um ciclo válido para ajustar as metas.' };
 
     const now = new Date();
@@ -175,6 +181,7 @@ export async function removeImportedPdfGoals(kind: 'WEEKLY' | 'MONTHLY'): Promis
   try {
     const user = await getCurrentUser();
     if (!user) return { status: 'error', message: 'Entre no sistema para alterar as metas.' };
+    if (!canManage(user)) return { status: 'error', message: forbiddenMessage };
     if (kind !== 'WEEKLY' && kind !== 'MONTHLY') {
       return { status: 'error', message: 'Escolha um ciclo válido para alterar as metas.' };
     }
@@ -207,6 +214,7 @@ export async function closeGoalCycle(kind: GoalPeriodKind): Promise<GoalActionSt
   try {
     const user = await getCurrentUser();
     if (!user) return { status: 'error', message: 'Entre no sistema para encerrar o ciclo.' };
+    if (!canManage(user)) return { status: 'error', message: forbiddenMessage };
     if (kind !== 'WEEKLY' && kind !== 'MONTHLY') return { status: 'error', message: 'Escolha um ciclo válido para encerrar.' };
 
     const closedAt = new Date();
@@ -223,7 +231,8 @@ export async function closeGoalCycle(kind: GoalPeriodKind): Promise<GoalActionSt
 
       const goalAtStart = activeGoal ?? await transaction.goal.findUnique({
         where: {
-          ownerId_periodKind_periodStart: {
+          organizationId_ownerId_periodKind_periodStart: {
+            organizationId: await currentOrganizationId(),
             ownerId: teamOwnerId,
             periodKind: kind,
             periodStart: previousWindow.start

@@ -114,8 +114,8 @@ describe('daily report snapshots', () => {
     ] });
 
     await expect(reopenCurrentDailyReport(reference)).resolves.toBe(true);
-    await expect(prisma.dailyReport.findUnique({ where: { dayStart: todayStart } })).resolves.toBeNull();
-    await expect(prisma.dailyReport.findUnique({ where: { dayStart: yesterdayStart } })).resolves.toMatchObject({ id: 'daily-reopen-yesterday' });
+    await expect(prisma.dailyReport.findUnique({ where: { organizationId_dayStart: { organizationId: 'arvello', dayStart: todayStart } } })).resolves.toBeNull();
+    await expect(prisma.dailyReport.findUnique({ where: { organizationId_dayStart: { organizationId: 'arvello', dayStart: yesterdayStart } } })).resolves.toMatchObject({ id: 'daily-reopen-yesterday' });
     await expect(prisma.activity.count({ where: { leadId: lead.id } })).resolves.toBe(1);
   });
 

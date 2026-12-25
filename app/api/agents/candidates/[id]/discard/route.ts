@@ -1,3 +1,4 @@
+import { currentOrganizationId } from '@/lib/tenant';
 import { z } from 'zod';
 
 import { getCurrentUser } from '@/lib/auth';
@@ -36,7 +37,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return { kind: 'not_found' as const };
     }
     if (candidate.leadId) return { kind: 'already_linked' as const };
-    const lead = await tx.lead.findUnique({ where: { osmId: candidate.externalId }, select: { id: true } });
+    const lead = await tx.lead.findUnique({ where: { organizationId_osmId: { organizationId: await currentOrganizationId(), osmId: candidate.externalId } }, select: { id: true } });
     if (lead) return { kind: 'already_linked' as const };
 
     if (body.data.action === 'discard') {

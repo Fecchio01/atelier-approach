@@ -1,3 +1,5 @@
+import { organizationOfAgentRun } from '@/lib/organization-of';
+import { runAsOrganization } from '@/lib/tenant';
 import { createHook, getWorkflowMetadata } from 'workflow';
 
 import { prisma } from '@/lib/db';
@@ -25,6 +27,10 @@ export async function commercialLeadAnalysis(runId: string) {
 async function createReviewSuggestion(runId: string, workflowRunId: string, approvalToken: string) {
   'use step';
 
+  return runAsOrganization(await organizationOfAgentRun(runId), () => buildReviewSuggestion(runId, workflowRunId, approvalToken));
+}
+
+async function buildReviewSuggestion(runId: string, workflowRunId: string, approvalToken: string) {
   const run = await prisma.agentRun.findUnique({
     where: { id: runId },
     include: { lead: { include: { prospectCandidate: { include: { evidence: true } } } } }
@@ -121,6 +127,10 @@ async function createReviewSuggestion(runId: string, workflowRunId: string, appr
 async function completeAfterDecision(runId: string, decision: WorkflowDecision) {
   'use step';
 
+  return runAsOrganization(await organizationOfAgentRun(runId), () => applyDecision(runId, decision));
+}
+
+async function applyDecision(runId: string, decision: WorkflowDecision) {
   const run = await prisma.agentRun.findUnique({ where: { id: runId }, include: { actions: true } });
   if (!run) return { skipped: true };
   const action = run.actions[0];

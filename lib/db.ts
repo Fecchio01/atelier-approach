@@ -1,5 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 
+import { currentOrganizationId } from './tenant';
+import { isScopedModel, scopeArgs } from './tenant-scope';
+
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function getRuntimeDatabaseUrl() {
@@ -21,9 +24,27 @@ function getRuntimeDatabaseUrl() {
 }
 
 const runtimeDatabaseUrl = getRuntimeDatabaseUrl();
-export const prisma = globalForPrisma.prisma ?? new PrismaClient(
-  runtimeDatabaseUrl ? { datasources: { db: { url: runtimeDatabaseUrl } } } : undefined
-);
+const globalForClient = globalThis as unknown as { unscoped?: PrismaClient };
+/** Sees every company. Only for finding which company a background job belongs to. */
+export const unscopedPrisma = globalForClient.unscoped ?? new PrismaClient(runtimeDatabaseUrl ? { datasources: { db: { url: runtimeDatabaseUrl } } } : undefined);
+if (process.env.NODE_ENV !== 'production') globalForClient.unscoped = unscopedPrisma;
+
+function createClient() {
+  const client = unscopedPrisma;
+  // Every query on company data is limited to the company of whoever is asking.
+  return client.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          if (!isScopedModel(model)) return query(args);
+          return query(scopeArgs(model, operation, args, await currentOrganizationId()) as typeof args);
+        }
+      }
+    }
+  }) as unknown as PrismaClient;
+}
+
+export const prisma = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma;

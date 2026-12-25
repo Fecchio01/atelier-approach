@@ -1,6 +1,7 @@
 import { prisma } from './db';
 import { authenticateInternalUser } from './internal-auth';
 import { hashPassword, verifyPassword } from './password';
+import { PRIMARY_ORGANIZATION_ID } from './tenant';
 
 export async function authenticateMember(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
@@ -11,10 +12,12 @@ export async function authenticateMember(email: string, password: string) {
 
   if (credential) {
     if (!await verifyPassword(password, credential.passwordHash)) return null;
-    return { id: credential.member.id, name: credential.member.name, email: credential.member.email };
+    if (credential.member.removedAt) return null;
+    return { id: credential.member.id, name: credential.member.name, email: credential.member.email, organizationId: credential.member.organizationId };
   }
 
-  return authenticateInternalUser(normalizedEmail, password);
+  const legacy = authenticateInternalUser(normalizedEmail, password);
+  return legacy && { ...legacy, organizationId: PRIMARY_ORGANIZATION_ID };
 }
 
 export async function changeMemberPassword(member: { id: string; email: string }, currentPassword: string, newPassword: string) {

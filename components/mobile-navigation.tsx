@@ -12,6 +12,7 @@ import {
   SignOutIcon,
   SquaresFourIcon,
   TargetIcon,
+  UsersThreeIcon,
   XIcon
 } from '@phosphor-icons/react';
 import { ProfileAvatar } from './profile-avatar';
@@ -24,7 +25,8 @@ export const appRoutes = [
   { href: '/agentes', label: 'Darwin', Icon: DarwinAvatar },
   { href: '/pesquisa', label: 'Empresas', Icon: BuildingsIcon },
   { href: '/metas', label: 'Metas', Icon: TargetIcon },
-  { href: '/relatorios', label: 'Relatórios', Icon: ChartBarIcon }
+  { href: '/relatorios', label: 'Relatórios', Icon: ChartBarIcon },
+  { href: '/equipe', label: 'Equipe', Icon: UsersThreeIcon }
 ];
 
 const primaryMobileRoutes = [

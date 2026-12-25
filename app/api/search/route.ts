@@ -1,3 +1,4 @@
+import { isPrimaryOrganization } from '../../../lib/tenant';
 import { getCurrentUser } from '../../../lib/auth';
 import { prisma } from '../../../lib/db';
 import type { Prisma } from '@prisma/client';
@@ -139,7 +140,7 @@ export async function GET(request: Request) {
 
   try {
     let businesses = await consumeOverturePage(overtureSearch, user.id, deadline);
-    if (!businesses.length && !hasMoreOvertureAreas(overtureSearch) && filters.businessName && city && isApifyGooglePlacesEnabled()) {
+    if (!businesses.length && !hasMoreOvertureAreas(overtureSearch) && filters.businessName && city && isApifyGooglePlacesEnabled() && await isPrimaryOrganization()) {
       businesses = await searchNameOnGoogleMaps(filters, city, region ?? '', user.id);
     }
     const overtureSearchId = crypto.randomUUID();
