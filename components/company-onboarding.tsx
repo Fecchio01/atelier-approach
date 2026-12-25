@@ -6,6 +6,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ArrowLeftIcon, ArrowRightIcon, BuildingsIcon, ChartLineUpIcon, CheckCircleIcon, MapPinIcon, RocketLaunchIcon, TargetIcon } from '@phosphor-icons/react';
 
 import { finishOnboarding } from '@/app/configurar-empresa/actions';
+import { parseCities, parseList, parseMoney } from '@/lib/company-fields';
 import { BrandLogo } from './brand-logo';
 import { DarwinAvatar } from './darwin-avatar';
 
@@ -18,17 +19,6 @@ const steps = [
   { icon: MapPinIcon, title: 'Onde procurar?', hint: 'Uma cidade por linha. Deixe vazio para procurar no Brasil todo.' },
   { icon: ChartLineUpIcon, title: 'Como está a empresa hoje?', hint: 'Valores são opcionais e só a sua equipe vê.' }
 ];
-
-const parseList = (value: string) => value.split(/[,\n;]/).map((item) => item.trim()).filter(Boolean);
-/** "Niterói - RJ" or "Niterói/RJ" per line. */
-const parseCities = (value: string) => value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-  const match = line.match(/^(.+?)\s*[-/,]\s*([A-Za-z]{2})$/);
-  return match ? { city: match[1].trim(), state: match[2].toUpperCase() } : null;
-});
-const parseMoney = (value: string) => {
-  const clean = value.replace(/[^\d,]/g, '').replace(',', '.');
-  return clean ? Number(clean) : null;
-};
 
 export function CompanyOnboarding({ firstName }: { firstName: string }) {
   const [step, setStep] = useState(0);

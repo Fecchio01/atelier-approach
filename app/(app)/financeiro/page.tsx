@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { ChartLineUpIcon, CurrencyDollarIcon, HandCoinsIcon, ReceiptIcon } from '@phosphor-icons/react/dist/ssr';
 import { PageHeading } from '@/components/ui';
+import { CompanyForm } from '@/components/company-form';
+import { getCurrentUser } from '@/lib/auth';
+import { getCompanyFormValues } from '@/lib/company-values';
+import { canManage } from '@/lib/roles';
 import { ReportsMotionCard, ReportsMotionSurface } from '@/components/reports-motion-surface';
 import { prisma } from '@/lib/db';
 import { getGoalPeriodWindow } from '@/lib/goal-periods';
@@ -37,6 +41,8 @@ export default async function FinancePage() {
     })
   ]);
   const current = periodTotals.at(-1)!;
+  const user = await getCurrentUser();
+  const company = user && canManage(user) ? await getCompanyFormValues() : null;
   const contractedMrr = Number(allMrr._sum.mrr ?? 0);
   const averageTicket = current.count ? current.sales / current.count : 0;
   const maxSales = Math.max(1, ...periodTotals.map((period) => period.sales));
@@ -49,6 +55,8 @@ export default async function FinancePage() {
       <Metric icon={<ChartLineUpIcon size={18} />} label="MRR em negócios ganhos" value={money(contractedMrr)} detail="Histórico dos eventos não estornados" />
       <Metric icon={<ReceiptIcon size={18} />} label="Ticket médio do ciclo" value={money(averageTicket)} detail="Valor de venda ÷ negócios fechados" />
     </div>
+
+    {company && <div className="mt-5"><CompanyForm values={company} onlyNumbers /></div>}
 
     <ReportsMotionCard as="section" className="mt-5 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-6" aria-labelledby="finance-chart-title">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="finance-chart-title" className="text-lg font-semibold">Vendas por ciclo</h2><p className="mt-1 text-sm text-white/50">Últimos seis ciclos mensais configurados</p></div><span className="text-xs text-white/45">Receita vendida</span></div>

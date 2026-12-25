@@ -12,6 +12,9 @@ import { getSettingsInitialTab } from '@/lib/settings-tabs';
 import { getFollowUpDelayDays } from '@/lib/commercial-settings';
 import { prisma } from '@/lib/db';
 import { AutonomousProspectingSettings } from '@/components/autonomous-prospecting-settings';
+import { CompanyForm } from '@/components/company-form';
+import { getCompanyFormValues } from '@/lib/company-values';
+import { canManage } from '@/lib/roles';
 
 async function changePassword(formData: FormData) {
   'use server';
@@ -49,6 +52,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   ]);
   if (!user) redirect('/login');
   const initialTab = getSettingsInitialTab(params.password);
+  const company = canManage(user) ? await getCompanyFormValues() : null;
 
   return <section className="mx-auto max-w-6xl px-5 pb-20 pt-9 md:px-8 md:pt-12">
     <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/45 hover:text-[var(--atelier-green)]"><ArrowLeftIcon size={16} /> Voltar ao painel</Link>
@@ -76,8 +80,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <button className="min-h-11 w-full min-w-36 rounded-lg bg-[var(--atelier-green)] px-5 font-semibold text-[#101507] transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:bg-[var(--atelier-green-hover)] sm:w-fit">Atualizar senha</button>
         </form>
       </PasswordSettingsPanel>}
-      commercialPanel={<CommercialSettingsForm services={services.map(({ id, name, price, billingType, isActive, scope, deliverables, restrictions }) => ({ id, name, price: price.toString(), billingType, isActive, scope, deliverables, restrictions }))} followUpDelayDays={followUpDelayDays} />}
-      automationPanel={<AutonomousProspectingSettings initialEnabled={automationSettings?.prospectingEnabled ?? true} initialDailyLimit={automationSettings?.prospectingDailyLimit ?? 10} initialTime={automationSettings?.prospectingTime ?? '09:00'} initialNiches={automationSettings?.prospectingNiches ?? []} />}
+      commercialPanel={<div className="grid gap-5">{company && <CompanyForm values={company} />}<CommercialSettingsForm services={services.map(({ id, name, price, billingType, isActive, scope, deliverables, restrictions }) => ({ id, name, price: price.toString(), billingType, isActive, scope, deliverables, restrictions }))} followUpDelayDays={followUpDelayDays} /></div>}
+      automationPanel={<AutonomousProspectingSettings key={JSON.stringify([automationSettings?.prospectingDailyLimit, automationSettings?.prospectingNiches])} initialEnabled={automationSettings?.prospectingEnabled ?? true} initialDailyLimit={automationSettings?.prospectingDailyLimit ?? 10} initialTime={automationSettings?.prospectingTime ?? '09:00'} initialNiches={automationSettings?.prospectingNiches ?? []} />}
     />
   </section>;
 }

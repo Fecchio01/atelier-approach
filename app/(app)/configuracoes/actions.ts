@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { getCurrentUser } from '@/lib/auth';
+import { companyUpdateSchema, updateCompanyProfile } from '@/lib/onboarding';
+import { canManage, forbiddenMessage } from '@/lib/roles';
 import { updateMemberProfileAvatar, upsertMemberProfile } from '@/lib/member-profile';
 import { isValidProfileAvatar } from '@/lib/profile-avatar';
 
@@ -61,4 +63,20 @@ export async function saveProfilePhotoAction(avatarUrl: string): Promise<Profile
     console.error('Could not save member profile photo.', error);
     return { status: 'error', message: 'Não foi possível salvar a foto. Tente novamente.' };
   }
+}
+
+export async function saveCompanyAction(input: unknown): Promise<{ ok: boolean; message: string }> {
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  if (!canManage(user)) return { ok: false, message: forbiddenMessage };
+  const parsed = companyUpdateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: 'Confira os campos: algum valor está inválido.' };
+  try {
+    await updateCompanyProfile(parsed.data, user.id);
+  } catch (error) {
+    console.error('Could not save the company profile.', error);
+    return { ok: false, message: 'Não consegui salvar agora. Tente de novo.' };
+  }
+  revalidatePath('/(app)', 'layout');
+  return { ok: true, message: 'Dados da empresa salvos.' };
 }

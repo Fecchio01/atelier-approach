@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 import { prisma } from './db';
@@ -36,5 +37,48 @@ export async function saveCompanyProfile(answers: CompanyAnswers, updatedBy: str
   await prisma.organization.update({
     where: { id },
     data: { ...profile, audience: targets.join(', '), cities: cities.map(({ city, state }) => `${city} - ${state}`), onboardedAt: new Date() }
+  });
+}
+
+/** Later edits: only what is sent changes, and nothing but the name is mandatory. */
+export const companyUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  niche: z.string().trim().max(120),
+  offering: z.string().trim().max(600),
+  targets: z.array(z.string().trim().min(2).max(60)).max(5),
+  cities: companySchema.shape.cities,
+  startingCapital: money,
+  monthlyProfit: money,
+  prospectsPerDay: z.number().int().min(1).max(20),
+  existingClients: companySchema.shape.existingClients
+}).partial();
+
+export type CompanyUpdate = z.infer<typeof companyUpdateSchema>;
+
+/**
+ * Unlike onboarding, this never switches the daily search on or clears what Darwin learned:
+ * the search settings are touched only for the search fields that really changed.
+ */
+export async function updateCompanyProfile(changes: CompanyUpdate, updatedBy: string) {
+  const id = await currentOrganizationId();
+  const { targets, cities, ...profile } = changes;
+  const current = await prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } });
+  const preferences = (current?.darwinPreferences ?? {}) as { cities?: unknown; require?: unknown; history?: unknown };
+  const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+  const search = {
+    ...(targets?.length && !same(targets, current?.prospectingNiches) ? { prospectingNiches: targets } : {}),
+    ...(changes.prospectsPerDay !== undefined && changes.prospectsPerDay !== current?.prospectingDailyLimit ? { prospectingDailyLimit: changes.prospectsPerDay } : {}),
+    ...(cities && !same(cities, preferences.cities ?? []) ? { darwinPreferences: { require: [], history: [], ...preferences, cities } as Prisma.InputJsonValue } : {})
+  };
+  if (Object.keys(search).length) {
+    await prisma.agentAutomationSettings.upsert({ where: { id: 'team' }, create: { id: 'team', ...search, updatedBy }, update: { ...search, updatedBy } });
+  }
+  await prisma.organization.update({
+    where: { id },
+    data: {
+      ...profile,
+      ...(targets ? { audience: targets.join(', ') } : {}),
+      ...(cities ? { cities: cities.map(({ city, state }) => `${city} - ${state}`) } : {})
+    }
   });
 }
