@@ -98,7 +98,7 @@ const APIFY_FIELDS = [
  * Looks up one company by name on Google Maps, synchronously, with a small
  * place cap and a low spend cap. Meant as a fallback when Overture has no match.
  */
-export async function searchApifyGooglePlacesByName(input: { name: string; city: string; region: string }): Promise<ExternalBusiness[]> {
+export async function searchApifyGooglePlacesByName(input: { name: string; city: string; region: string }, timeoutMs = NAME_SEARCH_TIMEOUT_MS): Promise<ExternalBusiness[]> {
   const token = requireApifyToken();
   const name = input.name.trim().slice(0, 120);
   if (!name) return [];
@@ -121,7 +121,7 @@ export async function searchApifyGooglePlacesByName(input: { name: string; city:
       scrapeContacts: false
     }),
     cache: 'no-store',
-    signal: AbortSignal.timeout(NAME_SEARCH_TIMEOUT_MS)
+    signal: AbortSignal.timeout(timeoutMs)
   });
   if (!response.ok) throw new Error(`Apify não concluiu a busca por nome (HTTP ${response.status}).`);
   const rows = await response.json() as unknown;

@@ -37,6 +37,8 @@ const SEARCH_BUDGET_MS = 52_000;
 const MAX_AREA_QUERY_MS = 45_000;
 const MIN_TIME_FOR_ANOTHER_AREA_MS = 20_000;
 const MIN_TIME_FOR_ANOTHER_BATCH_MS = 12_000;
+// Leaves time for the open base when Google Maps does not answer.
+const MAPS_NAME_LOOKUP_MS = 30_000;
 const ENRICHMENT_BATCH_SIZE = 20;
 const searchAttemptsByUser = new Map<string, number[]>();
 // OpenStreetMap is used only to resolve state/city bounds. Prospect records
@@ -139,11 +141,17 @@ export async function GET(request: Request) {
     seenBusinesses: []
   };
 
-  try {
-    let businesses = await consumeOverturePage(overtureSearch, user.id, deadline);
-    if (!businesses.length && !hasMoreOvertureAreas(overtureSearch) && filters.businessName && city && isApifyGooglePlacesEnabled() && await isPrimaryOrganization()) {
-      businesses = await searchNameOnGoogleMaps(filters, city, region ?? '', user.id);
+  // A company searched by name goes to Google Maps first: it drops closed units, while the open
+  // base can keep an address for years after the business left it.
+  if (filters.businessName && city && isApifyGooglePlacesEnabled() && await isPrimaryOrganization()) {
+    const onMaps = await searchNameOnGoogleMaps(filters, city, region ?? '', user.id);
+    if (onMaps.length) {
+      return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
     }
+  }
+
+  try {
+    const businesses = await consumeOverturePage(overtureSearch, user.id, deadline);
     const overtureSearchId = crypto.randomUUID();
     if (hasMoreOvertureAreas(overtureSearch)) {
       const expiresAt = new Date(Date.now() + SEARCH_FILTER_TTL_MS);
@@ -242,7 +250,7 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string, de
 
 async function searchNameOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string) {
   try {
-    const found = await searchApifyGooglePlacesByName({ name: filters.businessName, city, region });
+    const found = await searchApifyGooglePlacesByName({ name: filters.businessName, city, region }, MAPS_NAME_LOOKUP_MS);
     return await filterBusinessesForResponse(found, filters, ownerId);
   } catch (error) {
     console.error('[api/search] Apify name lookup failed', {
