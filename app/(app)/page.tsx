@@ -259,8 +259,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     </div>
 
     <div className="mt-4">
-      <DashboardTrendChart data={dashboardTrend} periodLabel={periodLabel}
-        fallback={period === 'week' ? getDashboardTrend(metricLeads, { start: monthlyPeriod.start, end: monthlyPeriod.end, now }, 'month') : undefined} />
+      <DashboardTrendChart data={dashboardTrend} periodLabel={periodLabel} />
     </div>
 
     <div className="mt-6 grid items-stretch gap-4 xl:grid-cols-2">

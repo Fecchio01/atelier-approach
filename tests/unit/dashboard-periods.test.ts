@@ -145,18 +145,17 @@ describe('dashboard trend data', () => {
     expect(html).toContain('data-testid="dashboard-interests-point-0"');
     expect(html).not.toContain('linha contínua');
     expect(html).toContain('seg 05: 2 abordagens e 1 interesses');
-    expect(html).toContain('Passe o cursor pelo gráfico para traçar os resultados dia a dia.');
+    expect(html).toContain('Passe o cursor pelo gráfico para traçar os resultados.');
     expect(html).toContain('Interesses</span>');
     expect(html).not.toContain('stroke-dasharray="7 5"');
   });
 
-  test('shows the monthly cycle when the selected week has no movement', () => {
+  test('keeps the selected week on screen even without movement', () => {
     const html = renderToStaticMarkup(createElement(DashboardTrendChart, {
-      data: [{ label: 'seg 21', approaches: 0, interests: 0 }], periodLabel: 'Esta semana',
-      fallback: [{ label: '01–07', approaches: 87, interests: 0 }]
+      data: [{ label: 'seg 21', approaches: 0, interests: 0 }], periodLabel: 'Esta semana'
     }));
 
-    expect(html).toContain('Mostrando o ciclo mensal');
-    expect(html).toContain('01–07: 87 abordagens e 0 interesses');
+    expect(html).toContain('seg 21: 0 abordagens e 0 interesses');
+    expect(html).not.toContain('ciclo mensal');
   });
 });

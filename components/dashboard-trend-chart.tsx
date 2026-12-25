@@ -9,8 +9,6 @@ import { getDashboardLineMotionProps, getDashboardPointMotionProps, getDashboard
 type DashboardTrendChartProps = {
   data: DashboardTrendPoint[];
   periodLabel: string;
-  /** Shown instead when the selected period has no movement yet. */
-  fallback?: DashboardTrendPoint[];
 };
 
 const chartWidth = 1000;
@@ -30,11 +28,7 @@ function lineSegments(points: ReturnType<typeof linePoints>) {
   return points.slice(1).map((end, index) => ({ start: points[index], end, index }));
 }
 
-const hasMovement = (points: DashboardTrendPoint[]) => points.some((point) => point.approaches + point.interests > 0);
-
-export function DashboardTrendChart({ data: selected, periodLabel, fallback = [] }: DashboardTrendChartProps) {
-  const usesFallback = !hasMovement(selected) && hasMovement(fallback);
-  const data = usesFallback ? fallback : selected;
+export function DashboardTrendChart({ data, periodLabel }: DashboardTrendChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion() === true;
@@ -64,9 +58,7 @@ export function DashboardTrendChart({ data: selected, periodLabel, fallback = []
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h2 id="dashboard-trend-heading" className="text-base font-semibold tracking-tight text-white">Ritmo de prospecção</h2>
-        <p className="mt-1 text-xs text-white/50">{usesFallback
-          ? 'Sem movimentação nesta semana. Mostrando o ciclo mensal, semana a semana.'
-          : `Abordagens e interesses · ${periodLabel.toLowerCase()}.`}</p>
+        <p className="mt-1 text-xs text-white/50">Abordagens e interesses · {periodLabel.toLowerCase()}.</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs" aria-label="Totais do gráfico">
         <span className="font-semibold tabular-nums text-[var(--atelier-green)]">{approaches} abordagens</span>
@@ -77,13 +69,13 @@ export function DashboardTrendChart({ data: selected, periodLabel, fallback = []
     <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/60" aria-label="Legenda do gráfico">
       <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-[var(--atelier-green)]" aria-hidden="true" />Abordagens</span>
       <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-white" aria-hidden="true" />Interesses</span>
-      <span className="ml-auto text-white/40">{usesFallback ? 'Ciclo mensal' : periodLabel}</span>
+      <span className="ml-auto text-white/40">{periodLabel}</span>
     </div>
 
     <p className="mt-2 min-h-4 text-[11px] text-white/45" aria-live="polite">
       {hoveredPointIndex !== null && highlightedPoint
         ? `${highlightedPoint.label}: ${highlightedPoint.approaches} abordagens · ${highlightedPoint.interests} interesses`
-        : `Passe o cursor pelo gráfico para traçar os resultados ${usesFallback ? 'semana a semana' : 'dia a dia'}.`}
+        : 'Passe o cursor pelo gráfico para traçar os resultados.'}
     </p>
 
     <figure className="mt-3" aria-labelledby="dashboard-trend-heading">
