@@ -397,8 +397,9 @@ export function matchesOvertureSearch(
   return terms.some((term) => matchesWholeSearchPhrase(searchableText, term));
 }
 
+// Short names get no tolerance: one letter apart is usually another company ("donana" and "Donna").
 function maxTypos(token: string) {
-  return token.length >= 8 ? 2 : token.length >= 5 ? 1 : 0;
+  return token.length >= 11 ? 2 : token.length >= 7 ? 1 : 0;
 }
 
 function levenshtein(first: string, second: string) {

@@ -461,6 +461,16 @@ describe('Overture search by company name', () => {
       .toEqual(['Lojas Riachuelo Bourbon']);
   });
 
+  test('never swaps a short name for a similar one', () => {
+    const similar = [
+      { id: '5', name: 'Donna Bella', category: 'clothing_store', category_hierarchy: 'shopping clothing_store' },
+      { id: '6', name: 'Pizzaria Donna', category: 'restaurant', category_hierarchy: 'eat_and_drink restaurant' },
+      { id: '7', name: 'Restaurante Donana', category: 'restaurant', category_hierarchy: 'eat_and_drink restaurant' }
+    ];
+    expect(normalizeOverturePlaces(similar, { niche: '', businessName: 'donana' }).map((business) => business.name))
+      .toEqual(['Restaurante Donana']);
+  });
+
   test('does not apply the confidence floor to a company searched by name', () => {
     const sql = buildOvertureQuery({ west: -51.3, south: -30.2, east: -51, north: -29.95 }, '2026-11-18.0',
       ['s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/part-0.parquet'], { niche: '', businessName: 'cavalra' });

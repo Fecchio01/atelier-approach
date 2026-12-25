@@ -31,10 +31,19 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
     setBusy(true); setError(''); setResults(null);
     try {
       const params = new URLSearchParams({ niche: '', businessName, country: 'BR', region, city: String(data.get('city') ?? '').trim(), includeWorked: 'true', national: 'false' });
-      const response = await fetch(`/api/search?${params}`);
-      const payload = await response.json() as { businesses?: ExternalBusiness[]; error?: string };
-      if (!response.ok || !payload.businesses) throw new Error(payload.error);
-      setResults(payload.businesses.slice(0, 20));
+      type Batch = { businesses?: ExternalBusiness[]; searchId?: string; hasMore?: boolean; error?: string };
+      const load = async (query: URLSearchParams) => {
+        const response = await fetch(`/api/search?${query}`);
+        const batch = await response.json() as Batch;
+        if (!response.ok || !batch.businesses) throw new Error(batch.error);
+        return batch;
+      };
+      let batch = await load(params);
+      // The name may only show up further from the city centre.
+      for (let round = 0; round < 3 && !batch.businesses!.length && batch.hasMore && batch.searchId; round += 1) {
+        batch = await load(new URLSearchParams({ searchId: batch.searchId }));
+      }
+      setResults(batch.businesses!.slice(0, 20));
     } catch (failure) {
       setError(failure instanceof Error && failure.message ? failure.message : 'A pesquisa não respondeu. Tente de novo ou digite os dados.');
     } finally {
