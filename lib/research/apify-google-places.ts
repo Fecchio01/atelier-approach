@@ -4,7 +4,8 @@ const APIFY_API = 'https://api.apify.com/v2';
 const ACTOR_ID = 'compass~crawler-google-places';
 const MAX_TOTAL_CHARGE_USD = 0.6;
 const MAX_PLACES_PER_SEARCH = 30;
-const NAME_SEARCH_MAX_PLACES = 5;
+// Room for every unit of a chain: Google also returns unrelated places, which are filtered out later.
+const NAME_SEARCH_MAX_PLACES = 20;
 // The actor refuses any run capped below US$ 0.50. The cap is a ceiling: five places cost a few cents.
 const NAME_SEARCH_MAX_CHARGE_USD = 0.5;
 const NAME_SEARCH_TIMEOUT_MS = 50_000;

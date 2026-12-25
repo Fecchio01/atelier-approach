@@ -471,6 +471,15 @@ describe('Overture search by company name', () => {
       .toEqual(['Restaurante Donana']);
   });
 
+  test('finds the other units even when their name omits the kind of place', () => {
+    const units = [
+      { id: '8', name: 'Donana Vilas', category: 'restaurant', category_hierarchy: 'eat_and_drink restaurant' },
+      { id: '9', name: 'Restaurante da Praia', category: 'restaurant', category_hierarchy: 'eat_and_drink restaurant' }
+    ];
+    expect(normalizeOverturePlaces(units, { niche: '', businessName: 'restaurante donana' }).map((business) => business.name))
+      .toEqual(['Donana Vilas']);
+  });
+
   test('does not apply the confidence floor to a company searched by name', () => {
     const sql = buildOvertureQuery({ west: -51.3, south: -30.2, east: -51, north: -29.95 }, '2026-11-18.0',
       ['s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/part-0.parquet'], { niche: '', businessName: 'cavalra' });

@@ -420,11 +420,16 @@ function levenshtein(first: string, second: string) {
   return previous[second.length];
 }
 
+const GENERIC_NAME_WORDS = new Set(['restaurante', 'bar', 'lanchonete', 'loja', 'lojas', 'empresa', 'de', 'da', 'do']);
+
 /** Same rule as the SQL search: each typed word matches a name word exactly, as a prefix or within a few typos. */
 export function nameMatchesQuery(normalizedName: string, normalizedQuery: string) {
   if (normalizedName.includes(normalizedQuery)) return true;
   const words = normalizedName.split(' ').filter(Boolean);
-  return normalizedQuery.split(' ').filter(Boolean).every((token) => words.some((word) =>
+  const typed = normalizedQuery.split(' ').filter(Boolean);
+  // Units of one business are often listed without the kind of place ("Donana Vilas").
+  const distinctive = typed.filter((token) => !GENERIC_NAME_WORDS.has(token));
+  return (distinctive.length ? distinctive : typed).every((token) => words.some((word) =>
     word === token
     || (token.length >= 3 && word.startsWith(token))
     || (maxTypos(token) > 0 && levenshtein(word, token) <= maxTypos(token))));
