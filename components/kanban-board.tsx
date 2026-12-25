@@ -14,6 +14,7 @@ import type { CommercialServiceOption } from '@/lib/commercial-ui';
 import { synchronizeHorizontalScroll } from '@/lib/horizontal-scroll-sync';
 import { searchCrmLeads } from '@/lib/crm-search';
 import { filterCrmBoardLeads, sortCrmBoardLeads, type CrmBoardFilter, type CrmBoardSort } from '@/lib/crm-board-view';
+import { ActiveClients } from './active-clients';
 import { CrmActionQueue } from './crm-action-queue';
 import type { CrmTaskFormMember } from './crm-task-form';
 
@@ -40,11 +41,15 @@ export type CrmLead = {
   followUpOriginStage?: LeadStage | null;
   saleValue: string | null;
   mrr: string | null;
+  wonAt?: string | null;
   activities: { id: string; type: string; actorId: string; actorName?: string | null; note: string; channel: string | null; createdAt: string; origin?: 'HUMAN' | 'AGENT' | 'SYSTEM' }[];
   followUps: { id: string; dueDate: string; state: string; returnStage?: LeadStage | null }[];
   detailsLoaded?: boolean;
 };
 
+
+/** Won deals are clients, listed in their own tab. */
+const boardStages = mainFunnelStages.filter((stage) => stage !== 'WON');
 
 export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId }: { leads: CrmLead[]; focusedLeadId?: string; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null }) {
   const router = useRouter();
@@ -55,7 +60,8 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<CrmBoardSort>('current');
   const [boardFilter, setBoardFilter] = useState<CrmBoardFilter>('all');
-  const [activeView, setActiveView] = useState<'FUNNEL' | 'ACTIONS'>('FUNNEL');
+  const [activeView, setActiveView] = useState<'FUNNEL' | 'ACTIONS' | 'CLIENTS'>('FUNNEL');
+  const [clientNotice, setClientNotice] = useState('');
   const [confirmingTrash, setConfirmingTrash] = useState(false);
   const [emptyTrashBusy, setEmptyTrashBusy] = useState(false);
   const [emptyTrashError, setEmptyTrashError] = useState<string | null>(null);
@@ -141,6 +147,9 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
   const trashedLeads = currentLeads
     .map((lead) => stageOverrides[lead.id] ? { ...lead, stage: stageOverrides[lead.id] } : lead)
     .filter((lead) => lead.stage === 'DISCARDED');
+  const activeClients = currentLeads
+    .map((lead) => stageOverrides[lead.id] ? { ...lead, stage: stageOverrides[lead.id] } : lead)
+    .filter((lead) => lead.stage === 'WON');
   const selectedLead = currentLeads.find((lead) => lead.id === selectedLeadId);
   const selectedFollowUpOrigin = selectedLead?.followUpOriginStage ?? selectedLead?.followUps.find((item) => item.state === 'PENDING')?.returnStage ?? null;
 
@@ -200,8 +209,12 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     <div role="tablist" aria-label="Visões do CRM" className="mb-4 flex w-fit max-w-full gap-1 rounded-xl border border-white/[0.09] bg-[#0d1216]/70 p-1">
       <button id="crm-funnel-tab" type="button" role="tab" aria-selected={activeView === 'FUNNEL'} aria-controls="crm-funnel-panel" onClick={() => setActiveView('FUNNEL')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'FUNNEL' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Funil</button>
       <button id="crm-actions-tab" type="button" role="tab" aria-selected={activeView === 'ACTIONS'} aria-controls="crm-actions-panel" onClick={() => setActiveView('ACTIONS')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'ACTIONS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Ações</button>
+      <button id="crm-clients-tab" type="button" role="tab" aria-selected={activeView === 'CLIENTS'} aria-controls="crm-clients-panel" onClick={() => { setClientNotice(''); setActiveView('CLIENTS'); }} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'CLIENTS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Clientes ativos <span className="tabular-nums text-[var(--atelier-green)]">{activeClients.length}</span></button>
     </div>
-    {activeView === 'ACTIONS' ? <div id="crm-actions-panel" role="tabpanel" aria-labelledby="crm-actions-tab">
+    {clientNotice ? <p role="status" className="mb-4 rounded-lg border border-[var(--atelier-green)]/40 bg-[var(--atelier-green)]/10 px-4 py-3 text-sm">{clientNotice}</p> : null}
+    {activeView === 'CLIENTS' ? <div id="crm-clients-panel" role="tabpanel" aria-labelledby="crm-clients-tab">
+      <ActiveClients clients={activeClients} onOpen={setSelectedLeadId} />
+    </div> : activeView === 'ACTIONS' ? <div id="crm-actions-panel" role="tabpanel" aria-labelledby="crm-actions-tab">
       <CrmActionQueue leads={leads.map(({ id, name }) => ({ id, name }))} members={members} currentMemberId={currentMemberId} onOpenLead={setSelectedLeadId} />
     </div> : <div id="crm-funnel-panel" role="tabpanel" aria-labelledby="crm-funnel-tab">
     <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
@@ -247,7 +260,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     <div className="rounded-2xl border border-white/[0.1] bg-[#0d1216]/55 p-2.5 md:p-3">
       <div className="mb-3 flex justify-center px-2">
         <div ref={topScrollRef} data-testid="crm-funnel-top-scrollbar" role="region" aria-label="Arraste para navegar horizontalmente pelas etapas do funil" tabIndex={0} onScroll={(event) => synchronizeHorizontalScroll(event.currentTarget, funnelScrollRef.current)} className="atelier-scrollbar-accent w-full max-w-[42rem] overflow-x-auto overflow-y-hidden rounded-full focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)]">
-          <div aria-hidden="true" className="h-2" style={{ minWidth: '1760px' }} />
+          <div aria-hidden="true" className="h-2" style={{ minWidth: '1320px' }} />
         </div>
       </div>
       <section data-testid="crm-main-funnel-scrollport" role="region" aria-label="Etapas principais do funil" tabIndex={0} className="atelier-scrollbar h-auto max-h-none overflow-y-visible overscroll-y-contain rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)] md:h-auto md:max-h-[min(68dvh,42rem)] md:overflow-y-auto">
@@ -258,7 +271,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
           event.preventDefault();
           verticalScrollport.scrollTop += event.deltaY;
         }} className="atelier-scrollbar-hidden-x min-w-0 max-w-full touch-auto overscroll-x-contain overflow-x-auto overflow-y-hidden pb-1 focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)]">
-          <div className="grid grid-cols-8 items-start gap-2.5" style={{ minWidth: '1760px' }}>{mainFunnelStages.map((stage) => renderColumn(stage))}</div>
+          <div className="grid grid-cols-6 items-start gap-2.5" style={{ minWidth: '1320px' }}>{boardStages.map((stage) => renderColumn(stage))}</div>
         </div>
       </section>
     </div>
@@ -297,6 +310,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
       if (!updatedStage) return;
       const stageChanged = normalizeFunnelStage(updatedStage) !== normalizeFunnelStage(selectedLead.stage);
       if (stageChanged) {
+        setClientNotice(updatedStage === 'WON' ? `${displayCompanyName(selectedLead.name)} agora está em Clientes ativos.` : '');
         setStageOverrides((previous) => ({ ...previous, [selectedLead.id]: updatedStage }));
         setSelectedLeadId(null);
       }

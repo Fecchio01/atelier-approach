@@ -114,7 +114,9 @@ for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 
       await expect(wonModal.getByText('R$ 699,90', { exact: true })).toBeVisible();
       await expect(wonModal.getByText('MRR: R$ 199,90', { exact: true })).toBeVisible();
       await wonModal.getByRole('button', { name: 'Fechar negócio', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'Ganho', exact: true }).getByRole('button', { name: `Abrir detalhes de ${wonLeadName}` })).toBeVisible();
+      await page.getByRole('tab', { name: /Clientes ativos/ }).click();
+      await expect(page.getByRole('region', { name: 'Clientes ativos', exact: true }).getByRole('button', { name: `Abrir detalhes de ${wonLeadName}` })).toBeVisible();
+      await page.getByRole('tab', { name: 'Funil' }).click();
 
       const sale = await prisma.saleEvent.findFirstOrThrow({ where: { leadId: wonLeadId }, include: { lineItems: true } });
       expect(Number(sale.saleValue)).toBe(699.9);

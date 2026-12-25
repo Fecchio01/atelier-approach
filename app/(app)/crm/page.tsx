@@ -22,6 +22,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     ...lead,
     saleValue: lead.saleValue?.toString() ?? null,
     mrr: lead.mrr?.toString() ?? null,
+    wonAt: lead.wonAt?.toISOString() ?? null,
     stageEnteredAt: lead.stageEnteredAt.toISOString(),
     lastMeaningfulInteractionAt: lead.lastMeaningfulInteractionAt?.toISOString() ?? null,
     nextActionAt: lead.nextActionAt?.toISOString() ?? null,

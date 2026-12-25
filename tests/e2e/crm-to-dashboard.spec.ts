@@ -57,7 +57,7 @@ test('shows the complete operational dashboard with branded navigation and funne
   const [teamBounds, personalBounds] = await Promise.all([teamPanel.boundingBox(), personalPanel.boundingBox()]);
   expect(personalBounds?.width).toBeGreaterThanOrEqual(280);
   expect(Math.abs((teamBounds?.height ?? 0) - (personalBounds?.height ?? 0))).toBeLessThanOrEqual(1);
-  for (const stage of ['Novo', 'Abordado', 'Em conversa', 'Qualificado', 'Proposta enviada', 'Follow-up', 'Ganho', 'Sem resposta', 'Descartado']) {
+  for (const stage of ['Novo', 'Abordado', 'Em conversa', 'Qualificado', 'Proposta enviada', 'Follow-up', 'Sem resposta', 'Descartado']) {
     await expect(page.getByText(stage, { exact: true }).last()).toBeVisible();
   }
 

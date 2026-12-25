@@ -25,6 +25,7 @@ export function getCrmBoardLeads(database: Prisma.TransactionClient | typeof pri
       discardedAt: true,
       saleValue: true,
       mrr: true,
+      wonAt: true,
       activities: { orderBy: { createdAt: 'desc' }, take: 1 },
       followUps: {
         where: { state: 'PENDING' },

@@ -106,7 +106,8 @@ test('CRM keeps details private to an accessible modal and preserves lead action
     await expect(modal.getByLabel('Nota da atividade')).toHaveCount(0);
     await modal.getByRole('button', { name: 'Fechar negócio', exact: true }).click();
     await expect(modal).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Ganho', exact: true }).getByRole('button', { name: `Abrir detalhes de ${name}` })).toHaveCount(1);
+    await page.getByRole('tab', { name: /Clientes ativos/ }).click();
+    await expect(page.getByRole('region', { name: 'Clientes ativos', exact: true }).getByRole('button', { name: `Abrir detalhes de ${name}` })).toHaveCount(1);
     const databaseUrl = process.env.TEST_DATABASE_URL;
     if (!databaseUrl || new URL(databaseUrl).searchParams.get('schema') !== 'atelier_test') throw new Error('TEST_DATABASE_URL must point to the isolated atelier_test schema.');
     const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });

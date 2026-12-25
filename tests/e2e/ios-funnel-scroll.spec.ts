@@ -56,7 +56,7 @@ test('keeps horizontal funnel navigation, page scrolling, and lead opening usabl
     await page.mouse.move(boardBounds!.x + boardBounds!.width / 2, boardBounds!.y + 40);
     await page.mouse.wheel(900, 0);
     await expect.poll(() => board.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-    await expect(board.getByRole('region', { name: 'Ganho', exact: true })).toBeInViewport();
+    await expect(board.getByRole('region', { name: 'Follow-up', exact: true })).toBeInViewport();
     expect(await page.evaluate(() => document.scrollingElement?.scrollLeft ?? 0)).toBe(0);
 
     await page.mouse.wheel(0, 400);
