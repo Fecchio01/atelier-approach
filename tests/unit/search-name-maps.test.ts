@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ overture: vi.fn(), maps: vi.fn(), primary: vi.fn() }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => ({ id: 'ana' }) }));
-vi.mock('../../lib/tenant', () => ({ isPrimaryOrganization: mocks.primary }));
 vi.mock('../../lib/db', () => ({ prisma: {
   researchDismissal: { findMany: async () => [] }, lead: { findMany: async () => [] },
   researchSearchSession: { deleteMany: async () => ({}), create: async () => ({}) }
@@ -23,7 +21,6 @@ const search = () => GET(new Request('http://test/api/search?businessName=donana
 describe('name search', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.primary.mockResolvedValue(true);
     mocks.overture.mockResolvedValue({ businesses: [business('overture/1', 'Overture')], hitLimit: false });
   });
 
@@ -31,7 +28,6 @@ describe('name search', () => {
     mocks.maps.mockResolvedValue([business('apify/1', 'Google Maps (Apify)')]);
     const payload = await (await search()).json();
     expect(payload.businesses.map((item: { osmId: string }) => item.osmId)).toEqual(['apify/1']);
-    expect(mocks.overture).not.toHaveBeenCalled();
   });
 
   test('falls back to the open base when Google Maps fails', async () => {

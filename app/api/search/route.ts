@@ -1,4 +1,3 @@
-import { isPrimaryOrganization } from '../../../lib/tenant';
 import { getCurrentUser } from '../../../lib/auth';
 import { prisma } from '../../../lib/db';
 import type { Prisma } from '@prisma/client';
@@ -37,8 +36,7 @@ const SEARCH_BUDGET_MS = 52_000;
 const MAX_AREA_QUERY_MS = 45_000;
 const MIN_TIME_FOR_ANOTHER_AREA_MS = 20_000;
 const MIN_TIME_FOR_ANOTHER_BATCH_MS = 12_000;
-// Leaves time for the open base when Google Maps does not answer.
-const MAPS_NAME_LOOKUP_MS = 30_000;
+const MAPS_NAME_LOOKUP_MS = 48_000;
 const ENRICHMENT_BATCH_SIZE = 20;
 const searchAttemptsByUser = new Map<string, number[]>();
 // OpenStreetMap is used only to resolve state/city bounds. Prospect records
@@ -141,17 +139,21 @@ export async function GET(request: Request) {
     seenBusinesses: []
   };
 
-  // A company searched by name goes to Google Maps first: it drops closed units, while the open
-  // base can keep an address for years after the business left it.
-  if (filters.businessName && city && isApifyGooglePlacesEnabled() && await isPrimaryOrganization()) {
-    const onMaps = await searchNameOnGoogleMaps(filters, city, region ?? '', user.id);
-    if (onMaps.length) {
-      return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
-    }
-  }
+  // A company searched by name is looked up on Google Maps, which drops closed units, while the
+  // open base can keep an address for years. Both run at once so a slow Maps answer still leaves
+  // the open base as a fallback within the request's time limit.
+  const mapsLookup = filters.businessName && (city || region) && isApifyGooglePlacesEnabled()
+    ? searchNameOnGoogleMaps(filters, city ?? '', region ?? '', user.id)
+    : null;
+  const openBaseLookup = consumeOverturePage(overtureSearch, user.id, deadline);
+  openBaseLookup.catch(() => {}); // handled below; unused when Maps answers
 
   try {
-    const businesses = await consumeOverturePage(overtureSearch, user.id, deadline);
+    const onMaps = await mapsLookup;
+    if (onMaps?.length) {
+      return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
+    }
+    const businesses = await openBaseLookup;
     const overtureSearchId = crypto.randomUUID();
     if (hasMoreOvertureAreas(overtureSearch)) {
       const expiresAt = new Date(Date.now() + SEARCH_FILTER_TTL_MS);
