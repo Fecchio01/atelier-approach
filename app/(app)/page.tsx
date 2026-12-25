@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import {
   ArrowSquareOutIcon,
   CalendarCheckIcon,
@@ -17,6 +18,7 @@ import { GoalCharts } from '@/components/charts/goal-charts';
 import { FunnelChart } from '@/components/charts/funnel-chart';
 import { FollowUpChart } from '@/components/charts/follow-up-chart';
 import { countByDay, getPeriodProgress } from '@/lib/dashboard-charts';
+import { DashboardPeriodProvider, DashboardPeriodView, type Period } from '@/components/dashboard-period';
 import { DashboardPeriodSelector } from '@/components/dashboard-period-selector';
 import { DailyCloseControl } from '@/components/daily-close-control';
 import { DashboardTrendChart } from '@/components/dashboard-trend-chart';
@@ -40,7 +42,6 @@ import { addImportedMetricTotals, getImportedMetricTotalsForExactRange } from '@
 import { getDashboardDataFetchWindow, getGoalPeriodWindow, getLocalDayWindow, selectDashboardWindow, type GoalPeriodWindow } from '@/lib/goal-periods';
 import { auxiliaryFunnelStages, mainFunnelStages, normalizeFunnelStage, stageLabels } from '@/lib/funnel';
 
-type Period = 'day' | 'week' | 'month';
 const teamOwnerId = '__team__';
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 function localDateParam(value: Date) {
@@ -146,14 +147,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const monthlyPeriod: GoalPeriodWindow = monthlyGoal
     ? { kind: 'MONTHLY', start: monthlyGoal.periodStart, end: monthlyGoal.periodEnd }
     : getGoalPeriodWindow('MONTHLY', now, monthlyStartDay);
-  const selectedRange = { ...selectDashboardWindow(period, now, weeklyPeriod, monthlyPeriod), now };
-  const [selectedImports, weeklyImports, monthlyImports] = await Promise.all([
-    getImportedMetricTotalsForExactRange(selectedRange.start, selectedRange.end),
+  const rangeOf = (value: Period) => ({ ...selectDashboardWindow(value, now, weeklyPeriod, monthlyPeriod), now });
+  const dayRange = rangeOf('day');
+  const [dayImports, weeklyImports, monthlyImports] = await Promise.all([
+    getImportedMetricTotalsForExactRange(dayRange.start, dayRange.end),
     getImportedMetricTotalsForExactRange(weeklyPeriod.start, weeklyPeriod.end),
     getImportedMetricTotalsForExactRange(monthlyPeriod.start, monthlyPeriod.end)
   ]);
-  const dataFrom = [selectedRange.start, weeklyPeriod.start, monthlyPeriod.start].reduce((earliest, date) => date < earliest ? date : earliest);
-  const dataTo = [selectedRange.end, weeklyPeriod.end, monthlyPeriod.end].reduce((latest, date) => date > latest ? date : latest);
+  const dataFrom = [dayRange.start, weeklyPeriod.start, monthlyPeriod.start].reduce((earliest, date) => date < earliest ? date : earliest);
+  const dataTo = [dayRange.end, weeklyPeriod.end, monthlyPeriod.end].reduce((latest, date) => date > latest ? date : latest);
   const activitiesInPeriods = activities.filter(({ createdAt }) => createdAt >= dataFrom && createdAt < dataTo);
   const stageHistoryInPeriods = stageHistory.filter(({ createdAt }) => createdAt >= dataFrom && createdAt < dataTo);
   const saleEventsInPeriods = saleEvents.filter(({ occurredAt }) => occurredAt >= dataFrom && occurredAt < dataTo);
@@ -187,18 +189,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     const goalActuals = addImportedMetricTotals(metrics.goalActuals, imported);
     return { ...metrics, approaches: goalActuals.approaches, interests: goalActuals.interests, meetings: goalActuals.meetings, won: goalActuals.sales, sales: goalActuals.revenue, mrr: goalActuals.mrr, goalActuals };
   };
-  const selectedMetrics = withImportedTotals(getDashboardMetrics(metricLeads, selectedRange), selectedImports);
   const weeklyMetrics = withImportedTotals(getDashboardMetrics(metricLeads, { start: weeklyPeriod.start, end: weeklyPeriod.end, now }), weeklyImports);
   const monthlyMetrics = withImportedTotals(getDashboardMetrics(metricLeads, { start: monthlyPeriod.start, end: monthlyPeriod.end, now }), monthlyImports);
   const weeklyProgress = getTeamGoalProgress(weeklyMetrics.goalActuals, getTeamGoalTargets(weeklyGoal));
   const monthlyProgress = getTeamGoalProgress(monthlyMetrics.goalActuals, getTeamGoalTargets(monthlyGoal));
-  const dashboardTrend = getDashboardTrend(metricLeads, selectedRange, period);
-  const mine = user ? selectedMetrics.personalResults[user.id] ?? { approaches: 0, interests: 0, meetings: 0, sales: 0, won: 0 } : { approaches: 0, interests: 0, meetings: 0, sales: 0, won: 0 };
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
   if (user) names.set(user.id, user.name || user.id);
   const nameFor = (id: string) => names.get(id) ?? id;
   const dashboardActions = getDashboardPendingActions(actionLeads, now);
-  const teamRows = Object.entries(selectedMetrics.personalResults).sort(([first], [second]) => nameFor(first).localeCompare(nameFor(second)));
   const funnelItem = (stage: (typeof mainFunnelStages)[number] | (typeof auxiliaryFunnelStages)[number]) => ({
     label: stageLabels[stage],
     leads: metricLeads.filter((lead) => normalizeFunnelStage(lead.stage) === stage).length
@@ -207,25 +205,41 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const completedByDay = countByDay(recentFollowUpDates.flatMap(({ completedAt }) => completedAt ? [completedAt] : []), now, -6, 7);
   const weeklyProgressTime = getPeriodProgress(weeklyPeriod.start, weeklyPeriod.end, now);
   const monthlyProgressTime = getPeriodProgress(monthlyPeriod.start, monthlyPeriod.end, now);
-  const periodLabel = period === 'day' ? 'Hoje' : period === 'week' ? 'Esta semana' : 'Este ciclo mensal';
   const dailyDate = localDateParam(now);
-  const dashboardMetrics = [
-    { label: 'MRR', value: money(selectedMetrics.mrr), detail: 'Receita recorrente', Icon: ChartBarIcon },
-    { label: 'Abordagens', value: String(selectedMetrics.approaches), detail: 'Contatos iniciados', Icon: PaperPlaneTiltIcon },
-    { label: 'Interesses', value: String(selectedMetrics.interests), detail: 'Leads qualificados', Icon: UsersThreeIcon },
-    { label: 'Reuniões', value: String(selectedMetrics.meetings), detail: 'Reuniões registradas', Icon: CalendarCheckIcon }
-  ];
 
-  return <section className="mx-auto max-w-[1480px] px-5 py-8 md:px-8 md:py-10 xl:px-10">
+  // All three periods are computed now, so switching between them is instant.
+  const viewOf = (value: Period, imports: typeof dayImports) => {
+    const range = rangeOf(value);
+    const metrics = withImportedTotals(getDashboardMetrics(metricLeads, range), imports);
+    return {
+      metrics,
+      imports,
+      periodLabel: value === 'day' ? 'Hoje' : value === 'week' ? 'Esta semana' : 'Este ciclo mensal',
+      trend: getDashboardTrend(metricLeads, range, value),
+      mine: (user ? metrics.personalResults[user.id] : undefined) ?? { approaches: 0, interests: 0, meetings: 0, sales: 0, won: 0 },
+      teamRows: Object.entries(metrics.personalResults).sort(([first], [second]) => nameFor(first).localeCompare(nameFor(second))),
+      cards: [
+        { label: 'MRR', value: money(metrics.mrr), detail: 'Receita recorrente', Icon: ChartBarIcon },
+        { label: 'Abordagens', value: String(metrics.approaches), detail: 'Contatos iniciados', Icon: PaperPlaneTiltIcon },
+        { label: 'Interesses', value: String(metrics.interests), detail: 'Leads qualificados', Icon: UsersThreeIcon },
+        { label: 'Reuniões', value: String(metrics.meetings), detail: 'Reuniões registradas', Icon: CalendarCheckIcon }
+      ]
+    };
+  };
+  const views = { day: viewOf('day', dayImports), week: viewOf('week', weeklyImports), month: viewOf('month', monthlyImports) };
+  const byPeriod = (render: (view: ReturnType<typeof viewOf>) => ReactNode) =>
+    <DashboardPeriodView day={render(views.day)} week={render(views.week)} month={render(views.month)} />;
+
+  return <DashboardPeriodProvider initial={period}><section className="mx-auto max-w-[1480px] px-5 py-8 md:px-8 md:py-10 xl:px-10">
     <DashboardSharedSync version={boardVersion} />
     <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">{companyName}</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] text-white md:text-[2.1rem]">Visão operacional</h1>
-        <p className="mt-2 max-w-[60ch] text-sm text-white/55">Indicadores do CRM para {periodLabel.toLowerCase()}{selectedImports.batchCount > 0 ? ` · inclui ${selectedImports.batchCount} lote${selectedImports.batchCount === 1 ? '' : 's'} importado${selectedImports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>
+        {byPeriod((view) => <p className="mt-2 max-w-[60ch] text-sm text-white/55">Indicadores do CRM para {view.periodLabel.toLowerCase()}{view.imports.batchCount > 0 ? ` · inclui ${view.imports.batchCount} lote${view.imports.batchCount === 1 ? '' : 's'} importado${view.imports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>)}
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <DashboardPeriodSelector period={period} />
+        <DashboardPeriodSelector />
         <Link href="/pesquisa" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-[#101411] transition-transform duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:-translate-y-px active:translate-y-px">
           <MagnifyingGlassIcon size={17} weight="bold" aria-hidden="true" />Pesquisar empresas
         </Link>
@@ -240,26 +254,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <DashboardLifecycleWarnings warnings={lifecycleWarnings} />
     </div>
 
-    <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+    {byPeriod((view) => <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       <DashboardMotionArticle className="col-span-2 flex min-h-[118px] items-center gap-4 rounded-xl border border-[var(--atelier-green)]/20 bg-[var(--atelier-surface)] p-4 md:col-span-1 md:min-h-[132px] md:flex-col md:items-start md:justify-between md:p-5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.09] text-[var(--atelier-green)]"><CurrencyDollarIcon size={21} weight="regular" aria-hidden="true" /></span>
         <div className="min-w-0">
           <p className="text-xs font-medium text-white/55">Receita vendida</p>
-          <p className="mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight text-white md:text-[1.65rem]">{money(selectedMetrics.sales)}</p>
-          <p className="mt-1 truncate text-xs text-[var(--atelier-green)]">{selectedMetrics.won} negócio{selectedMetrics.won === 1 ? '' : 's'} ganho{selectedMetrics.won === 1 ? '' : 's'}</p>
+          <p className="mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight text-white md:text-[1.65rem]">{money(view.metrics.sales)}</p>
+          <p className="mt-1 truncate text-xs text-[var(--atelier-green)]">{view.metrics.won} negócio{view.metrics.won === 1 ? '' : 's'} ganho{view.metrics.won === 1 ? '' : 's'}</p>
         </div>
       </DashboardMotionArticle>
-      {dashboardMetrics.map(({ label, value, detail, Icon }) => <DashboardMotionArticle className="flex min-h-[118px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 transition-colors duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-white/[0.14] md:min-h-[132px] md:p-5" key={label}>
+      {view.cards.map(({ label, value, detail, Icon }) => <DashboardMotionArticle className="flex min-h-[118px] min-w-0 flex-col justify-between rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 transition-colors duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-white/[0.14] md:min-h-[132px] md:p-5" key={label}>
         <div className="flex items-center gap-2.5 text-[var(--atelier-green)]"><Icon size={18} weight="regular" aria-hidden="true" /><p className="truncate text-xs font-medium text-white/65">{label}</p></div>
         <div className="min-w-0">
           <p className="truncate text-xl font-semibold tabular-nums tracking-tight text-white md:text-2xl">{value}</p>
           <p className="mt-1 truncate text-[11px] leading-snug text-white/40">{detail}</p>
         </div>
       </DashboardMotionArticle>)}
-    </div>
+    </div>)}
 
     <div className="mt-4">
-      <DashboardTrendChart data={dashboardTrend} periodLabel={periodLabel} />
+      {byPeriod((view) => <DashboardTrendChart data={view.trend} periodLabel={view.periodLabel} />)}
     </div>
 
     <div className="mt-6 grid items-stretch gap-4 xl:grid-cols-2">
@@ -298,26 +312,28 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><CalendarCheckIcon size={19} weight="regular" aria-hidden="true" /></span>
             <div><h2 className="text-base font-semibold tracking-tight">Follow-ups</h2><p className="mt-1 text-xs text-white/50">Feitos nos últimos 7 dias e agendados para os próximos.</p></div>
           </div>
-          <p className="rounded-lg border border-white/[0.07] px-3 py-2 text-xs text-white/50">Concluídos no período <strong className="ml-1 tabular-nums text-white">{selectedMetrics.goalActuals.followUpsCompleted}</strong></p>
+          <p className="rounded-lg border border-white/[0.07] px-3 py-2 text-xs text-white/50">Concluídos no período <strong className="ml-1 tabular-nums text-white">{byPeriod((view) => view.metrics.goalActuals.followUpsCompleted)}</strong></p>
         </div>
-        <FollowUpChart overdue={selectedMetrics.overdue.length} today={selectedMetrics.dueToday.length} completed={completedByDay} upcoming={upcomingByDay} />
-        {selectedMetrics.overdue.length + selectedMetrics.dueToday.length + selectedMetrics.upcoming.length > 0 && <details className="mt-3 border-t border-white/[0.07] pt-3">
+        {byPeriod((view) => <>
+        <FollowUpChart overdue={view.metrics.overdue.length} today={view.metrics.dueToday.length} completed={completedByDay} upcoming={upcomingByDay} />
+        {view.metrics.overdue.length + view.metrics.dueToday.length + view.metrics.upcoming.length > 0 && <details className="mt-3 border-t border-white/[0.07] pt-3">
         <summary className="cursor-pointer text-xs font-medium text-[var(--atelier-green)] outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[var(--atelier-green)]">Ver as empresas</summary>
         <div className="mt-4 grid flex-1 gap-4 sm:grid-cols-3 sm:divide-x sm:divide-white/[0.08]">
           <section className="flex min-w-0 flex-col sm:pr-4" aria-labelledby="overdue-followups-heading">
-            <h3 id="overdue-followups-heading" className="flex items-center gap-2 text-xs font-semibold text-white/70"><span className="size-1.5 rounded-full bg-rose-300" />Em atraso <span className="tabular-nums text-white/40">{selectedMetrics.overdue.length}</span></h3>
-            <DashboardFollowUps followUps={selectedMetrics.overdue} empty="Nenhum follow-up vencido." nameFor={nameFor} overdue />
+            <h3 id="overdue-followups-heading" className="flex items-center gap-2 text-xs font-semibold text-white/70"><span className="size-1.5 rounded-full bg-rose-300" />Em atraso <span className="tabular-nums text-white/40">{view.metrics.overdue.length}</span></h3>
+            <DashboardFollowUps followUps={view.metrics.overdue} empty="Nenhum follow-up vencido." nameFor={nameFor} overdue />
           </section>
           <section className="flex min-w-0 flex-col sm:px-4" aria-labelledby="today-followups-heading">
-            <h3 id="today-followups-heading" className="flex items-center gap-2 text-xs font-semibold text-white/70"><span className="size-1.5 rounded-full bg-[var(--atelier-green)]" />Para hoje <span className="tabular-nums text-white/40">{selectedMetrics.dueToday.length}</span></h3>
-            <DashboardFollowUps followUps={selectedMetrics.dueToday} empty="Nenhum retorno para hoje." nameFor={nameFor} />
+            <h3 id="today-followups-heading" className="flex items-center gap-2 text-xs font-semibold text-white/70"><span className="size-1.5 rounded-full bg-[var(--atelier-green)]" />Para hoje <span className="tabular-nums text-white/40">{view.metrics.dueToday.length}</span></h3>
+            <DashboardFollowUps followUps={view.metrics.dueToday} empty="Nenhum retorno para hoje." nameFor={nameFor} />
           </section>
           <section className="flex min-w-0 flex-col sm:pl-4" aria-labelledby="upcoming-followups-heading">
-            <h3 id="upcoming-followups-heading" className="flex items-center gap-2 text-xs font-semibold text-white/70"><span className="size-1.5 rounded-full bg-sky-300" />Próximos <span className="tabular-nums text-white/40">{selectedMetrics.upcoming.length}</span></h3>
-            <DashboardFollowUps followUps={selectedMetrics.upcoming} empty="Nenhum retorno futuro pendente." nameFor={nameFor} upcoming />
+            <h3 id="upcoming-followups-heading" className="flex items-center gap-2 text-xs font-semibold text-white/70"><span className="size-1.5 rounded-full bg-sky-300" />Próximos <span className="tabular-nums text-white/40">{view.metrics.upcoming.length}</span></h3>
+            <DashboardFollowUps followUps={view.metrics.upcoming} empty="Nenhum retorno futuro pendente." nameFor={nameFor} upcoming />
           </section>
         </div>
         </details>}
+        </>)}
       </DashboardMotionSection>
 
       <DashboardMotionSection className="flex min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
@@ -333,16 +349,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <DashboardMotionSection className="flex min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
         <div className="flex items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><UsersThreeIcon size={19} weight="regular" aria-hidden="true" /></span>
-          <div><h2 className="text-base font-semibold tracking-tight">Desempenho da equipe</h2><p className="mt-1 text-xs text-white/50">Resultados registrados · {periodLabel.toLowerCase()}</p></div>
+          <div><h2 className="text-base font-semibold tracking-tight">Desempenho da equipe</h2><p className="mt-1 text-xs text-white/50">Resultados registrados · {byPeriod((view) => view.periodLabel.toLowerCase())}</p></div>
         </div>
         <div className="atelier-scrollbar-accent mt-4 min-w-0 flex-1 overflow-x-auto">
           <table className="w-full min-w-[650px] border-collapse text-left text-xs">
             <thead><tr className="border-b border-white/10 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40"><th className="pb-3 pr-4">Membro</th><th className="px-2 pb-3 text-right">Abordagens</th><th className="px-2 pb-3 text-right">Interesses</th><th className="px-2 pb-3 text-right">Reuniões</th><th className="px-2 pb-3 text-right">Vendas</th><th className="pb-3 pl-2 text-right">Vendido</th></tr></thead>
             <tbody>
-              {teamRows.length ? teamRows.map(([ownerId, result]) => <tr className="border-b border-white/[0.06] last:border-0" key={ownerId}>
+              {byPeriod((view) => view.teamRows.length ? view.teamRows.map(([ownerId, result]) => <tr className="border-b border-white/[0.06] last:border-0" key={ownerId}>
                 <th scope="row" className="py-3 pr-4 font-medium text-white"><span className="flex items-center gap-2.5"><span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[10px] font-semibold text-white/70">{nameFor(ownerId).trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')}</span><span className="max-w-40 truncate">{nameFor(ownerId)}</span></span></th>
                 <td className="px-2 py-3 text-right tabular-nums text-white/70">{result.approaches}</td><td className="px-2 py-3 text-right tabular-nums text-white/70">{result.interests}</td><td className="px-2 py-3 text-right tabular-nums text-white/70">{result.meetings}</td><td className="px-2 py-3 text-right tabular-nums text-white/70">{result.won}</td><td className="py-3 pl-2 text-right tabular-nums text-white/70">{money(result.sales)}</td>
-              </tr>) : <tr><td colSpan={6} className="py-5 text-white/50">Ainda não há atividades neste período.</td></tr>}
+              </tr>) : <tr><td colSpan={6} className="py-5 text-white/50">Ainda não há atividades neste período.</td></tr>)}
             </tbody>
           </table>
         </div>
@@ -351,20 +367,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <DashboardMotionSection className="flex min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
         <div className="flex items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><UserIcon size={19} weight="regular" aria-hidden="true" /></span>
-          <div><h2 className="text-base font-semibold tracking-tight">Meu desempenho</h2><p className="mt-1 text-xs text-white/50">{user?.name ?? 'Membro'} · {periodLabel.toLowerCase()}</p></div>
+          <div><h2 className="text-base font-semibold tracking-tight">Meu desempenho</h2><p className="mt-1 text-xs text-white/50">{user?.name ?? 'Membro'} · {byPeriod((view) => view.periodLabel.toLowerCase())}</p></div>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 text-left">
-          <Result label="Abordagens" value={mine.approaches} />
-          <Result label="Interesses" value={mine.interests} />
-          <Result label="Reuniões" value={mine.meetings} />
-          <Result label="Vendas" value={mine.won} />
-          <Result label="Receita vendida" value={money(mine.sales)} />
-        </div>
+        {byPeriod((view) => <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 text-left">
+          <Result label="Abordagens" value={view.mine.approaches} />
+          <Result label="Interesses" value={view.mine.interests} />
+          <Result label="Reuniões" value={view.mine.meetings} />
+          <Result label="Vendas" value={view.mine.won} />
+          <Result label="Receita vendida" value={money(view.mine.sales)} />
+        </div>)}
       </DashboardMotionSection>
     </div>
 
     <footer className="mt-8 flex flex-col gap-1 border-t border-white/[0.07] pt-4 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between">
       <span><span className="font-medium text-white/65">{companyName}</span> · CRM para prospecção</span>
     </footer>
-  </section>;
+  </section></DashboardPeriodProvider>;
 }
