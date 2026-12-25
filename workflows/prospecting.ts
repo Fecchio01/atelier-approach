@@ -74,12 +74,25 @@ async function processCampaignArea(campaignId: string) {
     return { completed: true, status: 'COMPLETED' };
   }
 
-  // One optional Maps lookup per automatic Darwin campaign, never one per Overture tile.
-  // The API is off unless an operator explicitly enables it and configures a server token.
-  if (readBooleanCriterion(campaign.criteria, 'automatic') && isApifyGooglePlacesEnabled() && !checkpoint.apifyCompleted && await isPrimaryOrganization()) {
-    const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria), terms);
-    if (apifyResult === 'WAITING') return { completed: false, status: 'RUNNING', waitingForApify: true };
-    if (apifyResult === 'SAVED') return { completed: false, status: 'RUNNING' };
+  // With Google Maps configured it is the only source: the open base lists businesses that have
+  // already closed. One lookup per campaign, and whatever it brings is the batch.
+  if (isApifyGooglePlacesEnabled()) {
+    if (!checkpoint.apifyCompleted) {
+      const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, dailyQuery(campaign.niche, terms), campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria), terms);
+      return { completed: false, status: 'RUNNING', ...(apifyResult === 'WAITING' ? { waitingForApify: true } : {}) };
+    }
+    await prisma.researchCampaign.updateMany({
+      where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
+      data: {
+        candidateCount: availableCount,
+        status: 'COMPLETED',
+        // The screens treat messages starting with "O Darwin consultou" as a final shortfall.
+        error: availableCount ? null : 'O Darwin consultou o Google Maps e não encontrou empresas novas para este nicho nesta cidade.',
+        dispatchLeaseUntil: null,
+        checkpoint: { ...apifyCheckpoint(checkpoint), areas: [] }
+      }
+    });
+    return { completed: true, status: 'COMPLETED' };
   }
 
   if (!checkpoint.areas.length) {
@@ -263,7 +276,8 @@ const MIN_DAILY_DATA_QUALITY = 6;
 function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, terms: string[]) {
   return businesses
     .filter((business) => matchesOvertureSearch(business, { niche, terms }))
-    .filter((business) => analyzeProspect({
+    // The fit score reads the open base categories, so Google results skip it.
+    .filter((business) => business.source === 'Google Maps (Apify)' || analyzeProspect({
       niche, terms, name: business.name, category: business.category ?? null, categoryHierarchy: business.categoryHierarchy ?? null,
       address: business.address ?? null, phone: business.phone ?? null, website: business.website ?? null,
       instagram: business.instagram ?? null, whatsapp: business.whatsapp ?? null,
@@ -272,6 +286,12 @@ function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, term
     // A company worth a daily slot has a phone, an address and a site or Instagram (score >= 6).
     .filter((business) => dataQualityScore(business) >= MIN_DAILY_DATA_QUALITY)
     .sort((first, second) => dataQualityScore(second) - dataQualityScore(first));
+}
+
+/** Google repeats the same top places for the same words, so each day asks with another synonym. */
+function dailyQuery(niche: string, terms: string[]) {
+  const queries = [niche, ...terms];
+  return queries[Math.floor(Date.now() / 86_400_000) % queries.length];
 }
 
 function parseCheckpoint(value: unknown): CampaignCheckpoint {
@@ -303,6 +323,7 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
 async function processApifyCampaignBatch(
   campaignId: string,
   checkpointVersion: number,
+  query: string,
   niche: string,
   city: string,
   region: string,
@@ -323,7 +344,7 @@ async function processApifyCampaignBatch(
     if (!reserved.count) return 'WAITING';
 
     try {
-      const run = await startApifyGooglePlacesSearch({ niche, city, region });
+      const run = await startApifyGooglePlacesSearch({ niche: query, city, region, maxPlaces: maxCandidates });
       const current = await prisma.researchCampaign.findUnique({ where: { id: campaignId } });
       if (!current || current.status !== 'RUNNING') return 'CONTINUE';
       const latestCheckpoint = parseCheckpoint(current.checkpoint);
@@ -336,7 +357,7 @@ async function processApifyCampaignBatch(
       });
       return 'WAITING';
     } catch (error) {
-      console.error('[agents/prospecting] Apify search could not start; continuing with Overture.', {
+      console.error('[agents/prospecting] Apify search could not start.', {
         campaignId,
         error: error instanceof Error ? { name: error.name, message: error.message } : { message: String(error) }
       });

@@ -4,6 +4,8 @@ const APIFY_API = 'https://api.apify.com/v2';
 const ACTOR_ID = 'compass~crawler-google-places';
 const MAX_TOTAL_CHARGE_USD = 0.6;
 const MAX_PLACES_PER_SEARCH = 30;
+// The daily research stays small so the free monthly credit also covers the searches typed by hand.
+const DAILY_MAX_PLACES = 10;
 // Room for every unit of a chain: Google also returns unrelated places, which are filtered out later.
 const NAME_SEARCH_MAX_PLACES = 20;
 // The actor refuses any run capped below US$ 0.50. The cap is a ceiling: five places cost a few cents.
@@ -30,7 +32,7 @@ export function isApifyGooglePlacesEnabled() {
   return process.env.APIFY_PROSPECTING_ENABLED === 'true' && Boolean(process.env.APIFY_API_TOKEN?.trim());
 }
 
-export async function startApifyGooglePlacesSearch(input: { niche: string; city: string; region: string }) {
+export async function startApifyGooglePlacesSearch(input: { niche: string; city: string; region: string; maxPlaces?: number }) {
   const token = requireApifyToken();
   const locationQuery = `${input.city.trim()}, ${input.region.trim()}, Brazil`.replace(/^,\s*/, '');
   const response = await fetch(buildUrl(`/acts/${ACTOR_ID}/runs`, {
@@ -41,10 +43,11 @@ export async function startApifyGooglePlacesSearch(input: { niche: string; city:
     body: JSON.stringify({
       searchStringsArray: [input.niche.trim()],
       locationQuery,
-      maxCrawledPlacesPerSearch: MAX_PLACES_PER_SEARCH,
+      maxCrawledPlacesPerSearch: Math.min(input.maxPlaces ?? DAILY_MAX_PLACES, DAILY_MAX_PLACES),
       language: 'pt-BR',
       skipClosedPlaces: true,
-      scrapeContacts: true
+      // Contact enrichment is billed per place and none of its fields are read here.
+      scrapeContacts: false
     }),
     cache: 'no-store',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)

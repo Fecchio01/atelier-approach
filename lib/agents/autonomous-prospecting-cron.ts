@@ -1,3 +1,4 @@
+import { isApifyGooglePlacesEnabled } from '@/lib/research/apify-google-places';
 import { forEachOrganization } from '@/lib/organizations';
 import { currentOrganizationId } from '@/lib/tenant';
 import { Prisma, type ResearchCampaign } from '@prisma/client';
@@ -150,7 +151,7 @@ export async function advanceDailyCampaign(initial: ResearchCampaign): Promise<R
       const checkpoint = campaign.checkpoint && typeof campaign.checkpoint === 'object' && !Array.isArray(campaign.checkpoint)
         ? campaign.checkpoint as { nationalFallbackUsed?: unknown; nationalSearchVersion?: unknown }
         : {};
-      if (isCityLocked(campaign.criteria) || (checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
+      if (isApifyGooglePlacesEnabled() || isCityLocked(campaign.criteria) || (checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
         return Response.json({ campaignId: campaign.id, status: campaign.status, reused: true, shortfall: true });
       }
 

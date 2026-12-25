@@ -40,6 +40,13 @@ describe('name search', () => {
     expect(JSON.stringify(await response.json())).not.toContain('overture/1');
   });
 
+  test('a niche search also comes only from Google Maps, whatever the category language', async () => {
+    mocks.maps.mockResolvedValue([{ ...business('apify/2', 'Google Maps (Apify)'), name: 'Boutique Maria', category: 'Loja de roupas' }]);
+    const payload = await (await GET(new Request('http://test/api/search?niche=Loja+de+roupa&region=Bahia%2C+BA&city=Salvador'))).json();
+    expect(payload.businesses.map((item: { osmId: string }) => item.osmId)).toEqual(['apify/2']);
+    expect(mocks.overture).not.toHaveBeenCalled();
+  });
+
   test('an empty Google Maps answer stays empty', async () => {
     mocks.maps.mockResolvedValue([]);
     expect((await (await search()).json()).businesses).toEqual([]);

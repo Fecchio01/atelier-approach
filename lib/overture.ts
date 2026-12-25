@@ -339,11 +339,13 @@ export function buildOvertureQuery(
 }
 
 export function matchesOvertureSearch(
-  business: Pick<ExternalBusiness, 'name' | 'category'> & { categoryHierarchy?: string | null },
+  business: Pick<ExternalBusiness, 'name' | 'category'> & { categoryHierarchy?: string | null; source?: string | null },
   criteria: OvertureSearchCriteria
 ) {
   const businessName = normalizeSearchTerm(criteria.businessName ?? '');
   if (businessName) return nameMatchesQuery(normalizeSearchTerm(business.name), businessName);
+  // Google already searched for the niche; the category rules below only understand the open base.
+  if (business.source === 'Google Maps (Apify)') return true;
 
   if (isDefaultAutomotiveNiche(criteria.niche)) {
     return isTargetAutomotiveService(business.category ?? null, business.categoryHierarchy ?? null, business.name);

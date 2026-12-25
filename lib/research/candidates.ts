@@ -23,7 +23,7 @@ export async function countVisibleCampaignCandidates(db: CandidateQueries, campa
         discardedAt: null
       }
     },
-    select: { candidate: { select: { name: true, category: true, commercialAnalysis: true } } }
+    select: { candidate: { select: { name: true, category: true, source: true, commercialAnalysis: true } } }
   });
   return linkedCandidates.filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, terms)).length;
 }
@@ -31,12 +31,13 @@ export async function countVisibleCampaignCandidates(db: CandidateQueries, campa
 export function matchesStoredCandidateNiche(candidate: {
   name: string;
   category: string | null;
+  source?: string | null;
   commercialAnalysis?: Prisma.JsonValue | null;
 }, niche: string, terms?: string[]) {
   const analysis = candidate.commercialAnalysis;
   const categoryHierarchy = analysis && typeof analysis === 'object' && !Array.isArray(analysis)
     && typeof analysis.categoryHierarchy === 'string' ? analysis.categoryHierarchy : null;
-  return matchesOvertureSearch({ name: candidate.name, category: candidate.category, categoryHierarchy }, { niche, terms });
+  return matchesOvertureSearch({ name: candidate.name, category: candidate.category, categoryHierarchy, source: candidate.source }, { niche, terms });
 }
 
 /** Avoid wasting enrichment and area capacity on previously discarded/promoted/CRM-linked leads. */

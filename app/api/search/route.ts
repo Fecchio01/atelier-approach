@@ -139,10 +139,10 @@ export async function GET(request: Request) {
     seenBusinesses: []
   };
 
-  // A company searched by name only comes from Google Maps, which drops closed units. The open
-  // base keeps addresses for years after a business leaves them, so it is never a fallback here.
-  if (filters.businessName && isApifyGooglePlacesEnabled()) {
-    const onMaps = await searchNameOnGoogleMaps(filters, city ?? '', region ?? '', user.id);
+  // Google Maps drops closed businesses, while the open base keeps their addresses for years, so
+  // it is the only source whenever it is configured. Without a state the search covers Brazil.
+  if (isApifyGooglePlacesEnabled()) {
+    const onMaps = await searchOnGoogleMaps(filters, city ?? '', region ?? '', user.id);
     if (!onMaps) return unavailableResponse('O Google Maps não respondeu agora. Tente de novo em instantes.');
     return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
   }
@@ -245,12 +245,12 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string, de
   return businesses;
 }
 
-async function searchNameOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string) {
+async function searchOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string) {
   try {
-    const found = await searchApifyGooglePlacesByName({ name: filters.businessName, city, region }, MAPS_NAME_LOOKUP_MS);
+    const found = await searchApifyGooglePlacesByName({ name: filters.businessName || filters.niche, city, region }, MAPS_NAME_LOOKUP_MS);
     return await filterBusinessesForResponse(found, filters, ownerId);
   } catch (error) {
-    console.error('[api/search] Apify name lookup failed', {
+    console.error('[api/search] Apify lookup failed', {
       error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
     });
     return null;

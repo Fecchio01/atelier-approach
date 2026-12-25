@@ -1,6 +1,7 @@
 import type { ResearchCampaign } from '@prisma/client';
 
 import { prisma } from '@/lib/db';
+import { isApifyGooglePlacesEnabled } from '@/lib/research/apify-google-places';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
 import { isCityLocked } from '@/lib/research/preferences';
@@ -27,7 +28,8 @@ export async function resumeIncompleteDailyCampaign() {
 }
 
 async function resumeCampaign(campaign: ResearchCampaign) {
-  if (campaign.status !== 'COMPLETED' || isCityLocked(campaign.criteria)) return { resumed: false, reason: 'not_completed' };
+  // A new round would pay for the same Google results again.
+  if (campaign.status !== 'COMPLETED' || isApifyGooglePlacesEnabled() || isCityLocked(campaign.criteria)) return { resumed: false, reason: 'not_completed' };
 
   const availableCount = await countVisibleCampaignCandidates(prisma, campaign.id);
   if (availableCount >= campaign.maxCandidates) {

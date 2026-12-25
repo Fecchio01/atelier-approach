@@ -266,14 +266,11 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
         const discardedCandidates = campaign.candidates.filter(({ candidate }) => Boolean(candidate.discardedAt) && !candidate.leadId);
         const batchReady = isCampaignBatchReady(campaign);
         const legacyPartial = campaign.status === 'COMPLETED' && Boolean(campaign.error) && !campaign.error?.startsWith('O Darwin consultou');
-        const underfilledLegacyBatch = campaign.status === 'COMPLETED' && !campaign.error && campaign.candidateCount < campaign.maxCandidates;
-        const campaignStatusLabel = legacyPartial || underfilledLegacyBatch ? 'Aguardando completar o lote'
+        const campaignStatusLabel = legacyPartial ? 'Aguardando completar o lote'
           : campaign.status === 'COMPLETED' && campaign.error ? 'Lote incompleto' : statusLabels[campaign.status];
         const campaignError = legacyPartial
           ? 'A pesquisa parcial não foi liberada. O Darwin vai ampliar a busca na próxima execução automática e só mostrará as empresas quando completar o lote.'
-          : underfilledLegacyBatch
-            ? `A pesquisa encontrou ${campaign.candidateCount} de ${campaign.maxCandidates}. O Darwin vai retomar a busca automaticamente e só mostrará as empresas quando completar o lote.`
-            : campaign.error;
+          : campaign.error;
         const renderCandidate = ({ candidate }: { candidate: AutonomousCandidate }) => <CandidateCard
           key={candidate.id}
           candidate={candidate}

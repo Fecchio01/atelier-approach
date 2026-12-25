@@ -6,5 +6,5 @@ export function isCampaignBatchReady(campaign: {
 }) {
   return campaign.status === 'COMPLETED'
     && !campaign.error
-    && campaign.candidateCount >= campaign.maxCandidates;
+    && campaign.candidateCount > 0;
 }
