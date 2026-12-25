@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+const mocks = vi.hoisted(() => ({ overture: vi.fn(), maps: vi.fn() }));
+
 vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => ({ id: 'ana' }) }));
 vi.mock('../../lib/db', () => ({ prisma: {
   researchDismissal: { findMany: async () => [] }, lead: { findMany: async () => [] },
