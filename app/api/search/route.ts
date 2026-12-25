@@ -139,21 +139,16 @@ export async function GET(request: Request) {
     seenBusinesses: []
   };
 
-  // A company searched by name is looked up on Google Maps, which drops closed units, while the
-  // open base can keep an address for years. Both run at once so a slow Maps answer still leaves
-  // the open base as a fallback within the request's time limit.
-  const mapsLookup = filters.businessName && (city || region) && isApifyGooglePlacesEnabled()
-    ? searchNameOnGoogleMaps(filters, city ?? '', region ?? '', user.id)
-    : null;
-  const openBaseLookup = consumeOverturePage(overtureSearch, user.id, deadline);
-  openBaseLookup.catch(() => {}); // handled below; unused when Maps answers
+  // A company searched by name only comes from Google Maps, which drops closed units. The open
+  // base keeps addresses for years after a business leaves them, so it is never a fallback here.
+  if (filters.businessName && isApifyGooglePlacesEnabled()) {
+    const onMaps = await searchNameOnGoogleMaps(filters, city ?? '', region ?? '', user.id);
+    if (!onMaps) return unavailableResponse('O Google Maps não respondeu agora. Tente de novo em instantes.');
+    return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
+  }
 
   try {
-    const onMaps = await mapsLookup;
-    if (onMaps?.length) {
-      return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
-    }
-    const businesses = await openBaseLookup;
+    const businesses = await consumeOverturePage(overtureSearch, user.id, deadline);
     const overtureSearchId = crypto.randomUUID();
     if (hasMoreOvertureAreas(overtureSearch)) {
       const expiresAt = new Date(Date.now() + SEARCH_FILTER_TTL_MS);
@@ -258,7 +253,7 @@ async function searchNameOnGoogleMaps(filters: ResearchFilters, city: string, re
     console.error('[api/search] Apify name lookup failed', {
       error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
     });
-    return [];
+    return null;
   }
 }
 

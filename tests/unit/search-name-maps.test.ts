@@ -30,11 +30,18 @@ describe('name search', () => {
     mocks.maps.mockResolvedValue([business('apify/1', 'Google Maps (Apify)')]);
     const payload = await (await search()).json();
     expect(payload.businesses.map((item: { osmId: string }) => item.osmId)).toEqual(['apify/1']);
+    expect(mocks.overture).not.toHaveBeenCalled();
   });
 
-  test('falls back to the open base when Google Maps fails', async () => {
+  test('never offers the open base, even when Google Maps fails', async () => {
     mocks.maps.mockRejectedValue(new Error('timeout'));
-    const payload = await (await search()).json();
-    expect(payload.businesses[0].osmId).toBe('overture/1');
+    const response = await search();
+    expect(response.ok).toBe(false);
+    expect(JSON.stringify(await response.json())).not.toContain('overture/1');
+  });
+
+  test('an empty Google Maps answer stays empty', async () => {
+    mocks.maps.mockResolvedValue([]);
+    expect((await (await search()).json()).businesses).toEqual([]);
   });
 });

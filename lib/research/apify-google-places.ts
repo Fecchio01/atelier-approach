@@ -5,7 +5,8 @@ const ACTOR_ID = 'compass~crawler-google-places';
 const MAX_TOTAL_CHARGE_USD = 0.6;
 const MAX_PLACES_PER_SEARCH = 30;
 const NAME_SEARCH_MAX_PLACES = 5;
-const NAME_SEARCH_MAX_CHARGE_USD = 0.1;
+// The actor refuses any run capped below US$ 0.50. The cap is a ceiling: five places cost a few cents.
+const NAME_SEARCH_MAX_CHARGE_USD = 0.5;
 const NAME_SEARCH_TIMEOUT_MS = 50_000;
 const REQUEST_TIMEOUT_MS = 55_000;
 
@@ -123,7 +124,10 @@ export async function searchApifyGooglePlacesByName(input: { name: string; city:
     cache: 'no-store',
     signal: AbortSignal.timeout(timeoutMs)
   });
-  if (!response.ok) throw new Error(`Apify não concluiu a busca por nome (HTTP ${response.status}).`);
+  if (!response.ok) {
+    const reason = (await response.json().catch(() => null) as { error?: { message?: string } } | null)?.error?.message ?? '';
+    throw new Error(`Apify não concluiu a busca por nome (HTTP ${response.status}). ${reason}`.trim());
+  }
   const rows = await response.json() as unknown;
   return Array.isArray(rows)
     ? rows.map((row) => normalizeApifyPlace(row, input)).filter((row): row is ExternalBusiness => row !== null)

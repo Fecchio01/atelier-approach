@@ -95,12 +95,10 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
         <label className="text-xs text-white/55">Cidade (opcional)<input name="city" className={field} /></label>
         <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-black disabled:opacity-60 sm:col-span-2">{busy ? 'Procurando… pode levar até 1 minuto' : 'Procurar'}</button>
       </form>
-      {results?.some((business) => business.source !== 'Google Maps (Apify)') ? <p className="mt-3 text-xs text-amber-200/80">Endereços da base aberta podem estar desatualizados. Informe a cidade e confira antes de salvar.</p> : null}
       {results ? results.length ? <ul className="mt-3 grid max-h-64 gap-2 overflow-y-auto">
         {results.map((business) => <li key={business.osmId}><button type="button" onClick={() => pick(business)} className="w-full rounded-lg border border-white/10 p-3 text-left hover:border-[var(--atelier-green)]/50">
           <span className="block break-words text-sm font-semibold">{business.name}</span>
           <span className="mt-1 block break-words text-xs text-white/45">{business.address || 'Sem endereço publicado'}</span>
-          <span className="mt-1 block text-[11px] text-white/35">{business.source === 'Google Maps (Apify)' ? 'Google Maps' : 'Base aberta'}</span>
         </button></li>)}
       </ul> : <p className="mt-3 text-sm text-white/50">Nada encontrado. Você pode digitar os dados.</p> : null}
     </> : <form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-3 sm:grid-cols-2">
