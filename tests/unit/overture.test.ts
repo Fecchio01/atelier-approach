@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { DuckDBInstance } from '@duckdb/node-api';
 
 import { buildDuckDbInstanceConfig, buildOvertureQuery,
-  fixBrazilianPhone, buildStacFileQuery, mergeBusinessSources, normalizeOverturePlaces, planOvertureSearchAreas, searchOvertureBusinesses, splitOvertureSearchArea } from '../../lib/overture';
+  fixBrazilianPhone, buildStacFileQuery, mergeBusinessSources, normalizeOverturePlaces, planOvertureSearchAreas, splitOvertureSearchArea } from '../../lib/overture';
+import { searchOvertureBusinesses } from '../../lib/overture-query';
 
 describe('Overture automotive places', () => {
   test('configures DuckDB home and extensions in Vercel writable temporary storage at startup', async () => {

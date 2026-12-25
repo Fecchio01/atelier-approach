@@ -1,5 +1,3 @@
-import { DuckDBInstance } from '@duckdb/node-api';
-import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,10 +11,8 @@ export { DEFAULT_OVERTURE_NICHE, isCustomNiche };
 
 const STAC_CATALOG_URL = 'https://stac.overturemaps.org/catalog.json';
 const USER_AGENT = 'AtelierApproach/1.0 contato@atelier.local';
-const MAX_OVERTURE_RESULTS = 100;
-const OVERTURE_QUERY_TIMEOUT_MS = 45_000;
+export const MAX_OVERTURE_RESULTS = 100;
 const CATALOG_TTL_MS = 6 * 60 * 60_000;
-const QUERY_CACHE_TTL_MS = 10 * 60_000;
 // Overture scores how likely each place is to exist at that location (0-1). Below ~0.5 it is
 // mostly stale or duplicated records (e.g. chains that left the city), which looked like
 // "companies that do not exist" in the research. Tunable without a deploy via env.
@@ -34,15 +30,12 @@ function hasKnownNicheTaxonomy(niche: string) {
   return Object.hasOwn(NICHE_TAXONOMY_TERMS, normalizeSearchTerm(niche));
 }
 
-type OvertureRow = Record<string, unknown>;
-type QueryExecutor = (sql: string) => Promise<OvertureRow[]>;
-type CachedValue<T> = { expiresAt: number; value: T };
+export type OvertureRow = Record<string, unknown>;
+export type CachedValue<T> = { expiresAt: number; value: T };
 export type OvertureSearchArea = SearchBounds & { depth: number };
 export type OvertureAreaResult = { businesses: ExternalBusiness[]; hitLimit: boolean };
 
-const queryCache = new Map<string, CachedValue<OvertureAreaResult>>();
 let cachedCatalog: CachedValue<string> | null = null;
-let duckDbPromise: Promise<DuckDBInstance> | null = null;
 
 const TARGET_AUTO_SERVICE_CATEGORY_PATTERN = /(^| )(automotive_repair|auto_repair|car_repair|vehicle_repair|auto_body_shop|auto_body_repair|mechanic|car_mechanic|car_wash|auto_wash|auto_detailing|car_detailing|vehicle_detailing)( |$)/;
 const TARGET_AUTO_SERVICE_NAME_PATTERN = /\b(estetica automotiva|detalhamento automotivo|polimento automotivo|vitrificacao automotiva|higienizacao automotiva|lavagem automotiva|lavagem de carros|lava jato|lava rapido|oficina mecanica|oficina automotiva|mecanica automotiva|auto mecanica|automecanica|funilaria|martelinho de ouro|insulfilm|car wash|auto wash|car detailing|auto detailing|automotive detailing|auto repair|car repair|automotive repair|body shop|mechanic)\b/;
@@ -153,34 +146,6 @@ function areaDistance(area: SearchBounds, point: { longitude: number; latitude: 
   const longitude = (area.west + area.east) / 2 - point.longitude;
   const latitude = (area.south + area.north) / 2 - point.latitude;
   return longitude * longitude + latitude * latitude;
-}
-
-export async function searchOvertureBusinesses(
-  bounds: SearchBounds,
-  criteria: OvertureSearchCriteria = { niche: DEFAULT_OVERTURE_NICHE }
-): Promise<ExternalBusiness[]> {
-  return (await searchOvertureArea(bounds, criteria)).businesses;
-}
-
-export async function searchOvertureArea(
-  bounds: SearchBounds,
-  criteria: OvertureSearchCriteria = { niche: DEFAULT_OVERTURE_NICHE },
-  timeoutMs = OVERTURE_QUERY_TIMEOUT_MS
-): Promise<OvertureAreaResult> {
-  const key = `${bounds.west},${bounds.south},${bounds.east},${bounds.north}:${normalizeSearchTerm(criteria.niche)}:${normalizeSearchTerm(criteria.businessName ?? '')}:${cleanSearchTerms(criteria.terms).join('|')}:${criteria.release ?? 'latest'}:${getMinOvertureConfidence()}`;
-  const cached = queryCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
-
-  const release = criteria.release ?? await getLatestRelease();
-  const files = (await executeDuckDbQuery(buildStacFileQuery(bounds, release), timeoutMs))
-    .map((row) => stringValue(row.url))
-    .filter((url): url is string => Boolean(url && isOverturePlaceFile(url, release)));
-  if (!files.length) return { businesses: [], hitLimit: false };
-  const rows = await executeDuckDbQuery(buildOvertureQuery(bounds, release, files, criteria), timeoutMs);
-  const result = { businesses: normalizeOverturePlaces(rows, criteria), hitLimit: rows.length >= MAX_OVERTURE_RESULTS };
-  queryCache.set(key, { value: result, expiresAt: Date.now() + QUERY_CACHE_TTL_MS });
-  removeExpiredQueries();
-  return result;
 }
 
 export async function getOvertureRelease() {
@@ -535,7 +500,7 @@ function matchesWholeSearchPhrase(text: string, phrase: string) {
 }
 
 
-function isOverturePlaceFile(url: string, release: string) {
+export function isOverturePlaceFile(url: string, release: string) {
   return url.startsWith(`s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/`)
     && url.endsWith('.parquet');
 }
@@ -612,7 +577,7 @@ function placeAddress(row: OvertureRow) {
   return unique.join(', ') || null;
 }
 
-function stringValue(value: unknown) {
+export function stringValue(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
@@ -644,41 +609,4 @@ async function getLatestRelease() {
 
   cachedCatalog = { value: catalog.latest, expiresAt: Date.now() + CATALOG_TTL_MS };
   return catalog.latest;
-}
-
-async function executeDuckDbQuery(sql: string, timeoutMs = OVERTURE_QUERY_TIMEOUT_MS): Promise<OvertureRow[]> {
-  duckDbPromise ??= createDuckDbInstance();
-  const instance = await duckDbPromise;
-  const connection = await instance.connect();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-
-  try {
-    await connection.run("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';");
-    const queryPromise = connection.runAndReadAll(sql);
-    const queryTimeout = new Promise<never>((_, reject) => {
-      timeout = setTimeout(() => {
-        connection.interrupt();
-        reject(new Error('A consulta Overture excedeu o tempo limite.'));
-      }, timeoutMs);
-    });
-    const reader = await Promise.race([queryPromise, queryTimeout]);
-    return reader.getRowObjectsJS() as OvertureRow[];
-  } finally {
-    if (timeout) clearTimeout(timeout);
-    connection.closeSync();
-  }
-}
-
-async function createDuckDbInstance() {
-  const config = buildDuckDbInstanceConfig();
-  await mkdir(config.extension_directory, { recursive: true });
-  return DuckDBInstance.fromCache(':memory:', config);
-}
-
-function removeExpiredQueries() {
-  const now = Date.now();
-  for (const [key, cached] of queryCache) {
-    if (cached.expiresAt <= now) queryCache.delete(key);
-  }
-  while (queryCache.size > 30) queryCache.delete(queryCache.keys().next().value!);
 }

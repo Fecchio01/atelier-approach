@@ -4,12 +4,9 @@ import type { SearchBounds, ExternalBusiness } from '@/lib/osm';
 import {
   getOvertureRelease,
   planOvertureSearchAreas,
-  searchOvertureArea,
   splitOvertureSearchArea,
   type OvertureSearchArea
 } from '@/lib/overture';
-
-export type ProspectSearchCriteria = { niche: string; businessName?: string; release?: string; terms?: string[] };
 
 const boundsService = createOsmSearchService();
 
@@ -28,10 +25,6 @@ export async function resolveProspectSearchPlan(input: {
     areas: plannedAreas.slice(0, maxAreas),
     areaPlanTruncated: plannedAreas.length > maxAreas
   };
-}
-
-export async function searchProspectArea(area: OvertureSearchArea, criteria: ProspectSearchCriteria, timeoutMs?: number) {
-  return searchOvertureArea(area, criteria, timeoutMs);
 }
 
 export async function enrichProspectBatch(businesses: ExternalBusiness[]) {

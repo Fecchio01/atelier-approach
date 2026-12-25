@@ -29,9 +29,9 @@ vi.mock('../../lib/osm', () => {
     isGenericBusinessName: mocks.isGenericBusinessName
   };
 });
+vi.mock('../../lib/overture-query', () => ({ searchOvertureArea: mocks.searchOvertureArea }));
 vi.mock('../../lib/overture', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/overture')>(),
-  searchOvertureArea: mocks.searchOvertureArea,
   planOvertureSearchAreas: mocks.planOvertureSearchAreas,
   splitOvertureSearchArea: mocks.splitOvertureSearchArea
 }));

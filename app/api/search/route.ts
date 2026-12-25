@@ -18,7 +18,8 @@ import {
 } from '../../../lib/overture';
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
-import { enrichProspectBatch, searchProspectArea } from '../../../lib/research/search-service';
+import { enrichProspectBatch } from '../../../lib/research/search-service';
+import { searchOvertureArea as searchProspectArea } from '../../../lib/overture-query';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
