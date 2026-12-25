@@ -51,7 +51,7 @@ export type CrmLead = {
 /** Won deals are clients, listed in their own tab. */
 const boardStages = mainFunnelStages.filter((stage) => stage !== 'WON');
 
-export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId }: { leads: CrmLead[]; focusedLeadId?: string; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null }) {
+export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId, expectedClients = 0 }: { leads: CrmLead[]; focusedLeadId?: string; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null; expectedClients?: number }) {
   const router = useRouter();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(focusedLeadId ?? null);
   const [stageOverrides, setStageOverrides] = useState<Record<string, LeadStage>>({});
@@ -209,11 +209,11 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     <div role="tablist" aria-label="Visões do CRM" className="mb-4 flex w-fit max-w-full gap-1 rounded-xl border border-white/[0.09] bg-[#0d1216]/70 p-1">
       <button id="crm-funnel-tab" type="button" role="tab" aria-selected={activeView === 'FUNNEL'} aria-controls="crm-funnel-panel" onClick={() => setActiveView('FUNNEL')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'FUNNEL' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Funil</button>
       <button id="crm-actions-tab" type="button" role="tab" aria-selected={activeView === 'ACTIONS'} aria-controls="crm-actions-panel" onClick={() => setActiveView('ACTIONS')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'ACTIONS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Ações</button>
-      <button id="crm-clients-tab" type="button" role="tab" aria-selected={activeView === 'CLIENTS'} aria-controls="crm-clients-panel" onClick={() => { setClientNotice(''); setActiveView('CLIENTS'); }} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'CLIENTS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Clientes ativos <span className="tabular-nums text-[var(--atelier-green)]">{activeClients.length}</span></button>
+      <button id="crm-clients-tab" type="button" role="tab" aria-selected={activeView === 'CLIENTS'} aria-controls="crm-clients-panel" onClick={() => { setClientNotice(''); setActiveView('CLIENTS'); }} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'CLIENTS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Clientes ativos <span className="tabular-nums text-[var(--atelier-green)]">{expectedClients > activeClients.length ? `${activeClients.length}/${expectedClients}` : activeClients.length}</span></button>
     </div>
     {clientNotice ? <p role="status" className="mb-4 rounded-lg border border-[var(--atelier-green)]/40 bg-[var(--atelier-green)]/10 px-4 py-3 text-sm">{clientNotice}</p> : null}
     {activeView === 'CLIENTS' ? <div id="crm-clients-panel" role="tabpanel" aria-labelledby="crm-clients-tab">
-      <ActiveClients clients={activeClients} onOpen={setSelectedLeadId} />
+      <ActiveClients clients={activeClients} expected={expectedClients} onOpen={setSelectedLeadId} />
     </div> : activeView === 'ACTIONS' ? <div id="crm-actions-panel" role="tabpanel" aria-labelledby="crm-actions-tab">
       <CrmActionQueue leads={leads.map(({ id, name }) => ({ id, name }))} members={members} currentMemberId={currentMemberId} onOpenLead={setSelectedLeadId} />
     </div> : <div id="crm-funnel-panel" role="tabpanel" aria-labelledby="crm-funnel-tab">

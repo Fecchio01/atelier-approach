@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react';
 
 import type { ExternalBusiness } from '@/lib/osm';
+import { REGIONS } from '@/lib/regions';
 
 export type SearchResultBatch = {
   businesses: ExternalBusiness[];
@@ -30,36 +31,6 @@ export type SearchFilters = {
 export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
   niche: '', businessName: '', country: 'BR', region: '', city: '', includeWorked: false
 };
-const REGIONS = [
-  { value: 'Acre, AC', label: 'Acre' },
-  { value: 'Alagoas, AL', label: 'Alagoas' },
-  { value: 'Amapá, AP', label: 'Amapá' },
-  { value: 'Amazonas, AM', label: 'Amazonas' },
-  { value: 'Bahia, BA', label: 'Bahia' },
-  { value: 'Ceará, CE', label: 'Ceará' },
-  { value: 'Distrito Federal, DF', label: 'Distrito Federal' },
-  { value: 'Espírito Santo, ES', label: 'Espírito Santo' },
-  { value: 'Goiás, GO', label: 'Goiás' },
-  { value: 'Maranhão, MA', label: 'Maranhão' },
-  { value: 'Mato Grosso, MT', label: 'Mato Grosso' },
-  { value: 'Mato Grosso do Sul, MS', label: 'Mato Grosso do Sul' },
-  { value: 'Minas Gerais, MG', label: 'Minas Gerais' },
-  { value: 'Pará, PA', label: 'Pará' },
-  { value: 'Paraíba, PB', label: 'Paraíba' },
-  { value: 'Paraná, PR', label: 'Paraná' },
-  { value: 'Pernambuco, PE', label: 'Pernambuco' },
-  { value: 'Piauí, PI', label: 'Piauí' },
-  { value: 'Rio de Janeiro, RJ', label: 'Rio de Janeiro' },
-  { value: 'Rio Grande do Norte, RN', label: 'Rio Grande do Norte' },
-  { value: 'Rio Grande do Sul, RS', label: 'Rio Grande do Sul' },
-  { value: 'Rondônia, RO', label: 'Rondônia' },
-  { value: 'Roraima, RR', label: 'Roraima' },
-  { value: 'Santa Catarina, SC', label: 'Santa Catarina' },
-  { value: 'São Paulo, SP', label: 'São Paulo' },
-  { value: 'Sergipe, SE', label: 'Sergipe' },
-  { value: 'Tocantins, TO', label: 'Tocantins' }
-] as const;
-
 export function SearchForm({ onResults, onSearchStart, onFailure, filters, onFiltersChange }: SearchFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);

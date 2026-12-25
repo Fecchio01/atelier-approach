@@ -352,8 +352,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const mrr = hasMrr ? body.mrr as number : previousMrr;
       if (sale) {
         await tx.saleEvent.update({ where: { id: sale.id }, data: { saleValue, mrr } });
-      } else {
-        await tx.saleEvent.create({ data: { leadId: id, actorId: lead.wonById ?? actor.id, occurredAt: lead.wonAt ?? new Date(), saleValue, mrr } });
+      } else if (lead.wonAt) {
+        // A client registered without a date is not a sale of any period.
+        await tx.saleEvent.create({ data: { leadId: id, actorId: lead.wonById ?? actor.id, occurredAt: lead.wonAt, saleValue, mrr } });
       }
       updated = await tx.lead.update({ where: { id, version: updated.version }, data: { saleValue, mrr, version: { increment: 1 } } });
       await tx.activity.create({ data: {

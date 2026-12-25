@@ -41,5 +41,5 @@ test('provides global CRM search and reports matching companies', () => {
 test('lists won deals as active clients instead of a funnel column', () => {
   const source = readFileSync(resolve(process.cwd(), 'components/kanban-board.tsx'), 'utf8');
   expect(source).toContain("mainFunnelStages.filter((stage) => stage !== 'WON')");
-  expect(source).toContain('<ActiveClients clients={activeClients}');
+  expect(source).toContain('<ActiveClients clients={activeClients} expected={expectedClients}');
 });
