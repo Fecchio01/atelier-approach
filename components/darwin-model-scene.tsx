@@ -11,6 +11,10 @@ type EyeState = { mesh: THREE.Mesh; scale: THREE.Vector3; position: THREE.Vector
 
 let darwinAsset: Promise<DarwinAsset> | null = null;
 
+/** While working, Darwin searches with the loupe and then taps a button, over and over. */
+const WORK_SEARCH_SECONDS = 4;
+const WORK_CYCLE_SECONDS = 7;
+
 function loadDarwinAsset() {
   if (!darwinAsset) {
     let timeout = 0;
@@ -159,6 +163,8 @@ export function DarwinModelScene({ mode, onUnavailable }: { mode: DarwinMode; on
     let nextFrameTimer = 0;
     let previousFrameAt = 0;
     let cameraDistance = 0;
+    let tapping = false;
+    let setTapping: (next: boolean) => void = () => undefined;
     let interactionCameraDistance = 0;
     let pointerX = 0;
     let pointerY = 0;
@@ -210,15 +216,14 @@ export function DarwinModelScene({ mode, onUnavailable }: { mode: DarwinMode; on
       const thinking = activeMode === 'thinking' || activeMode === 'queued';
       const working = activeMode === 'working';
       const complete = activeMode === 'complete';
-      const candidate = complete;
       const blinkCycle = (seconds + 0.3) % (working ? 4.1 : 4.5);
       const blink = reducedMotionRef.current ? 0 : blinkCycle < 0.19 ? Math.sin(Math.PI * blinkCycle / 0.19) : 0;
       const happyBounce = complete && elapsed < 0.62 ? Math.sin(Math.PI * elapsed / 0.62) : 0;
-      const candidateNod = candidate && elapsed > 0.45 && elapsed < 1.2 ? Math.sin(Math.PI * (elapsed - 0.45) / 0.75) : 0;
+      const candidateNod = complete && elapsed > 0.45 && elapsed < 1.2 ? Math.sin(Math.PI * (elapsed - 0.45) / 0.75) : 0;
       const breath = reducedMotionRef.current ? 0 : Math.sin(seconds * (working ? 4 : thinking ? 2.4 : 2)) * (working ? 0.025 : 0.016);
 
       actor.position.y = breath + happyBounce * 0.04 + candidateNod * 0.018;
-      const settling = complete && elapsed < 3;
+      if (working && !reducedMotionRef.current) setTapping(elapsed % WORK_CYCLE_SECONDS >= WORK_SEARCH_SECONDS);
       const followX = pointerActive ? pointerX : 0;
       const followY = pointerActive ? pointerY : 0;
       // Facing the viewer by default; the head leans toward the cursor like in the gallery.
@@ -229,7 +234,7 @@ export function DarwinModelScene({ mode, onUnavailable }: { mode: DarwinMode; on
       actor.rotation.z = thinking ? -0.018 : complete ? happyBounce * 0.012 : working ? -0.01 : 0;
       actor.scale.setScalar(actor.userData.baseScale * (1 + happyBounce * 0.005));
 
-      if (loupe) loupe.rotation.z = 0;
+      if (loupe) loupe.rotation.z = working && !reducedMotionRef.current ? Math.sin(elapsed * 2.2) * 0.22 : 0;
 
       const gazeX = working && !reducedMotionRef.current ? 0.17 * Math.sin((elapsed % 4.8) / 4.8 * Math.PI * 2) : thinking ? 0.015 : 0;
       const gazeY = thinking ? 0.2 : 0;
@@ -239,18 +244,14 @@ export function DarwinModelScene({ mode, onUnavailable }: { mode: DarwinMode; on
         mesh.scale.set(scale.x, scale.y * (attention ? 1.18 : complete && elapsed < 0.42 ? 0.72 : 1 - blink * 0.94), scale.z);
       });
 
-      camera.position.z = working || settling ? interactionCameraDistance : cameraDistance;
-      if (complete && !settling && targetNodes.some((node) => node.visible)) {
-        // Celebration is over: hide the touch target and go back to the normal idle pose.
-        targetNodes.forEach((node) => { node.visible = false; });
-      }
+      camera.position.z = working ? interactionCameraDistance : cameraDistance;
       const delta = previousFrameAt ? Math.min((now - previousFrameAt) / 1000, 0.12) : 0;
       previousFrameAt = now;
       mixer?.update(delta);
       renderStatic();
 
       if (!reducedMotionRef.current && visibleRef.current && document.visibilityState === 'visible') {
-        scheduleNextFrame(thinking || working || settling ? 40 : 100);
+        scheduleNextFrame(thinking || working || (complete && elapsed < 1.5) ? 40 : 100);
       } else frame = 0;
     };
 
@@ -426,29 +427,24 @@ export function DarwinModelScene({ mode, onUnavailable }: { mode: DarwinMode; on
         action.clampWhenFinished = !loop;
         action.play();
       };
+      const workClips = ['l floating green hand moduleaction', 'l hand module highlightaction', 'target contact pulseaction', 'target markaction', 'touch targetaction'];
+      setTapping = (next) => {
+        if (!mixer || next === tapping) return;
+        tapping = next;
+        mixer.stopAllAction();
+        // The hand cannot hold the loupe and press the button at the same time.
+        if (loupe) loupe.visible = !next && modeRef.current === 'working';
+        targetNodes.forEach((node) => { node.visible = next; });
+        if (next) workClips.forEach((clip) => playClip(clip, false));
+        mixer.update(0);
+      };
       applyAnimationRef.current = (nextMode) => {
         if (!mixer) return;
+        tapping = false;
         mixer.stopAllAction();
         if (loupe) loupe.visible = nextMode === 'working';
-        const celebrating = nextMode === 'complete';
-        targetNodes.forEach((node) => { node.visible = celebrating; });
-        if (cameraDistance) camera.position.z = nextMode === 'working' || celebrating ? interactionCameraDistance : cameraDistance;
-        if (reducedMotionRef.current) {
-          mixer.update(0);
-          renderStatic();
-          return;
-        }
-        if (nextMode === 'working') {
-          playClip('l floating green hand moduleaction', true);
-          playClip('l hand module highlightaction', true);
-        }
-        if (celebrating) {
-          playClip('l floating green hand moduleaction', false);
-          playClip('l hand module highlightaction', false);
-          playClip('target contact pulseaction', false);
-          playClip('target markaction', false);
-          playClip('touch targetaction', false);
-        }
+        targetNodes.forEach((node) => { node.visible = false; });
+        if (cameraDistance) camera.position.z = nextMode === 'working' ? interactionCameraDistance : cameraDistance;
         mixer.update(0);
         renderStatic();
       };
