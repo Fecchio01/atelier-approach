@@ -6,6 +6,17 @@ export type BusinessScore = {
   reasons: string[];
 };
 
+// National chains buy centrally, so they are listed after the businesses that can be approached.
+const BIG_CHAINS = /\b(mc ?donald'?s?|burger king|bob'?s|subway|habib'?s|giraffas|spoleto|outback|pizza hut|domino'?s|china in box|coco bambu|starbucks|kfc|popeyes|madero)\b/i;
+
+/** Who can be approached comes first: not a big chain, then a WhatsApp or mobile number, then Instagram. */
+export function compareProspects(first: ExternalBusiness, second: ExternalBusiness) {
+  const reach = (business: ExternalBusiness) => Number(!BIG_CHAINS.test(business.name)) * 4
+    + Number(Boolean(toWhatsAppHref(business.whatsapp) ?? phoneToWhatsAppHref(business.phone))) * 2
+    + Number(Boolean(business.instagram));
+  return reach(second) - reach(first);
+}
+
 export function approachabilityRank(business: ExternalBusiness) {
   const whatsappAction = toWhatsAppHref(business.whatsapp)
     ?? phoneToWhatsAppHref(business.phone);

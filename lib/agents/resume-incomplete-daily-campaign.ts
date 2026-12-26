@@ -1,6 +1,7 @@
-import type { ResearchCampaign } from '@prisma/client';
+import type { Prisma, ResearchCampaign } from '@prisma/client';
 
 import { prisma } from '@/lib/db';
+import { isFsqEnabled, nicheRule } from '@/lib/fsq-places';
 import { isApifyGooglePlacesEnabled } from '@/lib/research/apify-google-places';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
@@ -28,8 +29,12 @@ export async function resumeIncompleteDailyCampaign() {
 }
 
 async function resumeCampaign(campaign: ResearchCampaign) {
-  // A new round would pay for the same Google results again.
-  if (campaign.status !== 'COMPLETED' || isApifyGooglePlacesEnabled() || isCityLocked(campaign.criteria)) return { resumed: false, reason: 'not_completed' };
+  const stored = campaign.checkpoint && typeof campaign.checkpoint === 'object' && !Array.isArray(campaign.checkpoint)
+    ? campaign.checkpoint as Prisma.JsonObject : {};
+  // A short list that never asked Foursquare can still be completed there, at no charge.
+  const viaFsq = isFsqEnabled() && nicheRule(campaign.niche) !== null && stored.fsqAttempted !== true;
+  // Otherwise a new round would pay for the same Google results again.
+  if (campaign.status !== 'COMPLETED' || (!viaFsq && (isApifyGooglePlacesEnabled() || isCityLocked(campaign.criteria)))) return { resumed: false, reason: 'not_completed' };
 
   const availableCount = await countVisibleCampaignCandidates(prisma, campaign.id);
   if (availableCount >= campaign.maxCandidates) {
@@ -45,16 +50,16 @@ async function resumeCampaign(campaign: ResearchCampaign) {
   const checkpoint = campaign.checkpoint && typeof campaign.checkpoint === 'object' && !Array.isArray(campaign.checkpoint)
     ? campaign.checkpoint as { nationalFallbackUsed?: unknown; nationalSearchVersion?: unknown }
     : {};
-  if (checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION) {
+  if (!viaFsq && checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION) {
     return { resumed: false, reason: 'national_search_exhausted', availableCount };
   }
 
-  const plan = await resolveProspectSearchPlan({
+  const plan = viaFsq ? null : await resolveProspectSearchPlan({
     region: campaign.region,
     national: true,
     maxAreas: AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES
   });
-  if (!plan.areas.length) return { resumed: false, reason: 'no_search_areas', availableCount };
+  if (plan && !plan.areas.length) return { resumed: false, reason: 'no_search_areas', availableCount };
 
   const resumed = await prisma.researchCampaign.updateMany({
     where: { id: campaign.id, status: 'COMPLETED', checkpointVersion: campaign.checkpointVersion },
@@ -64,16 +69,18 @@ async function resumeCampaign(campaign: ResearchCampaign) {
       workflowRunId: null,
       dispatchLeaseUntil: null,
       dispatchAttemptedAt: null,
-      maxAreas: campaign.completedAreas + AUTONOMOUS_NATIONAL_AREA_QUERIES,
-      checkpoint: {
-        areas: plan.areas,
-        nationalFallbackUsed: true,
-        nationalSearchVersion: AUTONOMOUS_NATIONAL_SEARCH_VERSION,
-        ...(plan.areaPlanTruncated ? { nationalCoverageLimitReached: true } : {})
-      },
       checkpointVersion: { increment: 1 },
       candidateCount: availableCount,
-      release: plan.release
+      ...(plan ? {
+        maxAreas: campaign.completedAreas + AUTONOMOUS_NATIONAL_AREA_QUERIES,
+        checkpoint: {
+          areas: plan.areas,
+          nationalFallbackUsed: true,
+          nationalSearchVersion: AUTONOMOUS_NATIONAL_SEARCH_VERSION,
+          ...(plan.areaPlanTruncated ? { nationalCoverageLimitReached: true } : {})
+        },
+        release: plan.release
+      } : {})
     }
   });
   if (!resumed.count) return { resumed: false, reason: 'resume_already_claimed' };

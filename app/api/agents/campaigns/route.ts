@@ -18,7 +18,7 @@ export const runtime = 'nodejs';
 const MAX_DAILY_CANDIDATE_BUDGET = 20;
 const DISPATCH_LEASE_MS = 60_000;
 
-type StoredCandidate = { candidate: { name: string; category: string | null; status: 'NEW' | 'REVIEW_IDENTITY' | 'APPROVED' | 'REJECTED' | 'PROMOTED'; commercialAnalysis: unknown; phone: string | null; website: string | null; instagram: string | null; whatsapp: string | null; address: string | null; imageUrl: string | null; latitude: number | null; longitude: number | null } };
+type StoredCandidate = { candidate: { source?: string; name: string; category: string | null; status: 'NEW' | 'REVIEW_IDENTITY' | 'APPROVED' | 'REJECTED' | 'PROMOTED'; commercialAnalysis: unknown; phone: string | null; website: string | null; instagram: string | null; whatsapp: string | null; address: string | null; imageUrl: string | null; latitude: number | null; longitude: number | null } };
 
 // Re-scored with the current niche rules, so candidates saved by older runs show the real fit
 // (not the stale 42%) and are ranked fairly.
@@ -45,7 +45,8 @@ function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: strin
         quality: dataQualityScore({ osmId: '', source: 'Overture', ...item.candidate } as never)
       };
     })
-    .filter(({ fit }) => fit >= 80)
+    // Google and Foursquare already searched by category; the fit rules only read the Overture ones.
+    .filter(({ item, fit }) => fit >= 80 || item.candidate.source === 'Google Maps (Apify)' || item.candidate.source === 'Foursquare')
     .sort((first, second) => second.fit - first.fit || second.quality - first.quality || first.item.candidate.name.localeCompare(second.item.candidate.name, 'pt-BR'))
     .map(({ item }) => item);
 }

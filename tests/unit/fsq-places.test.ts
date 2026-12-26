@@ -1,7 +1,7 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { describe, expect, test } from 'vitest';
 
-import { buildFsqNameQuery, buildFsqNicheQuery, nicheCategories, fitsNameKind, normalizeFsqPlace } from '../../lib/fsq-places';
+import { buildFsqNameQuery, buildFsqNicheQuery, nicheRule, fitsNameKind, normalizeFsqPlace } from '../../lib/fsq-places';
 
 const bahia = { west: -46.7, south: -18.4, east: -37.3, north: -8.5 };
 
@@ -50,12 +50,22 @@ describe('Foursquare name search', () => {
       row('mute', 'Dining and Drinking > Restaurant', 'NULL'), row('old', 'Dining and Drinking > Restaurant', "'1'", '2025-01-01'),
       row('closed', 'Dining and Drinking > Restaurant', "'1'", '2026-11-01', "'2026-05-05'"), row('barber', 'Business > Barbershop')
     ].join(', ')}`);
-    const run = async (niche: string) => (await db.runAndReadAll(buildFsqNicheQuery({ categories: nicheCategories(niche)!, bounds: bahia, state: 'BA', now: new Date('2026-12-26') }, 'places')))
+    const run = async (niche: string) => (await db.runAndReadAll(buildFsqNicheQuery({ niche, bounds: bahia, state: 'BA', now: new Date('2026-12-26') }, 'places')))
       .getRowObjectsJS().map((item) => item.fsq_place_id);
 
     expect(await run('Restaurantes')).toEqual(['open']);
     expect(await run('bar')).toEqual([]);
-    expect(nicheCategories('marcenaria')).toBeNull();
+    expect(nicheRule('marcenaria')).toBeNull();
+
+    await db.run(`INSERT INTO places VALUES ${[
+      row('burger king', 'Dining and Drinking > Restaurant > Fast Food Restaurant'), row('celular', 'Dining and Drinking > Restaurant', "'(71) 99999-0000'"),
+      row('Barraca do Loro', 'Dining and Drinking > Restaurant')
+    ].join(', ')}`);
+    // A mobile number goes first, and fast food stays out of a restaurant search.
+    expect((await run('restaurante'))[0]).toBe('celular');
+    expect(await run('restaurante')).not.toContain('burger king');
+    expect(await run('hamburgueria')).toEqual(['burger king']);
+    expect(await run('barracas de praia')).toEqual(['Barraca do Loro']);
   });
 
   test('escapes what the user types', () => {

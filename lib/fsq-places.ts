@@ -70,37 +70,54 @@ const CATEGORY_NAMES: Record<string, string> = {
   'Dentist': 'Dentista', 'Pet Supplies Store': 'Pet shop', 'Automotive Repair Shop': 'Oficina mecânica'
 };
 
-// Niches and the Foursquare category names that answer them. A niche outside this list goes to Google Maps.
-const NICHES: Array<[RegExp, string]> = [
-  [/\b(restaurantes?|comida)\b/, 'Restaurant|Churrascaria|BBQ Joint|Pizzeria|Steakhouse'],
-  [/\bpizzarias?\b/, 'Pizzeria'], [/\bhamburguer(ia)?s?\b/, 'Burger Joint'], [/\b(bar|bares)\b/, 'Bar|Pub|Brewery'],
-  [/\b(lanchonetes?|lanches)\b/, 'Snack Place|Burger Joint|Sandwich'], [/\b(cafeterias?|cafes?)\b/, 'Café|Coffee Shop'],
-  [/\b(padarias?|confeitarias?)\b/, 'Bakery'], [/\bsorveterias?\b/, 'Ice Cream'], [/\bacademias?\b/, 'Gym|Fitness'],
-  [/\bbarbearias?\b/, 'Barbershop'], [/\b(salao|saloes)\b/, 'Hair Salon|Beauty|Nail Salon'], [/\bfarmacias?\b/, 'Pharmacy|Drugstore'],
-  [/\b(dentistas?|odontologi\w*)\b/, 'Dentist'], [/\b(oficinas?|mecanicas?)\b/, 'Automotive Repair'], [/\bpet ?shops?\b/, 'Pet Supplies|Pet Service'],
-  [/\b(hotel|hoteis|pousadas?)\b/, 'Hotel|Inn|Bed and Breakfast'], [/\b(roupas?|boutiques?)\b/, 'Clothing|Boutique'],
-  [/\b(mercados?|supermercados?|mercearias?)\b/, 'Grocery|Supermarket']
+// Niches and the Foursquare records that answer them. A niche outside this list goes to Google Maps.
+type NicheRule = { pattern: RegExp; categories: string; exclude?: string; also?: string };
+const labels = (names: string) => `regexp_matches(CAST(fsq_category_labels AS VARCHAR), ${literal(`\\b(${names})\\b`)})`;
+const mentions = (column: 'name' | 'address', words: string) => `regexp_matches(lower(strip_accents(${column})), ${literal(`\\b(${words})`)})`;
+
+const NICHES: NicheRule[] = [
+  // Beach stalls are mostly listed as ordinary food places, so the name and the seafront address count.
+  { pattern: /\b(barracas?|quiosques?|cabanas?|beach club)\b|\bde praia\b/, categories: 'Beach Bar',
+    also: `(${labels('Dining and Drinking')} AND (${mentions('name', 'barraca|quiosque|cabana|beach')} OR ${mentions('address', 'praia|orla|avenida oceanica|avenida atlantica')}))` },
+  // Fast food is its own niche: someone selling to restaurants does not want a burger chain.
+  { pattern: /\b(restaurantes?|comida)\b/, categories: 'Restaurant|Churrascaria|BBQ Joint|Pizzeria|Steakhouse', exclude: 'Fast Food|Burger Joint' },
+  { pattern: /\bhamburguer(ia)?s?\b/, categories: 'Burger Joint', also: `(${labels('Fast Food')} AND ${mentions('name', 'burg|mc ?donald|bob')})` },
+  { pattern: /\bpizzarias?\b/, categories: 'Pizzeria' }, { pattern: /\b(bar|bares)\b/, categories: 'Bar|Pub|Brewery' },
+  { pattern: /\b(lanchonetes?|lanches)\b/, categories: 'Snack Place|Burger Joint|Sandwich|Fast Food' },
+  { pattern: /\b(cafeterias?|cafes?)\b/, categories: 'Café|Coffee Shop' }, { pattern: /\b(padarias?|confeitarias?)\b/, categories: 'Bakery' },
+  { pattern: /\bsorveterias?\b/, categories: 'Ice Cream' }, { pattern: /\bacademias?\b/, categories: 'Gym|Fitness' },
+  { pattern: /\bbarbearias?\b/, categories: 'Barbershop' }, { pattern: /\b(salao|saloes)\b/, categories: 'Hair Salon|Beauty|Nail Salon' },
+  { pattern: /\bfarmacias?\b/, categories: 'Pharmacy|Drugstore' }, { pattern: /\b(dentistas?|odontologi\w*)\b/, categories: 'Dentist' },
+  { pattern: /\b(oficinas?|mecanicas?)\b/, categories: 'Automotive Repair' }, { pattern: /\bpet ?shops?\b/, categories: 'Pet Supplies|Pet Service' },
+  { pattern: /\b(hotel|hoteis|pousadas?)\b/, categories: 'Hotel|Inn|Bed and Breakfast' }, { pattern: /\b(roupas?|boutiques?)\b/, categories: 'Clothing|Boutique' },
+  { pattern: /\b(mercados?|supermercados?|mercearias?)\b/, categories: 'Grocery|Supermarket' }
 ];
 // A prospect has to be alive: a listing nobody touched in a year is left out of a niche search.
 const NICHE_STALE_AFTER_MONTHS = 12;
 const MAX_NICHE_RESULTS = 90;
+const MOBILE = `coalesce(regexp_matches(regexp_replace(tel, '[^0-9]', '', 'g'), '^(55)?[0-9]{2}9[0-9]{8}$'), false)`;
 
-export function nicheCategories(niche: string) {
+export function nicheRule(niche: string) {
   const normalized = normalizeSearchTerm(niche);
-  return NICHES.find(([pattern]) => pattern.test(normalized))?.[1] ?? null;
+  return NICHES.find(({ pattern }) => pattern.test(normalized)) ?? null;
 }
 
-export function buildFsqNicheQuery(input: { categories: string; bounds: SearchBounds; state: string; now?: Date }, table = FSQ_TABLE) {
+export function buildFsqNicheQuery(input: { niche: string; bounds: SearchBounds; state: string; limit?: number; now?: Date }, table = FSQ_TABLE) {
+  const rule = nicheRule(input.niche);
+  if (!rule) throw new Error('Nicho sem categoria Foursquare.');
+  const kind = `${labels(rule.categories)}${rule.exclude ? ` AND NOT ${labels(rule.exclude)}` : ''}`;
   return `
     SELECT ${COLUMNS}
     FROM ${table}
     WHERE ${openPlaces(input.bounds, input.state, NICHE_STALE_AFTER_MONTHS, input.now)}
-      AND regexp_matches(CAST(fsq_category_labels AS VARCHAR), ${literal(`\\b(${input.categories})\\b`)})
+      AND ((${kind})${rule.also ? ` OR ${rule.also}` : ''})
       AND address IS NOT NULL
       AND (tel IS NOT NULL OR website IS NOT NULL OR instagram IS NOT NULL)
-    ORDER BY CAST(website IS NOT NULL AS INTEGER) + CAST(instagram IS NOT NULL AS INTEGER) + CAST(tel IS NOT NULL AS INTEGER) DESC,
+    -- The ones that can be approached first: a mobile number, then Instagram.
+    ORDER BY ${MOBILE} DESC, instagram IS NOT NULL DESC,
+      CAST(website IS NOT NULL AS INTEGER) + CAST(tel IS NOT NULL AS INTEGER) DESC,
       CAST(date_refreshed AS VARCHAR) DESC
-    LIMIT ${MAX_NICHE_RESULTS}`;
+    LIMIT ${input.limit ?? MAX_NICHE_RESULTS}`;
 }
 
 export function normalizeFsqPlace(row: Record<string, unknown>): ExternalBusiness | null {
@@ -167,6 +184,6 @@ export async function searchFsqByName(input: { name: string; bounds: SearchBound
   return toPlaces(rows.filter((row) => fitsNameKind(input.name, row.category)));
 }
 
-export async function searchFsqByNiche(input: { categories: string; bounds: SearchBounds; state: string }, timeoutMs: number) {
+export async function searchFsqByNiche(input: { niche: string; bounds: SearchBounds; state: string; limit?: number }, timeoutMs: number) {
   return toPlaces(await runFsqQuery(buildFsqNicheQuery(input), timeoutMs));
 }

@@ -130,7 +130,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
     resumeAttempted.current.add(incomplete.id);
     // Remember across visits: leaving Darwin and coming back must not restart the search
     // (which kept adding unrelated companies) once it was already resumed for this campaign.
-    const storageKey = `darwin-resume:${incomplete.id}:${AUTONOMOUS_NATIONAL_SEARCH_VERSION}`;
+    const storageKey = `darwin-resume-2:${incomplete.id}:${AUTONOMOUS_NATIONAL_SEARCH_VERSION}`;
     try {
       if (window.localStorage.getItem(storageKey)) return;
       window.localStorage.setItem(storageKey, String(Date.now()));

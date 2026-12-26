@@ -1,7 +1,7 @@
 import { getCurrentUser } from '../../../lib/auth';
 import { prisma } from '../../../lib/db';
 import type { Prisma } from '@prisma/client';
-import { approachabilityRank, dataQualityScore, scoreBusiness } from '../../../lib/lead-score';
+import { approachabilityRank, compareProspects, dataQualityScore, scoreBusiness } from '../../../lib/lead-score';
 import {
   createOsmSearchService,
   ExternalBusiness,
@@ -18,7 +18,7 @@ import {
 } from '../../../lib/overture';
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
-import { isFsqEnabled, nicheCategories, searchFsqByName, searchFsqByNiche } from '../../../lib/fsq-places';
+import { isFsqEnabled, nicheRule, searchFsqByName, searchFsqByNiche } from '../../../lib/fsq-places';
 import { addSiteContacts } from '../../../lib/site-contacts';
 import { enrichProspectBatch } from '../../../lib/research/search-service';
 import { searchOvertureArea as searchProspectArea } from '../../../lib/overture-query';
@@ -147,9 +147,9 @@ export async function GET(request: Request) {
   // A company searched by name comes from the Foursquare open base first: no charge per search and
   // it lists units that a single Maps query leaves out. Google Maps covers it when it finds nothing.
   // A niche uses it too, inside a state or city, so a search is not capped at the few places Maps returns.
-  const categories = filters.businessName || national ? null : nicheCategories(filters.niche);
-  if ((filters.businessName || categories) && isFsqEnabled()) {
-    const onFsq = await searchOnFoursquare(filters, categories, national ? null : bounds, region ?? '', user.id);
+  const byNiche = !filters.businessName && !national && nicheRule(filters.niche) !== null;
+  if ((filters.businessName || byNiche) && isFsqEnabled()) {
+    const onFsq = await searchOnFoursquare(filters, byNiche, national ? null : bounds, region ?? '', user.id);
     if (onFsq?.length) return Response.json({ businesses: sortForResearchPage(onFsq), searchId: crypto.randomUUID(), hasMore: false });
     if (deadline - Date.now() < MIN_TIME_FOR_ANOTHER_AREA_MS) {
       return onFsq
@@ -264,11 +264,11 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string, de
   return businesses;
 }
 
-async function searchOnFoursquare(filters: ResearchFilters, categories: string | null, bounds: SearchBounds | null, region: string, ownerId: string) {
+async function searchOnFoursquare(filters: ResearchFilters, byNiche: boolean, bounds: SearchBounds | null, region: string, ownerId: string) {
   try {
     const state = region.split(',')[1]?.trim().toUpperCase() ?? '';
-    const found = categories && bounds
-      ? await searchFsqByNiche({ categories, bounds, state }, FSQ_LOOKUP_MS)
+    const found = byNiche && bounds
+      ? await searchFsqByNiche({ niche: filters.niche, bounds, state }, FSQ_LOOKUP_MS)
       : await searchFsqByName({ name: filters.businessName, bounds, state }, FSQ_LOOKUP_MS);
     return await filterBusinessesForResponse(await addSiteContacts(found, WEBSITE_CONTACTS_MS), filters, ownerId);
   } catch (error) {
@@ -306,7 +306,8 @@ function sameNamedLocation(first: ExternalBusiness, second: ExternalBusiness) {
 
 function sortForResearchPage(businesses: ExternalBusiness[]) {
   return [...businesses].sort((first, second) => {
-    return dataQualityScore(second) - dataQualityScore(first)
+    return compareProspects(first, second)
+      || dataQualityScore(second) - dataQualityScore(first)
       || approachabilityRank(first) - approachabilityRank(second)
       || first.name.localeCompare(second.name, 'pt-BR');
   });
