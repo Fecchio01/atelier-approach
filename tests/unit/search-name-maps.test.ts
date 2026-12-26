@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ overture: vi.fn(), maps: vi.fn() }));
+const fsq = vi.hoisted(() => ({ enabled: false, search: vi.fn() }));
+// A new user per request keeps the search rate limit out of the way.
+let requests = 0;
 
-vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => ({ id: 'ana' }) }));
+vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => ({ id: `ana-${requests += 1}` }) }));
 vi.mock('../../lib/db', () => ({ prisma: {
   researchDismissal: { findMany: async () => [] }, lead: { findMany: async () => [] },
   researchSearchSession: { deleteMany: async () => ({}), create: async () => ({}) }
@@ -12,6 +15,7 @@ vi.mock('../../lib/osm', async (importOriginal) => ({
   createOsmSearchService: () => ({ resolveSearchBounds: async () => ({ west: -38.6, south: -13.1, east: -38.3, north: -12.8 }) })
 }));
 vi.mock('../../lib/overture-query', () => ({ searchOvertureArea: mocks.overture }));
+vi.mock('../../lib/fsq-places', () => ({ isFsqEnabled: () => fsq.enabled, searchFsqByName: fsq.search }));
 vi.mock('../../lib/research/apify-google-places', () => ({ isApifyGooglePlacesEnabled: () => true, searchApifyGooglePlacesByName: mocks.maps }));
 vi.mock('../../lib/research/search-service', () => ({ enrichProspectBatch: async (businesses: unknown[]) => businesses }));
 
@@ -23,6 +27,7 @@ const search = () => GET(new Request('http://test/api/search?businessName=donana
 describe('name search', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    fsq.enabled = false;
     mocks.overture.mockResolvedValue({ businesses: [business('overture/1', 'Overture')], hitLimit: false });
   });
 
@@ -45,6 +50,17 @@ describe('name search', () => {
     const payload = await (await GET(new Request('http://test/api/search?niche=Loja+de+roupa&region=Bahia%2C+BA&city=Salvador'))).json();
     expect(payload.businesses.map((item: { osmId: string }) => item.osmId)).toEqual(['apify/2']);
     expect(mocks.overture).not.toHaveBeenCalled();
+  });
+
+  test('uses Foursquare for names and only asks Google when it finds nothing', async () => {
+    fsq.enabled = true;
+    fsq.search.mockResolvedValue([business('fsq/1', 'Foursquare')]);
+    expect((await (await search()).json()).businesses[0].osmId).toBe('fsq/1');
+    expect(mocks.maps).not.toHaveBeenCalled();
+
+    fsq.search.mockResolvedValue([]);
+    mocks.maps.mockResolvedValue([business('apify/1', 'Google Maps (Apify)')]);
+    expect((await (await search()).json()).businesses[0].osmId).toBe('apify/1');
   });
 
   test('an empty Google Maps answer stays empty', async () => {

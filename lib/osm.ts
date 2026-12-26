@@ -69,7 +69,7 @@ export type ExternalBusiness = {
   googleMapsUrl?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-  source?: 'OpenStreetMap' | 'Overture' | 'OpenStreetMap + Overture' | 'Google Maps (Apify)';
+  source?: 'OpenStreetMap' | 'Overture' | 'OpenStreetMap + Overture' | 'Google Maps (Apify)' | 'Foursquare';
   lastSyncedAt?: string | null;
   alreadyWorked?: boolean;
   crmHref?: string | null;

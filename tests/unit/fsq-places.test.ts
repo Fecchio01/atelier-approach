@@ -1,0 +1,38 @@
+import { DuckDBInstance } from '@duckdb/node-api';
+import { describe, expect, test } from 'vitest';
+
+import { buildFsqNameQuery, normalizeFsqPlace } from '../../lib/fsq-places';
+
+const bahia = { west: -46.7, south: -18.4, east: -37.3, north: -8.5 };
+
+describe('Foursquare name search', () => {
+  test('keeps the open units and leaves out closed, flagged, stale, empty and out-of-state rows', async () => {
+    const db = await (await DuckDBInstance.create(':memory:')).connect();
+    await db.run(`CREATE TABLE places (fsq_place_id VARCHAR, name VARCHAR, address VARCHAR, locality VARCHAR, region VARCHAR, tel VARCHAR, website VARCHAR,
+      instagram VARCHAR, latitude DOUBLE, longitude DOUBLE, fsq_category_labels VARCHAR[], country VARCHAR, date_closed VARCHAR, unresolved_flags VARCHAR[], date_refreshed VARCHAR)`);
+    const row = (id: string, name: string, over: Record<string, string> = {}) => {
+      const value = { address: "'Rua 1'", locality: "'Salvador'", region: "'BA'", latitude: '-12.9', closed: 'NULL', flags: 'NULL', refreshed: "'2026-11-01'", ...over };
+      return `('${id}', '${name}', ${value.address}, ${value.locality}, ${value.region}, NULL, NULL, '@donana', ${value.latitude}, -38.5, ['Dining > Restaurant'], 'BR', ${value.closed}, ${value.flags}, ${value.refreshed})`;
+    };
+    await db.run(`INSERT INTO places VALUES ${[
+      row('1', 'Donana Restaurante'),
+      row('2', 'Donana', { address: 'NULL', locality: "'Praia do Forte'", region: 'NULL' }),
+      row('3', 'Donana fechada', { closed: "'2025-01-01'" }),
+      row('4', 'Donana sinalizada', { flags: "['closed']" }),
+      row('5', 'Donana antiga', { refreshed: "'2019-01-01'" }),
+      row('6', 'Donana sem lugar', { address: 'NULL', locality: 'NULL' }),
+      row('7', 'Donana de Pernambuco', { region: "'PE'" }),
+      row('8', 'Donna Bella')
+    ].join(', ')}`);
+
+    const sql = buildFsqNameQuery({ name: 'Restaurante Donana', bounds: bahia, state: 'BA', now: new Date('2026-12-25') }, 'places');
+    const found = (await db.runAndReadAll(sql)).getRowObjectsJS().map((item) => normalizeFsqPlace(item)!);
+
+    expect(found.map((place) => place.osmId).sort()).toEqual(['fsq/1', 'fsq/2']);
+    expect(found.find((place) => place.osmId === 'fsq/1')).toMatchObject({ category: 'Restaurant', instagram: 'https://instagram.com/donana', address: 'Rua 1, Salvador, BA' });
+  });
+
+  test('escapes what the user types', () => {
+    expect(buildFsqNameQuery({ name: "d'ana", bounds: null, state: '' })).not.toContain("'d'ana'");
+  });
+});

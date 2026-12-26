@@ -5,7 +5,8 @@ import { approachabilityRank, dataQualityScore, scoreBusiness } from '../../../l
 import {
   createOsmSearchService,
   ExternalBusiness,
-  isGenericBusinessName
+  isGenericBusinessName,
+  type SearchBounds
 } from '../../../lib/osm';
 import {
   OvertureSearchArea,
@@ -17,6 +18,7 @@ import {
 } from '../../../lib/overture';
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
+import { isFsqEnabled, searchFsqByName } from '../../../lib/fsq-places';
 import { enrichProspectBatch } from '../../../lib/research/search-service';
 import { searchOvertureArea as searchProspectArea } from '../../../lib/overture-query';
 
@@ -37,6 +39,7 @@ const MAX_AREA_QUERY_MS = 45_000;
 const MIN_TIME_FOR_ANOTHER_AREA_MS = 20_000;
 const MIN_TIME_FOR_ANOTHER_BATCH_MS = 12_000;
 const MAPS_NAME_LOOKUP_MS = 48_000;
+const FSQ_LOOKUP_MS = 40_000;
 const ENRICHMENT_BATCH_SIZE = 20;
 const searchAttemptsByUser = new Map<string, number[]>();
 // OpenStreetMap is used only to resolve state/city bounds. Prospect records
@@ -139,10 +142,22 @@ export async function GET(request: Request) {
     seenBusinesses: []
   };
 
+  // A company searched by name comes from the Foursquare open base first: no charge per search and
+  // it lists units that a single Maps query leaves out. Google Maps covers it when it finds nothing.
+  if (filters.businessName && isFsqEnabled()) {
+    const onFsq = await searchOnFoursquare(filters, national ? null : bounds, region ?? '', user.id);
+    if (onFsq?.length) return Response.json({ businesses: sortForResearchPage(onFsq), searchId: crypto.randomUUID(), hasMore: false });
+    if (deadline - Date.now() < MIN_TIME_FOR_ANOTHER_AREA_MS) {
+      return onFsq
+        ? Response.json({ businesses: [], searchId: crypto.randomUUID(), hasMore: false })
+        : unavailableResponse('A busca demorou mais do que o esperado. Tente de novo em instantes.');
+    }
+  }
+
   // Google Maps drops closed businesses, while the open base keeps their addresses for years, so
   // it is the only source whenever it is configured. Without a state the search covers Brazil.
   if (isApifyGooglePlacesEnabled()) {
-    const onMaps = await searchOnGoogleMaps(filters, city ?? '', region ?? '', user.id);
+    const onMaps = await searchOnGoogleMaps(filters, city ?? '', region ?? '', user.id, Math.min(MAPS_NAME_LOOKUP_MS, deadline - Date.now()));
     if (!onMaps) return unavailableResponse('O Google Maps não respondeu agora. Tente de novo em instantes.');
     return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
   }
@@ -245,9 +260,22 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string, de
   return businesses;
 }
 
-async function searchOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string) {
+async function searchOnFoursquare(filters: ResearchFilters, bounds: SearchBounds | null, region: string, ownerId: string) {
   try {
-    const found = await searchApifyGooglePlacesByName({ name: filters.businessName || filters.niche, city, region }, MAPS_NAME_LOOKUP_MS);
+    const state = region.split(',')[1]?.trim().toUpperCase() ?? '';
+    const found = await searchFsqByName({ name: filters.businessName, bounds, state }, FSQ_LOOKUP_MS);
+    return await filterBusinessesForResponse(found, filters, ownerId);
+  } catch (error) {
+    console.error('[api/search] Foursquare lookup failed', {
+      error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
+    });
+    return null;
+  }
+}
+
+async function searchOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string, timeoutMs: number) {
+  try {
+    const found = await searchApifyGooglePlacesByName({ name: filters.businessName || filters.niche, city, region }, timeoutMs);
     return await filterBusinessesForResponse(found, filters, ownerId);
   } catch (error) {
     console.error('[api/search] Apify lookup failed', {
