@@ -95,7 +95,8 @@ const NICHES: NicheRule[] = [
 ];
 // A prospect has to be alive: a listing nobody touched in a year is left out of a niche search.
 const NICHE_STALE_AFTER_MONTHS = 12;
-const MAX_NICHE_RESULTS = 90;
+// High enough to show a whole neighbourhood or city's best without making the page heavy.
+const MAX_NICHE_RESULTS = 300;
 const MOBILE = `coalesce(regexp_matches(regexp_replace(tel, '[^0-9]', '', 'g'), '^(55)?[0-9]{2}9[0-9]{8}$'), false)`;
 
 export function nicheRule(niche: string) {

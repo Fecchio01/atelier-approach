@@ -2,16 +2,18 @@ import { organizationOfCampaign } from '@/lib/organization-of';
 import { isPrimaryOrganization, runAsOrganization } from '@/lib/tenant';
 import { prisma } from '@/lib/db';
 import { sleep } from 'workflow';
-import { countVisibleCampaignCandidates, filterAvailableCampaignBusinesses, persistCampaignCandidates } from '@/lib/research/candidates';
+import { countVisibleCampaignCandidates, matchesStoredCandidateNiche, filterAvailableCampaignBusinesses, persistCampaignCandidates } from '@/lib/research/candidates';
 import { enrichProspectBatch, resolveProspectSearchPlan, splitProspectSearchArea } from '@/lib/research/search-service';
 import { searchOvertureArea as searchProspectArea } from '@/lib/overture-query';
 import { isFsqEnabled, nicheRule, searchFsqByNiche } from '@/lib/fsq-places';
 import { addSiteContacts } from '@/lib/site-contacts';
 import { createOsmSearchService } from '@/lib/osm';
 import { compareProspects } from '@/lib/lead-score';
+import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
+import { FSQ_SEARCH_VERSION } from '@/lib/research/preferences';
 import { forThisSeller, loadSellerDescription } from '@/lib/research/buyer-profile';
 import { getApifyGooglePlacesSearch, isApifyGooglePlacesEnabled, startApifyGooglePlacesSearch } from '@/lib/research/apify-google-places';
-import { analyzeProspect, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
 import { isCityLocked, meetsRequirements, readRequirements, type ContactRequirement } from '@/lib/research/preferences';
 import { dataQualityScore } from '@/lib/lead-score';
 import { matchesOvertureSearch } from '@/lib/overture';
@@ -30,7 +32,7 @@ type CampaignCheckpoint = {
   apifyAttemptedAt?: string;
   apifyCompleted?: boolean;
   apifyRunId?: string;
-  fsqAttempted?: boolean;
+  fsqSearch?: number;
 };
 
 export async function prospectingCampaign(campaignId: string) {
@@ -81,7 +83,7 @@ async function processCampaignArea(campaignId: string) {
   }
 
   // The Foursquare open base first: it has no charge and can fill the whole day's list.
-  if (isFsqEnabled() && nicheRule(campaign.niche) && !checkpoint.fsqAttempted) {
+  if (isFsqEnabled() && nicheRule(campaign.niche) && checkpoint.fsqSearch !== FSQ_SEARCH_VERSION) {
     await processFsqCampaignBatch(campaign, availableCount, checkpoint, terms);
     return { completed: false, status: 'RUNNING' };
   }
@@ -288,13 +290,12 @@ const MIN_DAILY_DATA_QUALITY = 6;
 function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, terms: string[]) {
   return businesses
     .filter((business) => matchesOvertureSearch(business, { niche, terms }))
-    // The fit score reads the open base categories, so Google results skip it.
-    .filter((business) => business.source === 'Google Maps (Apify)' || analyzeProspect({
-      niche, terms, name: business.name, category: business.category ?? null, categoryHierarchy: business.categoryHierarchy ?? null,
+    .filter((business) => analyzeCandidate({
+      niche, terms, source: business.source, name: business.name, category: business.category ?? null, categoryHierarchy: business.categoryHierarchy ?? null,
       address: business.address ?? null, phone: business.phone ?? null, website: business.website ?? null,
       instagram: business.instagram ?? null, whatsapp: business.whatsapp ?? null,
       latitude: business.latitude ?? null, longitude: business.longitude ?? null, status: 'NEW'
-    }).fitScore >= 80)
+    }).fitScore >= MIN_ADHERENCE)
     // A company worth a daily slot has a phone, an address and a site or Instagram (score >= 6).
     .filter((business) => dataQualityScore(business) >= MIN_DAILY_DATA_QUALITY)
     .sort((first, second) => dataQualityScore(second) - dataQualityScore(first));
@@ -318,7 +319,7 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     apifyAttemptedAt?: unknown;
     apifyCompleted?: unknown;
     apifyRunId?: unknown;
-    fsqAttempted?: unknown;
+    fsqSearch?: unknown;
   };
   return {
     areas: Array.isArray(parsed.areas) ? parsed.areas as OvertureSearchArea[] : [],
@@ -330,7 +331,7 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     ...(typeof parsed.apifyAttemptedAt === 'string' ? { apifyAttemptedAt: parsed.apifyAttemptedAt } : {}),
     ...(parsed.apifyCompleted === true ? { apifyCompleted: true } : {}),
     ...(typeof parsed.apifyRunId === 'string' ? { apifyRunId: parsed.apifyRunId } : {}),
-    ...(parsed.fsqAttempted === true ? { fsqAttempted: true } : {})
+    ...(typeof parsed.fsqSearch === 'number' ? { fsqSearch: parsed.fsqSearch } : {})
   };
 }
 
@@ -352,7 +353,9 @@ async function processFsqCampaignBatch(
       })).map(({ externalId }) => externalId));
       const require = readRequirements(campaign.criteria);
       const fresh = forThisSeller(found, await loadSellerDescription())
-        .filter((business) => !seen.has(business.osmId) && meetsRequirements(business, require)).sort(compareProspects);
+        .filter((business) => !seen.has(business.osmId) && meetsRequirements(business, require)
+          && matchesStoredCandidateNiche({ name: business.name, category: business.category ?? null, source: business.source, address: business.address }, campaign.niche, terms))
+        .sort(compareProspects);
       const eligible = await filterAvailableCampaignBusinesses(prisma, campaign.id, fresh);
       batch = await addSiteContacts(eligible.slice(0, Math.max(0, campaign.maxCandidates - availableCount)), 8_000);
     }
@@ -370,7 +373,7 @@ async function processFsqCampaignBatch(
     const saved = await tx.researchCampaign.updateMany({
       where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
       data: {
-        checkpoint: { ...checkpoint, fsqAttempted: true },
+        checkpoint: { ...checkpoint, fsqSearch: FSQ_SEARCH_VERSION },
         checkpointVersion: { increment: 1 },
         candidateCount,
         status: filled ? 'COMPLETED' : 'RUNNING',
@@ -492,7 +495,7 @@ function apifyCheckpoint(checkpoint: CampaignCheckpoint) {
     ...(checkpoint.apifyAttemptedAt ? { apifyAttemptedAt: checkpoint.apifyAttemptedAt } : {}),
     ...(checkpoint.apifyCompleted ? { apifyCompleted: true } : {}),
     ...(checkpoint.apifyRunId ? { apifyRunId: checkpoint.apifyRunId } : {}),
-    ...(checkpoint.fsqAttempted ? { fsqAttempted: true } : {})
+    ...(checkpoint.fsqSearch ? { fsqSearch: checkpoint.fsqSearch } : {})
   };
 }
 

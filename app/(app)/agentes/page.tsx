@@ -4,7 +4,8 @@ import { AgentNextActions } from '@/components/agent-next-actions';
 import { AutonomousProspectingPanel, type AutonomousCampaign, type ProspectAnalysis } from '@/components/autonomous-prospecting-panel';
 import { automationPolicy } from '@/lib/agents/policy';
 import { prisma } from '@/lib/db';
-import { analyzeProspect } from '@/lib/research/autonomous';
+import { analyzeCandidate } from '@/lib/research/adherence';
+import { readSearchTerms } from '@/lib/research/niche-terms';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { getCategoryCalibration } from '@/lib/research/feedback';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
@@ -50,7 +51,7 @@ export default async function AgentsPage() {
     error: campaign.error,
     createdAt: campaign.createdAt.toISOString(),
     candidates: isCampaignBatchReady({ ...campaign, candidateCount: availableCounts[index] ?? 0 }) ? campaign.candidates
-      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche))
+      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria)))
       .slice(0, campaign.maxCandidates)
       .map(({ candidate, firstSeenAt }) => ({
       firstSeenAt: firstSeenAt.toISOString(),
@@ -72,8 +73,10 @@ export default async function AgentsPage() {
         whatsapp: candidate.whatsapp,
         imageUrl: candidate.imageUrl,
         commercialAnalysis: (() => {
-          const analysis = analyzeProspect({
+          const analysis = analyzeCandidate({
             niche: campaign.niche,
+            terms: readSearchTerms(campaign.criteria),
+            source: candidate.source,
             name: candidate.name,
             category: candidate.category,
             address: candidate.address,

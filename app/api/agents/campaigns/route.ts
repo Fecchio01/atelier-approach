@@ -7,7 +7,7 @@ import { prisma } from '@/lib/db';
 import { createResearchCampaignSchema } from '@/lib/research/contracts';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { startProspectingCampaign } from '@/lib/research/runtime';
-import { analyzeProspect } from '@/lib/research/autonomous';
+import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import { readSearchTerms } from '@/lib/research/niche-terms';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { dataQualityScore } from '@/lib/lead-score';
@@ -26,7 +26,7 @@ function freshAnalysis(item: StoredCandidate, niche: string, terms: string[]) {
   const { candidate } = item;
   const stored = candidate.commercialAnalysis && typeof candidate.commercialAnalysis === 'object' && !Array.isArray(candidate.commercialAnalysis)
     ? candidate.commercialAnalysis as Record<string, unknown> : {};
-  return analyzeProspect({ niche, terms, name: candidate.name, category: candidate.category,
+  return analyzeCandidate({ niche, terms, source: candidate.source, name: candidate.name, category: candidate.category,
     categoryHierarchy: typeof stored.categoryHierarchy === 'string' ? stored.categoryHierarchy : null,
     address: candidate.address, phone: candidate.phone, website: candidate.website, instagram: candidate.instagram,
     whatsapp: candidate.whatsapp, latitude: candidate.latitude, longitude: candidate.longitude, status: candidate.status });
@@ -45,8 +45,7 @@ function bestCandidatesFirst<T extends StoredCandidate>(items: T[], niche: strin
         quality: dataQualityScore({ osmId: '', source: 'Overture', ...item.candidate } as never)
       };
     })
-    // Google and Foursquare already searched by category; the fit rules only read the Overture ones.
-    .filter(({ item, fit }) => fit >= 80 || item.candidate.source === 'Google Maps (Apify)' || item.candidate.source === 'Foursquare')
+    .filter(({ fit }) => fit >= MIN_ADHERENCE)
     .sort((first, second) => second.fit - first.fit || second.quality - first.quality || first.item.candidate.name.localeCompare(second.item.candidate.name, 'pt-BR'))
     .map(({ item }) => item);
 }

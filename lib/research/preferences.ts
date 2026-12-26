@@ -18,6 +18,8 @@ export type HistoryEntry = { before: SettingsSnapshot; plannedIds: string[] };
 export type DarwinPreferences = { cities: PreferredCity[]; require: ContactRequirement[]; history: HistoryEntry[] };
 
 export const MAX_UNDO_STEPS = 5;
+/** Raised when the Foursquare rules change, so a short list of the day is filled again. */
+export const FSQ_SEARCH_VERSION = 2;
 
 export function parsePreferences(value: unknown): DarwinPreferences {
   const raw = value && typeof value === 'object' && !Array.isArray(value) ? value as Partial<DarwinPreferences> : {};

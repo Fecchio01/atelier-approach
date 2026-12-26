@@ -2,6 +2,7 @@ import { currentOrganizationId } from '@/lib/tenant';
 import type { Prisma } from '@prisma/client';
 
 import type { ExternalBusiness } from '@/lib/osm';
+import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import { analyzeProspect } from '@/lib/research/autonomous';
 import { matchesOvertureSearch } from '@/lib/overture';
 import { readSearchTerms } from '@/lib/research/niche-terms';
@@ -23,7 +24,7 @@ export async function countVisibleCampaignCandidates(db: CandidateQueries, campa
         discardedAt: null
       }
     },
-    select: { candidate: { select: { name: true, category: true, source: true, commercialAnalysis: true } } }
+    select: { candidate: { select: { name: true, category: true, source: true, address: true, status: true, commercialAnalysis: true } } }
   });
   return linkedCandidates.filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, terms)).length;
 }
@@ -32,12 +33,18 @@ export function matchesStoredCandidateNiche(candidate: {
   name: string;
   category: string | null;
   source?: string | null;
+  address?: string | null;
+  status?: Parameters<typeof analyzeProspect>[0]['status'];
   commercialAnalysis?: Prisma.JsonValue | null;
 }, niche: string, terms?: string[]) {
   const analysis = candidate.commercialAnalysis;
   const categoryHierarchy = analysis && typeof analysis === 'object' && !Array.isArray(analysis)
     && typeof analysis.categoryHierarchy === 'string' ? analysis.categoryHierarchy : null;
-  return matchesOvertureSearch({ name: candidate.name, category: candidate.category, categoryHierarchy, source: candidate.source }, { niche, terms });
+  // Only strong matches count, so the daily list is filled with what the screen will really show.
+  return matchesOvertureSearch({ name: candidate.name, category: candidate.category, categoryHierarchy, source: candidate.source }, { niche, terms })
+    && analyzeCandidate({ niche, terms, name: candidate.name, category: candidate.category, categoryHierarchy, source: candidate.source,
+      address: candidate.address ?? null, phone: null, website: null, instagram: null, whatsapp: null, latitude: null, longitude: null,
+      status: candidate.status ?? 'NEW' }).fitScore >= MIN_ADHERENCE;
 }
 
 /** Avoid wasting enrichment and area capacity on previously discarded/promoted/CRM-linked leads. */
