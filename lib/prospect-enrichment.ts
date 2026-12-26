@@ -116,7 +116,7 @@ export async function enrichFromOfficialWebsite(website: string, expectedBusines
 
 export async function enrichOvertureBusinesses(businesses: ExternalBusiness[]): Promise<ExternalBusiness[]> {
   const candidates = businesses.map((business, index) => ({ business, index }))
-    .filter(({ business }) => business.source === 'Overture' && business.website);
+    .filter(({ business }) => (business.source === 'Overture' || business.source === 'Foursquare') && business.website);
   const enriched = new Map<number, EnrichedContactFields>();
   for (let offset = 0; offset < candidates.length; offset += 10) {
     const chunk = candidates.slice(offset, offset + 10);

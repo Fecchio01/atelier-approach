@@ -45,6 +45,25 @@ export function buildFsqNameQuery(input: { name: string; bounds: SearchBounds | 
     LIMIT ${MAX_RESULTS}`;
 }
 
+// Someone looking for "restaurante X" must not get a pharmacy or a hostel with the same name.
+export function fitsNameKind(name: string, categoryLabels: unknown) {
+  const asksForFood = /\b(restaurante|bar|lanchonete|pizzaria|cafeteria|padaria|sorveteria)\b/.test(normalizeSearchTerm(name));
+  // A record without a category may still be the restaurant, so it stays.
+  return !asksForFood || typeof categoryLabels !== 'string' || !categoryLabels.trim() || categoryLabels.includes('Dining and Drinking');
+}
+
+// The most common Foursquare labels in Portuguese; anything else is shown as published.
+const CATEGORY_NAMES: Record<string, string> = {
+  'Restaurant': 'Restaurante', 'Brazilian Restaurant': 'Restaurante brasileiro', 'Baiano Restaurant': 'Restaurante baiano',
+  'Northeastern Brazilian Restaurant': 'Restaurante nordestino', 'Seafood Restaurant': 'Restaurante de frutos do mar',
+  'Italian Restaurant': 'Restaurante italiano', 'Japanese Restaurant': 'Restaurante japonês', 'BBQ Joint': 'Churrascaria',
+  'Churrascaria': 'Churrascaria', 'Pizzeria': 'Pizzaria', 'Burger Joint': 'Hamburgueria', 'Snack Place': 'Lanchonete',
+  'Café': 'Cafeteria', 'Coffee Shop': 'Cafeteria', 'Bakery': 'Padaria', 'Ice Cream Parlor': 'Sorveteria', 'Bar': 'Bar',
+  'Pharmacy': 'Farmácia', 'Drugstore': 'Farmácia', 'Hostel': 'Hospedagem', 'Hotel': 'Hotel', 'Clothing Store': 'Loja de roupas',
+  'Beauty Salon': 'Salão de beleza', 'Barbershop': 'Barbearia', 'Gym and Studio': 'Academia', 'Supermarket': 'Supermercado',
+  'Dentist': 'Dentista', 'Pet Supplies Store': 'Pet shop', 'Automotive Repair Shop': 'Oficina mecânica'
+};
+
 export function normalizeFsqPlace(row: Record<string, unknown>): ExternalBusiness | null {
   const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
   const id = text(row.fsq_place_id);
@@ -52,6 +71,8 @@ export function normalizeFsqPlace(row: Record<string, unknown>): ExternalBusines
   if (!id || !name) return null;
   const instagram = text(row.instagram)?.replace(/^@/, '') ?? null;
   const region = text(row.region);
+  // Labels look like "[Dining and Drinking > Restaurant]": the last step is the useful one.
+  const category = text(row.category)?.replace(/[[\]']/g, '').split(',')[0].split('>').pop()?.trim() || null;
   return {
     osmId: `fsq/${id}`,
     name,
@@ -60,8 +81,7 @@ export function normalizeFsqPlace(row: Record<string, unknown>): ExternalBusines
     instagram: instagram ? (instagram.startsWith('http') ? instagram : `https://instagram.com/${instagram}`) : null,
     whatsapp: null,
     address: [text(row.address), text(row.locality), region].filter(Boolean).join(', ') || null,
-    // Labels look like "[Dining and Drinking > Restaurant]": the last step is the useful one.
-    category: text(row.category)?.replace(/[[\]']/g, '').split(',')[0].split('>').pop()?.trim() || null,
+    category: category ? CATEGORY_NAMES[category] ?? category : null,
     latitude: typeof row.latitude === 'number' ? row.latitude : null,
     longitude: typeof row.longitude === 'number' ? row.longitude : null,
     source: 'Foursquare'
@@ -87,7 +107,7 @@ export async function searchFsqByName(input: { name: string; bounds: SearchBound
     connectionPromise ??= connect();
     connection = await connectionPromise;
     const rows = (await connection.runAndReadAll(buildFsqNameQuery(input))).getRowObjectsJS();
-    return rows.map(normalizeFsqPlace).filter((place): place is ExternalBusiness => place !== null);
+    return rows.filter((row) => fitsNameKind(input.name, row.category)).map(normalizeFsqPlace).filter((place): place is ExternalBusiness => place !== null);
   };
   try {
     return await Promise.race([query(), new Promise<never>((_, reject) => {

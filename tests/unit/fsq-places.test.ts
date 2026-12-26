@@ -1,7 +1,7 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { describe, expect, test } from 'vitest';
 
-import { buildFsqNameQuery, normalizeFsqPlace } from '../../lib/fsq-places';
+import { buildFsqNameQuery, fitsNameKind, normalizeFsqPlace } from '../../lib/fsq-places';
 
 const bahia = { west: -46.7, south: -18.4, east: -37.3, north: -8.5 };
 
@@ -29,7 +29,14 @@ describe('Foursquare name search', () => {
     const found = (await db.runAndReadAll(sql)).getRowObjectsJS().map((item) => normalizeFsqPlace(item)!);
 
     expect(found.map((place) => place.osmId).sort()).toEqual(['fsq/1', 'fsq/2']);
-    expect(found.find((place) => place.osmId === 'fsq/1')).toMatchObject({ category: 'Restaurant', instagram: 'https://instagram.com/donana', address: 'Rua 1, Salvador, BA' });
+    expect(found.find((place) => place.osmId === 'fsq/1')).toMatchObject({ category: 'Restaurante', instagram: 'https://instagram.com/donana', address: 'Rua 1, Salvador, BA' });
+  });
+
+  test('a restaurant search drops other kinds of business but keeps uncategorised ones', () => {
+    expect(fitsNameKind('restaurante donana', '[Health and Medicine > Pharmacy]')).toBe(false);
+    expect(fitsNameKind('Restaurante Donana', '[Dining and Drinking > Restaurant]')).toBe(true);
+    expect(fitsNameKind('Restaurante Donana', null)).toBe(true);
+    expect(fitsNameKind('donana', '[Health and Medicine > Pharmacy]')).toBe(true);
   });
 
   test('escapes what the user types', () => {

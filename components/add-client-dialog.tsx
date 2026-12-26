@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { phoneToWhatsAppHref } from '../lib/contact-links';
 import type { ExternalBusiness } from '@/lib/osm';
 import { parseMoney } from '@/lib/company-fields';
 import { REGIONS } from '@/lib/regions';
@@ -54,7 +55,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
   function pick(business: ExternalBusiness) {
     setPicked(business);
     setForm((current) => ({
-      ...current, name: business.name, phone: business.phone ?? '', whatsapp: business.whatsapp ?? '',
+      ...current, name: business.name, phone: business.phone ?? '', whatsapp: business.whatsapp ?? (phoneToWhatsAppHref(business.phone) ? business.phone ?? '' : ''),
       instagram: business.instagram ?? '', website: business.website ?? '', address: business.address ?? ''
     }));
     setMode('type');
@@ -99,6 +100,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
         {results.map((business) => <li key={business.osmId}><button type="button" onClick={() => pick(business)} className="w-full rounded-lg border border-white/10 p-3 text-left hover:border-[var(--atelier-green)]/50">
           <span className="block break-words text-sm font-semibold">{business.name}</span>
           <span className="mt-1 block break-words text-xs text-white/45">{business.address || 'Sem endereço publicado'}</span>
+          <span className="mt-1 block break-words text-xs text-white/45">{[business.category || 'Nicho não informado', business.phone || 'Sem telefone', business.whatsapp || phoneToWhatsAppHref(business.phone) ? 'WhatsApp' : 'Sem WhatsApp'].join(' · ')}</span>
         </button></li>)}
       </ul> : <p className="mt-3 text-sm text-white/50">Nada encontrado. Você pode digitar os dados.</p> : null}
     </> : <form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-3 sm:grid-cols-2">

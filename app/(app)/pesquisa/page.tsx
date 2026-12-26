@@ -194,7 +194,7 @@ export default function PesquisaPage() {
       </div>
 
       <p className="mt-10 text-xs text-white/45">
-        Empresas: <a className="underline underline-offset-2 hover:text-white" href="https://overturemaps.org/">Overture Maps Foundation</a>. Limites geográficos: © <a className="underline underline-offset-2 hover:text-white" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+        Empresas: <a className="underline underline-offset-2 hover:text-white" href="https://overturemaps.org/">Overture Maps Foundation</a> e <a className="underline underline-offset-2 hover:text-white" href="https://opensource.foursquare.com/os-places/">Foursquare OS Places</a>. Limites geográficos: © <a className="underline underline-offset-2 hover:text-white" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
       </p>
     </section>
   );
