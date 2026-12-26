@@ -19,6 +19,7 @@ import {
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
 import { isFsqEnabled, searchFsqByName } from '../../../lib/fsq-places';
+import { addSiteContacts } from '../../../lib/site-contacts';
 import { enrichProspectBatch } from '../../../lib/research/search-service';
 import { searchOvertureArea as searchProspectArea } from '../../../lib/overture-query';
 
@@ -265,26 +266,13 @@ async function searchOnFoursquare(filters: ResearchFilters, bounds: SearchBounds
   try {
     const state = region.split(',')[1]?.trim().toUpperCase() ?? '';
     const found = await searchFsqByName({ name: filters.businessName, bounds, state }, FSQ_LOOKUP_MS);
-    return await filterBusinessesForResponse(await withWebsiteContacts(found), filters, ownerId);
+    return await filterBusinessesForResponse(await addSiteContacts(found, WEBSITE_CONTACTS_MS), filters, ownerId);
   } catch (error) {
     console.error('[api/search] Foursquare lookup failed', {
       error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
     });
     return null;
   }
-}
-
-// Adds the WhatsApp and Instagram published on each official site. It only ever adds: a slow or
-// contradicting site never removes a unit from the results.
-async function withWebsiteContacts(found: ExternalBusiness[]) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const enriched = await Promise.race([
-    enrichProspectBatch(found.slice(0, INITIAL_RESULTS_PER_PAGE)).catch(() => []),
-    new Promise<ExternalBusiness[]>((resolve) => { timer = setTimeout(() => resolve([]), WEBSITE_CONTACTS_MS); })
-  ]);
-  clearTimeout(timer);
-  const byId = new Map(enriched.map((business) => [business.osmId, business]));
-  return found.map((business) => byId.get(business.osmId) ?? business);
 }
 
 async function searchOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string, timeoutMs: number) {

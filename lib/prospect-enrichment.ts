@@ -116,7 +116,7 @@ export async function enrichFromOfficialWebsite(website: string, expectedBusines
 
 export async function enrichOvertureBusinesses(businesses: ExternalBusiness[]): Promise<ExternalBusiness[]> {
   const candidates = businesses.map((business, index) => ({ business, index }))
-    .filter(({ business }) => (business.source === 'Overture' || business.source === 'Foursquare') && business.website);
+    .filter(({ business }) => business.source === 'Overture' && business.website);
   const enriched = new Map<number, EnrichedContactFields>();
   for (let offset = 0; offset < candidates.length; offset += 10) {
     const chunk = candidates.slice(offset, offset + 10);
@@ -244,7 +244,7 @@ function cacheResult(cacheKey: string, value: EnrichedContactFields) {
   return value;
 }
 
-async function readLimitedText(response: Response) {
+export async function readLimitedText(response: Response) {
   if (!response.body) return '';
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -428,7 +428,7 @@ function metaContent(html: string, property: string) {
   return null;
 }
 
-function safeHttpUrl(value: string, base?: string) {
+export function safeHttpUrl(value: string, base?: string) {
   if (!value.trim()) return null;
   try {
     const url = new URL(value, base);

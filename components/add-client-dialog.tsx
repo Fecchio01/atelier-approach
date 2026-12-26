@@ -100,12 +100,15 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
         {results.map((business) => <li key={business.osmId}><button type="button" onClick={() => pick(business)} className="w-full rounded-lg border border-white/10 p-3 text-left hover:border-[var(--atelier-green)]/50">
           <span className="block break-words text-sm font-semibold">{business.name}</span>
           <span className="mt-1 block break-words text-xs text-white/45">{business.address || 'Sem endereço publicado'}</span>
-          <span className="mt-1 block break-words text-xs text-white/45">{[business.category || 'Nicho não informado', business.phone || 'Sem telefone', business.whatsapp || phoneToWhatsAppHref(business.phone) ? 'WhatsApp' : 'Sem WhatsApp'].join(' · ')}</span>
+          <span className="mt-1 block break-words text-xs text-white/45">{[business.category || 'Nicho não informado', business.phone || 'Sem telefone', business.whatsapp || phoneToWhatsAppHref(business.phone) ? 'WhatsApp' : business.siteWhatsapps?.length ? 'WhatsApp no site' : 'Sem WhatsApp'].join(' · ')}</span>
         </button></li>)}
       </ul> : <p className="mt-3 text-sm text-white/50">Nada encontrado. Você pode digitar os dados.</p> : null}
     </> : <form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-3 sm:grid-cols-2">
       <label className="text-xs text-white/55 sm:col-span-2">Nome<input className={field} value={form.name} onChange={set('name')} maxLength={160} /></label>
       <label className="text-xs text-white/55">WhatsApp<input inputMode="tel" className={field} value={form.whatsapp} onChange={set('whatsapp')} /></label>
+      {picked?.siteWhatsapps?.length ? <div className="order-last text-xs text-white/55 sm:col-span-2">WhatsApp publicado no site. Escolha o desta unidade:
+        <div className="mt-1 flex flex-wrap gap-2">{picked.siteWhatsapps.map(({ label, href }) => { const number = `+${new URL(href).pathname.slice(1)}`; return <button type="button" key={href} onClick={() => setForm((current) => ({ ...current, whatsapp: number }))} className="min-h-10 rounded-lg border border-white/15 px-3 text-white/80 hover:border-[var(--atelier-green)]">{label ? `${label}: ` : ''}{number}</button>; })}</div>
+      </div> : null}
       <label className="text-xs text-white/55">Telefone<input inputMode="tel" className={field} value={form.phone} onChange={set('phone')} /></label>
       <label className="text-xs text-white/55">Instagram<input className={field} value={form.instagram} onChange={set('instagram')} /></label>
       <label className="text-xs text-white/55">Site<input className={field} value={form.website} onChange={set('website')} /></label>

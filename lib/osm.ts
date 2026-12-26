@@ -60,6 +60,8 @@ export type ExternalBusiness = {
   phone: string | null;
   phoneSource?: 'site oficial verificado' | null;
   whatsappSourceUrl?: string | null;
+  // Numbers published on the company's site that could belong to another unit.
+  siteWhatsapps?: Array<{ label: string; href: string }>;
   website: string | null;
   instagram: string | null;
   whatsapp?: string | null;
