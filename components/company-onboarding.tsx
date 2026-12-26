@@ -88,7 +88,7 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
                   {step === 0 && <label className="block text-sm font-medium">Nome da empresa<input autoFocus className={field} value={form.name} onChange={set('name')} maxLength={80} /></label>}
                   {step === 1 && <>
                     <label className="block text-sm font-medium">Nicho<input autoFocus className={field} value={form.niche} onChange={set('niche')} maxLength={120} placeholder="Ex.: marketing digital" /></label>
-                    <label className="block text-sm font-medium">O que vocês fazem<textarea className={`${field} py-3`} rows={3} value={form.offering} onChange={set('offering')} maxLength={600} placeholder="Ex.: criamos sites e cuidamos do Instagram de pequenos negócios" /></label>
+                    <label className="block text-sm font-medium">O que vocês fazem<textarea className={`${field} py-3`} rows={3} value={form.offering} onChange={set('offering')} maxLength={600} placeholder="Ex.: criamos sites e cuidamos do Instagram de pequenos negócios" /><span className="mt-1 block text-xs font-normal text-white/40">Vende para franquias ou grandes redes? Escreva aqui. Sem isso o Darwin não sugere redes.</span></label>
                   </>}
                   {step === 2 && <>
                     <label className="block text-sm font-medium">Tipos de empresa<input autoFocus className={field} value={form.targets} onChange={set('targets')} placeholder="Ex.: barbearia, academia, pet shop" /></label>

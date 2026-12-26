@@ -9,6 +9,7 @@ import { isFsqEnabled, nicheRule, searchFsqByNiche } from '@/lib/fsq-places';
 import { addSiteContacts } from '@/lib/site-contacts';
 import { createOsmSearchService } from '@/lib/osm';
 import { compareProspects } from '@/lib/lead-score';
+import { forThisSeller, loadSellerDescription } from '@/lib/research/buyer-profile';
 import { getApifyGooglePlacesSearch, isApifyGooglePlacesEnabled, startApifyGooglePlacesSearch } from '@/lib/research/apify-google-places';
 import { analyzeProspect, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
 import { isCityLocked, meetsRequirements, readRequirements, type ContactRequirement } from '@/lib/research/preferences';
@@ -172,7 +173,7 @@ async function processCampaignArea(campaignId: string) {
   try {
     const result = await searchProspectArea(area, { niche: campaign.niche, release: campaign.release ?? undefined, terms });
     const remaining = Math.max(0, campaign.maxCandidates - availableCount);
-    const nicheMatchedBusinesses = qualifiedBusinesses(result.businesses, campaign.niche, terms);
+    const nicheMatchedBusinesses = forThisSeller(qualifiedBusinesses(result.businesses, campaign.niche, terms), await loadSellerDescription());
     const eligibleBusinesses = await filterAvailableCampaignBusinesses(prisma, campaign.id, nicheMatchedBusinesses);
     const enriched = await enrichProspectBatch(eligibleBusinesses.slice(0, remaining));
     const filtered = enriched.filter((business) => meetsRequirements(business, readRequirements(campaign.criteria))
@@ -350,7 +351,8 @@ async function processFsqCampaignBatch(
         where: { source: 'Foursquare', externalId: { in: found.map((business) => business.osmId) } }, select: { externalId: true }
       })).map(({ externalId }) => externalId));
       const require = readRequirements(campaign.criteria);
-      const fresh = found.filter((business) => !seen.has(business.osmId) && meetsRequirements(business, require)).sort(compareProspects);
+      const fresh = forThisSeller(found, await loadSellerDescription())
+        .filter((business) => !seen.has(business.osmId) && meetsRequirements(business, require)).sort(compareProspects);
       const eligible = await filterAvailableCampaignBusinesses(prisma, campaign.id, fresh);
       batch = await addSiteContacts(eligible.slice(0, Math.max(0, campaign.maxCandidates - availableCount)), 8_000);
     }
@@ -442,7 +444,7 @@ async function processApifyCampaignBatch(
   const latestCheckpoint = parseCheckpoint(current.checkpoint);
   const remaining = Math.max(0, maxCandidates - availableCount);
   const eligible = result.status === 'SUCCEEDED'
-    ? await filterAvailableCampaignBusinesses(prisma, campaignId, qualifiedBusinesses(result.businesses, niche, terms).filter((business) => meetsRequirements(business, require)))
+    ? await filterAvailableCampaignBusinesses(prisma, campaignId, forThisSeller(qualifiedBusinesses(result.businesses, niche, terms), await loadSellerDescription()).filter((business) => meetsRequirements(business, require)))
     : [];
   const batch = eligible.slice(0, remaining);
 

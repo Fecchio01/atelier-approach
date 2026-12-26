@@ -55,7 +55,7 @@ export function CompanyForm({ values, onlyNumbers = false }: { values: CompanyFo
           <label className="text-sm font-medium">Nome da empresa<input className={field} value={form.name} onChange={set('name')} maxLength={80} /></label>
           <label className="text-sm font-medium">Nicho<input className={field} value={form.niche} onChange={set('niche')} maxLength={120} /></label>
         </div>
-        <label className="text-sm font-medium">O que vocês fazem<textarea className={`${field} py-3`} rows={3} value={form.offering} onChange={set('offering')} maxLength={600} /></label>
+        <label className="text-sm font-medium">O que vocês fazem<textarea className={`${field} py-3`} rows={3} value={form.offering} onChange={set('offering')} maxLength={600} /><span className="mt-1 block text-xs font-normal text-white/40">Vende para franquias ou grandes redes? Escreva aqui. Sem isso o Darwin não sugere redes.</span></label>
         <label className="text-sm font-medium">Tipos de empresa que o Darwin procura<input className={field} value={form.targets} onChange={set('targets')} placeholder="Até 5, separados por vírgula" /></label>
         <label className="text-sm font-medium">Cidades<textarea className={`${field} py-3`} rows={3} value={form.cities} onChange={set('cities')} placeholder="Uma por linha: Niterói - RJ. Vazio procura no Brasil todo." /></label>
       </>}

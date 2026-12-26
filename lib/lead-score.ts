@@ -7,11 +7,15 @@ export type BusinessScore = {
 };
 
 // National chains buy centrally, so they are listed after the businesses that can be approached.
-const BIG_CHAINS = /\b(mc ?donald'?s?|burger king|bob'?s|subway|habib'?s|giraffas|spoleto|outback|pizza hut|domino'?s|china in box|coco bambu|starbucks|kfc|popeyes|madero)\b/i;
+const BIG_CHAINS = /\b(mc ?donald['’]?s?|burger king|bob['’]?s|taco bell|milky moo|chiquinho sorvetes|oggi sorvetes|rei do mate|casa do p[aã]o de queijo|cacau show|boticario|drogasil|droga raia|pague menos|smart ?fit|carrefour|subway|habib'?s|giraffas|spoleto|outback|pizza hut|domino'?s|china in box|coco bambu|starbucks|kfc|popeyes|madero)\b/i;
+
+export function isBigChain(name: string) {
+  return BIG_CHAINS.test(name);
+}
 
 /** Who can be approached comes first: not a big chain, then a WhatsApp or mobile number, then Instagram. */
 export function compareProspects(first: ExternalBusiness, second: ExternalBusiness) {
-  const reach = (business: ExternalBusiness) => Number(!BIG_CHAINS.test(business.name)) * 4
+  const reach = (business: ExternalBusiness) => Number(!isBigChain(business.name)) * 4
     + Number(Boolean(toWhatsAppHref(business.whatsapp) ?? phoneToWhatsAppHref(business.phone))) * 2
     + Number(Boolean(business.instagram));
   return reach(second) - reach(first);
