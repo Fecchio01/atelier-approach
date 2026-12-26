@@ -27,16 +27,19 @@ describe('contacts confirmed by the official site', () => {
     const found = await addSiteContacts([
       unit('Donana Restaurante', -12.5775, -38.0040, null), unit('Donana - Mercado do Rio Vermelho', -13.0130, -38.4870),
       unit('Donana Restaurante', -13.0100, -38.4920, null), unit('Donana', -12.9864, -38.4740), unit('Sorveteria Donana', -12.5772, -38.0036, null),
-      unit('Donana Vilas', -12.8829, -38.3029)
+      unit('Donana Vilas', -12.8829, -38.3029),
+      unit('Donana - Mercado do Rio Vermelho', -13.0034, -38.4797, null)
     ], 1_000);
     // The record at Brotas points to the chain's site, but the site lists no unit there.
     expect(found.map((item) => item.latitude)).not.toContain(-12.9864);
-    const [praia, near, further, shop] = found;
+    // Listings without a site next to a unit that already has its record are leftovers.
+    expect(found.map((item) => item.latitude)).not.toContain(-13.0100);
+    expect(found.map((item) => item.latitude)).not.toContain(-13.0034);
+    const [praia, near, shop] = found;
 
     expect(praia).toMatchObject({ whatsapp: 'https://wa.me/5571996457510', instagram: 'https://instagram.com/donanarestaurante/', website: 'http://donana.com.br' });
     expect(near.whatsapp).toBe('https://wa.me/557121323363');
-    for (const other of [further, shop]) expect(other).toMatchObject({ instagram: null });
-    for (const other of [further, shop]) expect(other).not.toHaveProperty('siteWhatsapps');
+    expect(shop).toMatchObject({ name: 'Sorveteria Donana', instagram: null });
   });
 
   test('assigns nothing when the pairing disagrees with the labels on the site', async () => {

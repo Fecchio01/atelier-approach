@@ -19,6 +19,8 @@ export type SiteContacts = {
 // A record this close to the unit's own map pin is that unit.
 const SAME_UNIT_METERS = 1_200;
 const MAX_MAP_LINKS = 8;
+// A listing of the same brand without a site, this close to a listed unit, is a leftover of it.
+const LEFTOVER_METERS = 2_000;
 const MAP_LINK = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]+\/maps\/)/i;
 
 const host = (url: string) => new URL(url).hostname.toLowerCase().replace(/^www\./, '');
@@ -192,7 +194,12 @@ export async function addSiteContacts(businesses: ExternalBusiness[], timeoutMs:
     if (contacts.units!.length < 2 || contacts.units!.length !== contacts.locations || !confirmed.size) continue;
     result.forEach((business, index) => {
       const own = business.website ? safeHttpUrl(business.website) : null;
-      if (!confirmed.has(index) && own && host(own) === key) unlisted.add(business);
+      if (confirmed.has(index)) return;
+      const leftover = !business.website && typeof business.latitude === 'number' && typeof business.longitude === 'number'
+        && brandOf(business.name) !== '' && namesCompany(business, contacts)
+        && brandOf(business.name).split(' ').every((word) => plain(contacts.title).includes(word))
+        && contacts.units!.some((unit) => metersBetween(unit, { latitude: business.latitude!, longitude: business.longitude! }) <= LEFTOVER_METERS);
+      if (leftover || (own && host(own) === key)) unlisted.add(business);
     });
   }
   return result.filter((business) => !unlisted.has(business));
