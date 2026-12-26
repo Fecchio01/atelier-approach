@@ -18,7 +18,7 @@ import {
 } from '../../../lib/overture';
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
-import { isFsqEnabled, nicheRule, searchFsqByName, searchFsqByNiche } from '../../../lib/fsq-places';
+import { isFsqEnabled, fsqRule, searchFsqByName, searchFsqByNiche } from '../../../lib/fsq-places';
 import { addSiteContacts } from '../../../lib/site-contacts';
 import { enrichProspectBatch } from '../../../lib/research/search-service';
 import { searchOvertureArea as searchProspectArea } from '../../../lib/overture-query';
@@ -147,7 +147,7 @@ export async function GET(request: Request) {
   // A company searched by name comes from the Foursquare open base first: no charge per search and
   // it lists units that a single Maps query leaves out. Google Maps covers it when it finds nothing.
   // A niche uses it too, inside a state or city, so a search is not capped at the few places Maps returns.
-  const byNiche = !filters.businessName && !national && nicheRule(filters.niche) !== null;
+  const byNiche = !filters.businessName && !national && fsqRule(filters.niche, filters.terms) !== null;
   if ((filters.businessName || byNiche) && isFsqEnabled()) {
     const onFsq = await searchOnFoursquare(filters, byNiche, national ? null : bounds, region ?? '', user.id);
     if (onFsq?.length) return Response.json({ businesses: sortForResearchPage(onFsq), searchId: crypto.randomUUID(), hasMore: false });
@@ -268,9 +268,10 @@ async function searchOnFoursquare(filters: ResearchFilters, byNiche: boolean, bo
   try {
     const state = region.split(',')[1]?.trim().toUpperCase() ?? '';
     const found = byNiche && bounds
-      ? await searchFsqByNiche({ niche: filters.niche, bounds, state }, FSQ_LOOKUP_MS)
+      ? await searchFsqByNiche({ niche: filters.niche, terms: filters.terms, bounds, state }, FSQ_LOOKUP_MS)
       : await searchFsqByName({ name: filters.businessName, bounds, state }, FSQ_LOOKUP_MS);
-    return await filterBusinessesForResponse(await addSiteContacts(found, WEBSITE_CONTACTS_MS), filters, ownerId);
+    // A niche list can have thousands of companies: the screen reads their sites one page at a time.
+    return await filterBusinessesForResponse(byNiche ? found : await addSiteContacts(found, WEBSITE_CONTACTS_MS), filters, ownerId);
   } catch (error) {
     console.error('[api/search] Foursquare lookup failed', {
       error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }

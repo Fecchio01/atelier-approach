@@ -1,3 +1,4 @@
+import { cleanSearchTerms, localNicheTerms } from '@/lib/research/niche-terms';
 import { DuckDBConnection, DuckDBInstance } from '@duckdb/node-api';
 import { mkdir } from 'node:fs/promises';
 
@@ -95,8 +96,8 @@ const NICHES: NicheRule[] = [
 ];
 // A prospect has to be alive: a listing nobody touched in a year is left out of a niche search.
 const NICHE_STALE_AFTER_MONTHS = 12;
-// High enough to show a whole neighbourhood or city's best without making the page heavy.
-const MAX_NICHE_RESULTS = 300;
+// Not a product limit, only what fits in one response; the screen splits the list into pages.
+const MAX_NICHE_RESULTS = 6_000;
 const MOBILE = `coalesce(regexp_matches(regexp_replace(tel, '[^0-9]', '', 'g'), '^(55)?[0-9]{2}9[0-9]{8}$'), false)`;
 
 export function nicheRule(niche: string) {
@@ -104,15 +105,31 @@ export function nicheRule(niche: string) {
   return NICHES.find(({ pattern }) => pattern.test(normalized)) ?? null;
 }
 
-export function buildFsqNicheQuery(input: { niche: string; bounds: SearchBounds; state: string; limit?: number; now?: Date }, table = FSQ_TABLE) {
-  const rule = nicheRule(input.niche);
-  if (!rule) throw new Error('Nicho sem categoria Foursquare.');
+/** A niche without its own categories is looked up by its words, in the company name or category. */
+export function fsqRule(niche: string, terms: string[] = []): NicheRule | { words: string } | null {
+  const mapped = nicheRule(niche);
+  if (mapped) return mapped;
+  const words = cleanSearchTerms([...localNicheTerms(niche), ...terms]);
+  return words.length ? { words: words.join('|') } : null;
+}
+
+function kindClause(rule: NonNullable<ReturnType<typeof fsqRule>>) {
+  if ('words' in rule) {
+    const found = (column: string) => `regexp_matches(lower(strip_accents(${column})), ${literal(`\\b(${rule.words})(es|s)?\\b`)})`;
+    return `${found('name')} OR ${found('CAST(fsq_category_labels AS VARCHAR)')}`;
+  }
   const kind = `${labels(rule.categories)}${rule.exclude ? ` AND NOT ${labels(rule.exclude)}` : ''}`;
+  return `(${kind})${rule.also ? ` OR ${rule.also}` : ''}`;
+}
+
+export function buildFsqNicheQuery(input: { niche: string; terms?: string[]; bounds: SearchBounds; state: string; limit?: number; now?: Date }, table = FSQ_TABLE) {
+  const rule = fsqRule(input.niche, input.terms);
+  if (!rule) throw new Error('Nicho sem categoria Foursquare.');
   return `
     SELECT ${COLUMNS}
     FROM ${table}
     WHERE ${openPlaces(input.bounds, input.state, NICHE_STALE_AFTER_MONTHS, input.now)}
-      AND ((${kind})${rule.also ? ` OR ${rule.also}` : ''})
+      AND (${kindClause(rule)})
       AND address IS NOT NULL
       AND (tel IS NOT NULL OR website IS NOT NULL OR instagram IS NOT NULL)
     -- The ones that can be approached first: a mobile number, then Instagram.
@@ -186,6 +203,6 @@ export async function searchFsqByName(input: { name: string; bounds: SearchBound
   return toPlaces(rows.filter((row) => fitsNameKind(input.name, row.category)));
 }
 
-export async function searchFsqByNiche(input: { niche: string; bounds: SearchBounds; state: string; limit?: number }, timeoutMs: number) {
+export async function searchFsqByNiche(input: { niche: string; terms?: string[]; bounds: SearchBounds; state: string; limit?: number }, timeoutMs: number) {
   return toPlaces(await runFsqQuery(buildFsqNicheQuery(input), timeoutMs));
 }

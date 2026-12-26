@@ -5,7 +5,7 @@ import { sleep } from 'workflow';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche, filterAvailableCampaignBusinesses, persistCampaignCandidates } from '@/lib/research/candidates';
 import { enrichProspectBatch, resolveProspectSearchPlan, splitProspectSearchArea } from '@/lib/research/search-service';
 import { searchOvertureArea as searchProspectArea } from '@/lib/overture-query';
-import { isFsqEnabled, nicheRule, searchFsqByNiche } from '@/lib/fsq-places';
+import { isFsqEnabled, fsqRule, searchFsqByNiche } from '@/lib/fsq-places';
 import { addSiteContacts } from '@/lib/site-contacts';
 import { createOsmSearchService } from '@/lib/osm';
 import { compareProspects } from '@/lib/lead-score';
@@ -83,7 +83,7 @@ async function processCampaignArea(campaignId: string) {
   }
 
   // The Foursquare open base first: it has no charge and can fill the whole day's list.
-  if (isFsqEnabled() && nicheRule(campaign.niche) && checkpoint.fsqSearch !== FSQ_SEARCH_VERSION) {
+  if (isFsqEnabled() && fsqRule(campaign.niche, terms) && checkpoint.fsqSearch !== FSQ_SEARCH_VERSION) {
     await processFsqCampaignBatch(campaign, availableCount, checkpoint, terms);
     return { completed: false, status: 'RUNNING' };
   }
@@ -346,7 +346,7 @@ async function processFsqCampaignBatch(
     const bounds = await createOsmSearchService().resolveSearchBounds(campaign.region, campaign.city ?? undefined, false);
     if (bounds) {
       const state = campaign.region.split(',')[1]?.trim().toUpperCase() ?? '';
-      const found = await searchFsqByNiche({ niche: campaign.niche, bounds, state, limit: 400 }, 30_000);
+      const found = await searchFsqByNiche({ niche: campaign.niche, terms, bounds, state }, 30_000);
       // A company already suggested on an earlier day is not suggested again.
       const seen = new Set((await prisma.prospectCandidate.findMany({
         where: { source: 'Foursquare', externalId: { in: found.map((business) => business.osmId) } }, select: { externalId: true }

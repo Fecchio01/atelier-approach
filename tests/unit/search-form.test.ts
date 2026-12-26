@@ -67,15 +67,15 @@ test('uses flexible desktop columns so the submit button stays inside the search
   expect(formSource).toContain('lg:grid-cols-3');
 });
 
-test('loads and accumulates progressive search batches instead of paginating a local slice', () => {
+test('loads progressive search batches and shows the whole list in pages', () => {
   const formSource = readFileSync(resolve(process.cwd(), 'components/search-form.tsx'), 'utf8');
   const pageSource = readFileSync(resolve(process.cwd(), 'app/(app)/pesquisa/page.tsx'), 'utf8');
 
   expect(formSource).toContain('export type SearchResultBatch');
   expect(formSource).toContain('onResults: (batch: SearchResultBatch) => void');
   expect(formSource).toContain('onSearchStart({ niche, businessName, country, region, city, includeWorked });');
-  expect(pageSource).not.toContain('.slice(');
-  expect(pageSource).not.toContain('currentPage');
+  expect(pageSource).toContain('businesses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)');
+  expect(pageSource).toContain('function goToPage(target: number)');
   expect(pageSource).toContain('function handleSearchStart(submittedFilters: SearchFilters)');
   expect(pageSource).toContain('setSearchId(null);');
   expect(pageSource).toContain('fetch(`/api/search?searchId=${encodeURIComponent(searchId)}`)');

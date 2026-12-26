@@ -264,7 +264,6 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
         const campaignLimit = campaign.maxCandidates;
         const activeCandidates = campaign.candidates.filter(({ candidate }) => !candidate.discardedAt && candidate.status !== 'REJECTED').slice(0, campaignLimit);
         const discardedCandidates = campaign.candidates.filter(({ candidate }) => Boolean(candidate.discardedAt) && !candidate.leadId);
-        const batchReady = isCampaignBatchReady(campaign);
         const legacyPartial = campaign.status === 'COMPLETED' && Boolean(campaign.error) && !campaign.error?.startsWith('O Darwin consultou');
         const campaignStatusLabel = legacyPartial ? 'Aguardando completar o lote'
           : campaign.status === 'COMPLETED' && campaign.error ? 'Lote incompleto' : statusLabels[campaign.status];
@@ -301,10 +300,10 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-[var(--atelier-green)] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${Math.min(100, Math.round(campaign.completedAreas / Math.max(1, campaign.maxAreas) * 100))}%` }} /></div>
           </div> : null}
           {campaignError ? <p role="status" className="mt-3 rounded-lg border border-amber-200/15 bg-amber-100/[0.04] p-3 text-xs leading-5 text-amber-100">{campaignError}</p> : null}
-          {batchReady && activeCandidates.length ? <>
+          {activeCandidates.length ? <>
             <ul className="mt-4 divide-y divide-white/[0.08]">{activeCandidates.map(renderCandidate)}</ul>
-          </> : campaign.status === 'RUNNING' || campaign.status === 'QUEUED' ? <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-sm text-white/55">As empresas só aparecem aqui quando o Darwin completar o lote de {campaignLimit}.</p> : null}
-          {batchReady && showDiscarded && discardedCandidates.length ? <div className="mt-4 rounded-lg border border-white/[0.08] p-3">
+          </> : campaign.status === 'RUNNING' || campaign.status === 'QUEUED' ? <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-sm text-white/55">O Darwin está procurando até {campaignLimit} empresas; elas aparecem aqui assim que forem encontradas.</p> : null}
+          {showDiscarded && discardedCandidates.length ? <div className="mt-4 rounded-lg border border-white/[0.08] p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-white/45">Descartadas nesta pesquisa</p>
             <ul className="mt-3 divide-y divide-white/[0.08]">{discardedCandidates.map(renderCandidate)}</ul>
           </div> : null}

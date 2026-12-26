@@ -67,6 +67,9 @@ describe('Foursquare name search', () => {
     expect(await run('hamburgueria')).toEqual(['burger king']);
     await db.run(`INSERT INTO places VALUES ${row('mall', 'Dining and Drinking > Restaurant').replace("'Rua 1'", "'Botafogo Praia Shopping'")}, ${row('gelato', 'Dining and Drinking > Dessert Shop').replace("'Rua 1'", "'Avenida Atlantica, 10'")}`);
     expect(await run('barracas de praia')).toEqual(['Barraca do Loro']);
+    // A niche without its own categories is found by its words.
+    await db.run(`INSERT INTO places VALUES ${row('Marcenaria Sol', 'Business and Professional Services > Construction')}`);
+    expect(await run('marcenaria')).toEqual(['Marcenaria Sol']);
   });
 
   test('escapes what the user types', () => {

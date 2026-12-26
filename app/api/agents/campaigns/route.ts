@@ -85,8 +85,8 @@ export async function GET(request: Request) {
         && typeof (campaign.checkpoint as { nationalSearchVersion?: unknown }).nationalSearchVersion === 'number'
         ? (campaign.checkpoint as { nationalSearchVersion: number }).nationalSearchVersion : undefined,
       candidateCount: availableCandidateCount,
-      // A finished campaign shows every strong candidate it found, even when fewer than the daily limit qualified.
-      candidates: campaign.status === 'COMPLETED' ? bestCandidatesFirst(campaign.candidates
+      // Every strong candidate shows as soon as it is saved, so the list does not vanish while the search goes on.
+      candidates: bestCandidatesFirst(campaign.candidates
       .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria))), campaign.niche, readSearchTerms(campaign.criteria))
       .slice(0, campaign.maxCandidates)
       .map((item) => {
@@ -96,7 +96,7 @@ export async function GET(request: Request) {
         leadId: item.candidate.leadId ?? lead?.id ?? null,
         leadIsDiscarded: Boolean(lead?.discardedAt)
       } };
-      }) : []
+      })
     };
   }));
   return Response.json({ campaigns: campaignsWithLeadState }, { headers: { 'Cache-Control': 'private, no-store' } });

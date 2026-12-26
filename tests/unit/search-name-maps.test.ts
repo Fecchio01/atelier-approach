@@ -15,7 +15,7 @@ vi.mock('../../lib/osm', async (importOriginal) => ({
   createOsmSearchService: () => ({ resolveSearchBounds: async () => ({ west: -38.6, south: -13.1, east: -38.3, north: -12.8 }) })
 }));
 vi.mock('../../lib/overture-query', () => ({ searchOvertureArea: mocks.overture }));
-vi.mock('../../lib/fsq-places', () => ({ isFsqEnabled: () => fsq.enabled, searchFsqByName: fsq.search, searchFsqByNiche: fsq.niche, nicheRule: () => ({}) }));
+vi.mock('../../lib/fsq-places', () => ({ isFsqEnabled: () => fsq.enabled, searchFsqByName: fsq.search, searchFsqByNiche: fsq.niche, fsqRule: () => ({}) }));
 vi.mock('../../lib/research/apify-google-places', () => ({ isApifyGooglePlacesEnabled: () => true, searchApifyGooglePlacesByName: mocks.maps }));
 vi.mock('../../lib/research/search-service', () => ({ enrichProspectBatch: async (businesses: unknown[]) => businesses }));
 

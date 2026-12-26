@@ -1,7 +1,8 @@
 import type { Prisma, ResearchCampaign } from '@prisma/client';
 
 import { prisma } from '@/lib/db';
-import { isFsqEnabled, nicheRule } from '@/lib/fsq-places';
+import { readSearchTerms } from '@/lib/research/niche-terms';
+import { isFsqEnabled, fsqRule } from '@/lib/fsq-places';
 import { isApifyGooglePlacesEnabled } from '@/lib/research/apify-google-places';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
@@ -32,7 +33,7 @@ async function resumeCampaign(campaign: ResearchCampaign) {
   const stored = campaign.checkpoint && typeof campaign.checkpoint === 'object' && !Array.isArray(campaign.checkpoint)
     ? campaign.checkpoint as Prisma.JsonObject : {};
   // A short list that never asked Foursquare can still be completed there, at no charge.
-  const viaFsq = isFsqEnabled() && nicheRule(campaign.niche) !== null && stored.fsqSearch !== FSQ_SEARCH_VERSION;
+  const viaFsq = isFsqEnabled() && fsqRule(campaign.niche, readSearchTerms(campaign.criteria)) !== null && stored.fsqSearch !== FSQ_SEARCH_VERSION;
   // Otherwise a new round would pay for the same Google results again.
   if (campaign.status !== 'COMPLETED' || (!viaFsq && (isApifyGooglePlacesEnabled() || isCityLocked(campaign.criteria)))) return { resumed: false, reason: 'not_completed' };
 

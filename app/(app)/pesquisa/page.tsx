@@ -15,10 +15,14 @@ type SearchSnapshot = {
   searchId: string | null;
   hasMore: boolean;
   filters: SearchFilters;
+  page: number;
 };
 
 let savedSearch: SearchSnapshot | null = null;
 const SEARCH_SCROLL_KEY = 'atelier-approach:search-scroll';
+const PAGE_SIZE = 30;
+// Companies whose official site was already read in this search.
+let readSites = new Set<string>();
 
 function scoreAndSort(businesses: ExternalBusiness[]) {
   return businesses
@@ -35,6 +39,8 @@ export default function PesquisaPage() {
   const [continuationError, setContinuationError] = useState<string | null>(null);
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_SEARCH_FILTERS);
   const [isRestored, setIsRestored] = useState(false);
+  const [page, setPage] = useState(1);
+  const resultsTop = useRef<HTMLDivElement>(null);
   const searchGeneration = useRef(0);
   const restoredScrollY = useRef(0);
 
@@ -47,14 +53,55 @@ export default function PesquisaPage() {
       setSearchId(savedSearch.searchId);
       setHasMore(savedSearch.hasMore);
       setFilters(savedSearch.filters);
+      setPage(savedSearch.page);
     }
     setIsRestored(true);
   }, []);
 
   useEffect(() => {
     if (!isRestored) return;
-    savedSearch = { businesses, hasSearched, searchId, hasMore, filters };
-  }, [isRestored, businesses, hasSearched, searchId, hasMore, filters]);
+    savedSearch = { businesses, hasSearched, searchId, hasMore, filters, page };
+  }, [isRestored, businesses, hasSearched, searchId, hasMore, filters, page]);
+
+  const pageCount = Math.max(1, Math.ceil(businesses.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageItems = businesses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const unread = pageItems.filter((business) => business.source === 'Foursquare' && business.website && !readSites.has(business.osmId));
+  const unreadKey = unread.map((business) => business.osmId).join(',');
+
+  // The official sites (WhatsApp, Instagram, photo) are read for the page on screen.
+  useEffect(() => {
+    if (!unreadKey) return;
+    const requested = new Set(unreadKey.split(','));
+    const generation = searchGeneration.current;
+    const asked = unread;
+    requested.forEach((osmId) => readSites.add(osmId));
+    void fetch('/api/search/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businesses: asked }) })
+      .then((response) => response.ok ? response.json() as Promise<{ businesses: ExternalBusiness[] }> : null)
+      .then((payload) => {
+        if (!payload || generation !== searchGeneration.current) return;
+        const found = new Map(payload.businesses.map((business) => [business.osmId, business]));
+        // A listing the official site does not confirm as a unit is dropped.
+        setBusinesses((previous) => previous.flatMap((business) => {
+          if (!requested.has(business.osmId)) return [business];
+          const update = found.get(business.osmId);
+          if (!update) return [];
+          const merged = { ...business, ...update };
+          return [{ ...merged, ...scoreBusiness(merged) }];
+        }));
+      })
+      .catch(() => { /* the page still shows what the base published */ });
+    // unreadKey stands for the page's unread companies.
+  }, [unreadKey]);
+
+  /** Approached companies leave the list on a page change, so the next ones move up. */
+  function goToPage(target: number) {
+    const done = (business: ScoredBusiness) => !filters.includeWorked && Boolean(business.alreadyWorked);
+    const pageCleared = pageItems.length > 0 && pageItems.every(done);
+    setBusinesses((previous) => previous.filter((business) => !done(business)));
+    setPage(pageCleared && target > currentPage ? currentPage : target);
+    resultsTop.current?.scrollIntoView({ block: 'start' });
+  }
 
   useEffect(() => {
     if (!isRestored) return;
@@ -101,6 +148,8 @@ export default function PesquisaPage() {
   function handleSearchStart(submittedFilters: SearchFilters) {
     sessionStorage.setItem(SEARCH_SCROLL_KEY, '0');
     searchGeneration.current += 1;
+    readSites = new Set();
+    setPage(1);
     setHasSearched(false);
     setBusinesses([]);
     setSearchId(null);
@@ -175,12 +224,20 @@ export default function PesquisaPage() {
         {hasSearched && businesses.length === 0 && !hasMore ? <Surface className="p-5 text-white/65"><p>Nenhum novo prospect encontrado para esta busca.</p><p className="mt-1 text-sm text-white/50">Tente pesquisar outro estado ou cidade.</p></Surface> : null}
         {businesses.length ? (
           <>
-            <p className="mb-4 text-sm text-white/65">{newProspectCount} prospect{newProspectCount === 1 ? '' : 's'} novo{newProspectCount === 1 ? '' : 's'}, em ordem de prioridade.</p>
+            <div ref={resultsTop} />
+            <p className="mb-4 text-sm text-white/65">{newProspectCount.toLocaleString('pt-BR')} prospect{newProspectCount === 1 ? '' : 's'} novo{newProspectCount === 1 ? '' : 's'}, em ordem de prioridade. Página {currentPage} de {pageCount}.</p>
             <div className="grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {businesses.map((business) => (
+              {pageItems.map((business) => (
                 <LeadCard key={business.osmId} business={business} result={business} onApproached={handleApproached} onDiscard={handleDiscard} />
               ))}
             </div>
+            {pageCount > 1 ? (
+              <nav aria-label="Páginas de resultados" className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button type="button" disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)} className="min-h-11 rounded-lg border border-white/15 px-5 text-sm font-semibold hover:border-white/40 disabled:opacity-40">Anterior</button>
+                <span className="text-sm text-white/65">Página {currentPage} de {pageCount}</span>
+                <button type="button" disabled={currentPage === pageCount} onClick={() => goToPage(currentPage + 1)} className="min-h-11 rounded-lg bg-[var(--atelier-green)] px-5 text-sm font-semibold text-black hover:bg-[var(--atelier-green-hover)] disabled:opacity-40">Próxima</button>
+              </nav>
+            ) : null}
           </>
         ) : null}
         {continuationError ? <p role="alert" className="mt-6 rounded-lg border border-red-300/30 bg-[#281a1e] p-3 text-sm leading-6 text-red-100">{continuationError}</p> : null}

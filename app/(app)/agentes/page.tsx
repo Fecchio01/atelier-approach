@@ -9,7 +9,6 @@ import { readSearchTerms } from '@/lib/research/niche-terms';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { getCategoryCalibration } from '@/lib/research/feedback';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
-import { isCampaignBatchReady } from '@/lib/research/campaign-batch';
 
 export default async function AgentsPage() {
   const [settings, activeCadences, waitingTasks, records] = await Promise.all([
@@ -50,7 +49,7 @@ export default async function AgentsPage() {
     completedAreas: campaign.completedAreas,
     error: campaign.error,
     createdAt: campaign.createdAt.toISOString(),
-    candidates: isCampaignBatchReady({ ...campaign, candidateCount: availableCounts[index] ?? 0 }) ? campaign.candidates
+    candidates: campaign.candidates
       .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria)))
       .slice(0, campaign.maxCandidates)
       .map(({ candidate, firstSeenAt }) => ({
@@ -94,7 +93,7 @@ export default async function AgentsPage() {
         })(),
         evidence: candidate.evidence.map(({ id, field, value, source, verified }) => ({ id, field, value, source, verified }))
       }
-    })) : []
+    }))
   }));
 
   return <section className="mx-auto max-w-[1520px] px-5 py-7 md:px-8 md:py-9">
