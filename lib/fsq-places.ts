@@ -78,7 +78,8 @@ const mentions = (column: 'name' | 'address', words: string) => `regexp_matches(
 const NICHES: NicheRule[] = [
   // Beach stalls are mostly listed as ordinary food places, so the name and the seafront address count.
   { pattern: /\b(barracas?|quiosques?|cabanas?|beach club)\b|\bde praia\b/, categories: 'Beach Bar',
-    also: `(${labels('Dining and Drinking')} AND (${mentions('name', 'barraca|quiosque|cabana|beach')} OR ${mentions('address', 'praia|orla|avenida oceanica|avenida atlantica')}))` },
+    // "Praia Shopping" and a mall's ice cream counter are not on the beach.
+    also: `(${labels('Dining and Drinking')} AND NOT ${labels('Dessert Shop|Ice Cream|Acai House|Fast Food|Taco')} AND NOT contains(lower(address), 'shopping') AND (${mentions('name', 'barraca|quiosque|cabana|beach')} OR ${mentions('address', 'praia|orla|avenida oceanica|avenida atlantica')}))` },
   // Fast food is its own niche: someone selling to restaurants does not want a burger chain.
   { pattern: /\b(restaurantes?|comida)\b/, categories: 'Restaurant|Churrascaria|BBQ Joint|Pizzeria|Steakhouse', exclude: 'Fast Food|Burger Joint' },
   { pattern: /\bhamburguer(ia)?s?\b/, categories: 'Burger Joint', also: `(${labels('Fast Food')} AND ${mentions('name', 'burg|mc ?donald|bob')})` },
