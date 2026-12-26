@@ -1,7 +1,7 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { describe, expect, test } from 'vitest';
 
-import { buildFsqNameQuery, fitsNameKind, normalizeFsqPlace } from '../../lib/fsq-places';
+import { buildFsqNameQuery, buildFsqNicheQuery, nicheCategories, fitsNameKind, normalizeFsqPlace } from '../../lib/fsq-places';
 
 const bahia = { west: -46.7, south: -18.4, east: -37.3, north: -8.5 };
 
@@ -37,6 +37,25 @@ describe('Foursquare name search', () => {
     expect(fitsNameKind('Restaurante Donana', '[Dining and Drinking > Restaurant]')).toBe(true);
     expect(fitsNameKind('Restaurante Donana', null)).toBe(true);
     expect(fitsNameKind('donana', '[Health and Medicine > Pharmacy]')).toBe(true);
+  });
+
+  test('a niche brings only open places of that kind that can be contacted', async () => {
+    const db = await (await DuckDBInstance.create(':memory:')).connect();
+    await db.run(`CREATE TABLE places (fsq_place_id VARCHAR, name VARCHAR, address VARCHAR, locality VARCHAR, region VARCHAR, tel VARCHAR, website VARCHAR,
+      instagram VARCHAR, latitude DOUBLE, longitude DOUBLE, fsq_category_labels VARCHAR[], country VARCHAR, date_closed VARCHAR, unresolved_flags VARCHAR[], date_refreshed VARCHAR)`);
+    const row = (id: string, category: string, tel = "'1'", refreshed = '2026-11-01', closed = 'NULL') =>
+      `('${id}', '${id}', 'Rua 1', 'Salvador', 'BA', ${tel}, NULL, NULL, -12.9, -38.5, ['${category}'], 'BR', ${closed}, NULL, '${refreshed}')`;
+    await db.run(`INSERT INTO places VALUES ${[
+      row('open', 'Dining and Drinking > Restaurant > Brazilian Restaurant'), row('pharmacy', 'Health and Medicine > Pharmacy'),
+      row('mute', 'Dining and Drinking > Restaurant', 'NULL'), row('old', 'Dining and Drinking > Restaurant', "'1'", '2025-01-01'),
+      row('closed', 'Dining and Drinking > Restaurant', "'1'", '2026-11-01', "'2026-05-05'"), row('barber', 'Business > Barbershop')
+    ].join(', ')}`);
+    const run = async (niche: string) => (await db.runAndReadAll(buildFsqNicheQuery({ categories: nicheCategories(niche)!, bounds: bahia, state: 'BA', now: new Date('2026-12-26') }, 'places')))
+      .getRowObjectsJS().map((item) => item.fsq_place_id);
+
+    expect(await run('Restaurantes')).toEqual(['open']);
+    expect(await run('bar')).toEqual([]);
+    expect(nicheCategories('marcenaria')).toBeNull();
   });
 
   test('escapes what the user types', () => {

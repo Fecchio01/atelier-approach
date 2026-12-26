@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ overture: vi.fn(), maps: vi.fn() }));
-const fsq = vi.hoisted(() => ({ enabled: false, search: vi.fn() }));
+const fsq = vi.hoisted(() => ({ enabled: false, search: vi.fn(), niche: vi.fn() }));
 // A new user per request keeps the search rate limit out of the way.
 let requests = 0;
 
@@ -15,7 +15,7 @@ vi.mock('../../lib/osm', async (importOriginal) => ({
   createOsmSearchService: () => ({ resolveSearchBounds: async () => ({ west: -38.6, south: -13.1, east: -38.3, north: -12.8 }) })
 }));
 vi.mock('../../lib/overture-query', () => ({ searchOvertureArea: mocks.overture }));
-vi.mock('../../lib/fsq-places', () => ({ isFsqEnabled: () => fsq.enabled, searchFsqByName: fsq.search }));
+vi.mock('../../lib/fsq-places', () => ({ isFsqEnabled: () => fsq.enabled, searchFsqByName: fsq.search, searchFsqByNiche: fsq.niche, nicheCategories: () => 'Restaurant' }));
 vi.mock('../../lib/research/apify-google-places', () => ({ isApifyGooglePlacesEnabled: () => true, searchApifyGooglePlacesByName: mocks.maps }));
 vi.mock('../../lib/research/search-service', () => ({ enrichProspectBatch: async (businesses: unknown[]) => businesses }));
 
@@ -61,6 +61,15 @@ describe('name search', () => {
     fsq.search.mockResolvedValue([]);
     mocks.maps.mockResolvedValue([business('apify/1', 'Google Maps (Apify)')]);
     expect((await (await search()).json()).businesses[0].osmId).toBe('apify/1');
+  });
+
+  test('a niche search lists everything Foursquare has, without asking Google', async () => {
+    fsq.enabled = true;
+    fsq.niche.mockResolvedValue(Array.from({ length: 30 }, (_, index) => ({ ...business(`fsq/${index}`, 'Foursquare'), name: `Casa ${index}` })));
+    const payload = await (await GET(new Request('http://test/api/search?niche=restaurante&region=Bahia%2C+BA'))).json();
+
+    expect(payload.businesses).toHaveLength(30);
+    expect(mocks.maps).not.toHaveBeenCalled();
   });
 
   test('an empty Google Maps answer stays empty', async () => {

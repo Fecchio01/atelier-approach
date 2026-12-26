@@ -345,7 +345,7 @@ export function matchesOvertureSearch(
   const businessName = normalizeSearchTerm(criteria.businessName ?? '');
   if (businessName) return nameMatchesQuery(normalizeSearchTerm(business.name), businessName);
   // Google already searched for the niche; the category rules below only understand the open base.
-  if (business.source === 'Google Maps (Apify)') return true;
+  if (business.source === 'Google Maps (Apify)' || business.source === 'Foursquare') return true;
 
   if (isDefaultAutomotiveNiche(criteria.niche)) {
     return isTargetAutomotiveService(business.category ?? null, business.categoryHierarchy ?? null, business.name);

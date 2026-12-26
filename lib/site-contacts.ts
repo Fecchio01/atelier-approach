@@ -12,6 +12,7 @@ export type SiteContacts = {
   url: string; title: string; instagram: string | null; whatsapps: Array<{ label: string; href: string }>;
   // Each map link on the page with the number published right after it.
   places: Array<{ map: string; whatsapp: string }>;
+  image?: string | null;
   // Filled once the map links are located; `locations` counts them even without a number.
   units?: SiteUnit[]; unitsUrl?: string; locations?: number;
 };
@@ -73,9 +74,11 @@ export function extractSiteContacts({ url, html }: Page): SiteContacts {
       instagram = href;
     }
   }
+  const picture = /property=["']og:image["'][^>]*content=["']([^"']+)/i.exec(html)?.[1];
+  const image = picture ? safeHttpUrl(decode(picture), url) : null;
   const title = /property=["']og:(?:site_name|title)["'][^>]*content=["']([^"']+)/i.exec(html)?.[1]
     ?? /<title[^>]*>([^<]+)/i.exec(html)?.[1] ?? '';
-  return { url, title: decode(title).trim(), instagram, whatsapps: [...whatsapps].map(([href, label]) => ({ href, label })), places };
+  return { url, title: decode(title).trim(), instagram, whatsapps: [...whatsapps].map(([href, label]) => ({ href, label })), places, image };
 }
 
 // Coordinates of a map link. Short links are only asked where they point; Google's page is never downloaded.
@@ -159,7 +162,8 @@ export async function addSiteContacts(businesses: ExternalBusiness[], timeoutMs:
     const contacts = await Promise.race([sites.get(key)!, deadline]);
     if (!contacts || !namesCompany(business, contacts)) return business;
     if (contacts.units?.length) chains.set(key, { website: business.website!, contacts });
-    return applySiteContacts(business, contacts);
+    const applied = applySiteContacts(business, contacts);
+    return contacts.image && !applied.imageUrl ? { ...applied, imageUrl: contacts.image } : applied;
   }));
   clearTimeout(timer);
 

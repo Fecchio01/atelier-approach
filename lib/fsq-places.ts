@@ -19,28 +19,34 @@ export function isFsqEnabled() {
 
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
+const COLUMNS = `fsq_place_id, name, address, locality, region, tel, website, instagram,
+      latitude, longitude, CAST(fsq_category_labels AS VARCHAR) AS category`;
+
+// Brazil, inside the area and state asked for, not closed, not flagged and confirmed recently.
+function openPlaces(bounds: SearchBounds | null, state: string, staleAfterMonths: number, now?: Date) {
+  const staleBefore = new Date(now ?? Date.now());
+  staleBefore.setMonth(staleBefore.getMonth() - staleAfterMonths);
+  return `country = 'BR'
+      ${bounds ? `AND latitude BETWEEN ${Number(bounds.south)} AND ${Number(bounds.north)} AND longitude BETWEEN ${Number(bounds.west)} AND ${Number(bounds.east)}` : ''}
+      ${state ? `AND (region IS NULL OR upper(region) IN (${[state, STATE_ALIASES[state] ?? state].map(literal).join(', ')}))` : ''}
+      AND date_closed IS NULL
+      AND NOT coalesce(list_has_any(unresolved_flags, ['closed', 'doesnt_exist', 'delete']), false)
+      AND (date_refreshed IS NULL OR CAST(date_refreshed AS VARCHAR) >= ${literal(staleBefore.toISOString().slice(0, 10))})`;
+}
+
 export function buildFsqNameQuery(input: { name: string; bounds: SearchBounds | null; state: string; now?: Date }, table = FSQ_TABLE) {
-  const staleBefore = new Date(input.now ?? Date.now());
-  staleBefore.setMonth(staleBefore.getMonth() - STALE_AFTER_MONTHS);
   const words = normalizeSearchTerm(input.name).split(' ').filter(Boolean);
   // "Restaurante Donana" must also find a unit listed only as "Donana".
   const distinctive = words.filter((word) => !['restaurante', 'bar', 'lanchonete', 'loja', 'lojas', 'empresa', 'de', 'da', 'do'].includes(word));
   const conditions = (distinctive.length ? distinctive : words)
     // Long words are matched by their start so the caller can still forgive a typo at the end.
     .map((word) => `contains(lower(strip_accents(name)), ${literal(word.length >= 7 ? word.slice(0, 5) : word)})`);
-  const { bounds, state } = input;
 
   return `
-    SELECT fsq_place_id, name, address, locality, region, tel, website, instagram,
-      latitude, longitude, CAST(fsq_category_labels AS VARCHAR) AS category
+    SELECT ${COLUMNS}
     FROM ${table}
-    WHERE country = 'BR'
-      ${bounds ? `AND latitude BETWEEN ${Number(bounds.south)} AND ${Number(bounds.north)} AND longitude BETWEEN ${Number(bounds.west)} AND ${Number(bounds.east)}` : ''}
-      ${state ? `AND (region IS NULL OR upper(region) IN (${[state, STATE_ALIASES[state] ?? state].map(literal).join(', ')}))` : ''}
+    WHERE ${openPlaces(input.bounds, input.state, STALE_AFTER_MONTHS, input.now)}
       AND ${conditions.length ? conditions.join(' AND ') : 'false'}
-      AND date_closed IS NULL
-      AND NOT coalesce(list_has_any(unresolved_flags, ['closed', 'doesnt_exist', 'delete']), false)
-      AND (date_refreshed IS NULL OR CAST(date_refreshed AS VARCHAR) >= ${literal(staleBefore.toISOString().slice(0, 10))})
       AND (address IS NOT NULL OR locality IS NOT NULL)
     LIMIT ${MAX_RESULTS}`;
 }
@@ -63,6 +69,39 @@ const CATEGORY_NAMES: Record<string, string> = {
   'Beauty Salon': 'Salão de beleza', 'Barbershop': 'Barbearia', 'Gym and Studio': 'Academia', 'Supermarket': 'Supermercado',
   'Dentist': 'Dentista', 'Pet Supplies Store': 'Pet shop', 'Automotive Repair Shop': 'Oficina mecânica'
 };
+
+// Niches and the Foursquare category names that answer them. A niche outside this list goes to Google Maps.
+const NICHES: Array<[RegExp, string]> = [
+  [/\b(restaurantes?|comida)\b/, 'Restaurant|Churrascaria|BBQ Joint|Pizzeria|Steakhouse'],
+  [/\bpizzarias?\b/, 'Pizzeria'], [/\bhamburguer(ia)?s?\b/, 'Burger Joint'], [/\b(bar|bares)\b/, 'Bar|Pub|Brewery'],
+  [/\b(lanchonetes?|lanches)\b/, 'Snack Place|Burger Joint|Sandwich'], [/\b(cafeterias?|cafes?)\b/, 'Café|Coffee Shop'],
+  [/\b(padarias?|confeitarias?)\b/, 'Bakery'], [/\bsorveterias?\b/, 'Ice Cream'], [/\bacademias?\b/, 'Gym|Fitness'],
+  [/\bbarbearias?\b/, 'Barbershop'], [/\b(salao|saloes)\b/, 'Hair Salon|Beauty|Nail Salon'], [/\bfarmacias?\b/, 'Pharmacy|Drugstore'],
+  [/\b(dentistas?|odontologi\w*)\b/, 'Dentist'], [/\b(oficinas?|mecanicas?)\b/, 'Automotive Repair'], [/\bpet ?shops?\b/, 'Pet Supplies|Pet Service'],
+  [/\b(hotel|hoteis|pousadas?)\b/, 'Hotel|Inn|Bed and Breakfast'], [/\b(roupas?|boutiques?)\b/, 'Clothing|Boutique'],
+  [/\b(mercados?|supermercados?|mercearias?)\b/, 'Grocery|Supermarket']
+];
+// A prospect has to be alive: a listing nobody touched in a year is left out of a niche search.
+const NICHE_STALE_AFTER_MONTHS = 12;
+const MAX_NICHE_RESULTS = 90;
+
+export function nicheCategories(niche: string) {
+  const normalized = normalizeSearchTerm(niche);
+  return NICHES.find(([pattern]) => pattern.test(normalized))?.[1] ?? null;
+}
+
+export function buildFsqNicheQuery(input: { categories: string; bounds: SearchBounds; state: string; now?: Date }, table = FSQ_TABLE) {
+  return `
+    SELECT ${COLUMNS}
+    FROM ${table}
+    WHERE ${openPlaces(input.bounds, input.state, NICHE_STALE_AFTER_MONTHS, input.now)}
+      AND regexp_matches(CAST(fsq_category_labels AS VARCHAR), ${literal(`\\b(${input.categories})\\b`)})
+      AND address IS NOT NULL
+      AND (tel IS NOT NULL OR website IS NOT NULL OR instagram IS NOT NULL)
+    ORDER BY CAST(website IS NOT NULL AS INTEGER) + CAST(instagram IS NOT NULL AS INTEGER) + CAST(tel IS NOT NULL AS INTEGER) DESC,
+      CAST(date_refreshed AS VARCHAR) DESC
+    LIMIT ${MAX_NICHE_RESULTS}`;
+}
 
 export function normalizeFsqPlace(row: Record<string, unknown>): ExternalBusiness | null {
   const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -100,14 +139,13 @@ async function connect() {
   return connection;
 }
 
-export async function searchFsqByName(input: { name: string; bounds: SearchBounds | null; state: string }, timeoutMs: number) {
+async function runFsqQuery(sql: string, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let connection: DuckDBConnection | undefined;
   const query = async () => {
     connectionPromise ??= connect();
     connection = await connectionPromise;
-    const rows = (await connection.runAndReadAll(buildFsqNameQuery(input))).getRowObjectsJS();
-    return rows.filter((row) => fitsNameKind(input.name, row.category)).map(normalizeFsqPlace).filter((place): place is ExternalBusiness => place !== null);
+    return (await connection.runAndReadAll(sql)).getRowObjectsJS();
   };
   try {
     return await Promise.race([query(), new Promise<never>((_, reject) => {
@@ -120,4 +158,15 @@ export async function searchFsqByName(input: { name: string; bounds: SearchBound
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+const toPlaces = (rows: Array<Record<string, unknown>>) => rows.map(normalizeFsqPlace).filter((place): place is ExternalBusiness => place !== null);
+
+export async function searchFsqByName(input: { name: string; bounds: SearchBounds | null; state: string }, timeoutMs: number) {
+  const rows = await runFsqQuery(buildFsqNameQuery(input), timeoutMs);
+  return toPlaces(rows.filter((row) => fitsNameKind(input.name, row.category)));
+}
+
+export async function searchFsqByNiche(input: { categories: string; bounds: SearchBounds; state: string }, timeoutMs: number) {
+  return toPlaces(await runFsqQuery(buildFsqNicheQuery(input), timeoutMs));
 }
