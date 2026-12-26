@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { LeadCard } from '@/components/lead-card';
 import { DEFAULT_SEARCH_FILTERS, SearchForm, type SearchFilters, type SearchResultBatch } from '@/components/search-form';
 import { PageHeading, Surface } from '@/components/ui';
 import { approachabilityRank, compareProspects, dataQualityScore, scoreBusiness } from '@/lib/lead-score';
 import type { ExternalBusiness } from '@/lib/osm';
+import { unitLabels, withoutRepeats } from '@/lib/unit-label';
 
 type ScoredBusiness = ExternalBusiness & ReturnType<typeof scoreBusiness>;
 type SearchSnapshot = {
@@ -25,9 +26,9 @@ const PAGE_SIZE = 30;
 let readSites = new Set<string>();
 
 function scoreAndSort(businesses: ExternalBusiness[]) {
-  return businesses
+  return withoutRepeats(businesses
     .map((business) => ({ ...business, ...scoreBusiness(business) }))
-    .sort((first, second) => compareProspects(first, second) || dataQualityScore(second) - dataQualityScore(first) || approachabilityRank(first) - approachabilityRank(second) || first.name.localeCompare(second.name, 'pt-BR'));
+    .sort((first, second) => compareProspects(first, second) || dataQualityScore(second) - dataQualityScore(first) || approachabilityRank(first) - approachabilityRank(second) || first.name.localeCompare(second.name, 'pt-BR')));
 }
 
 export default function PesquisaPage() {
@@ -67,6 +68,7 @@ export default function PesquisaPage() {
   const currentPage = Math.min(page, pageCount);
   const pageItems = businesses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const unread = pageItems.filter((business) => business.source === 'Foursquare' && business.website && !readSites.has(business.osmId));
+  const units = useMemo(() => unitLabels(businesses), [businesses]);
   const unreadKey = unread.map((business) => business.osmId).join(',');
 
   // The official sites (WhatsApp, Instagram, photo) are read for the page on screen.
@@ -226,9 +228,10 @@ export default function PesquisaPage() {
           <>
             <div ref={resultsTop} />
             <p className="mb-4 text-sm text-white/65">{newProspectCount.toLocaleString('pt-BR')} prospect{newProspectCount === 1 ? '' : 's'} novo{newProspectCount === 1 ? '' : 's'}, em ordem de prioridade. Página {currentPage} de {pageCount}.</p>
-            <div className="grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {/* items-start: opening one card does not stretch the others. */}
+            <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
               {pageItems.map((business) => (
-                <LeadCard key={business.osmId} business={business} result={business} onApproached={handleApproached} onDiscard={handleDiscard} />
+                <LeadCard key={business.osmId} business={business} result={business} unit={units.get(business.osmId)} onApproached={handleApproached} onDiscard={handleDiscard} />
               ))}
             </div>
             {pageCount > 1 ? (

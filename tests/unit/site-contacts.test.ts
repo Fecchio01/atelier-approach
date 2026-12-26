@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { addSiteContacts } from '../../lib/site-contacts';
+import { addSiteContacts, extractSiteContacts } from '../../lib/site-contacts';
 
 const wa = (number: string) => `https://api.whatsapp.com/send?phone=${number}`;
 const home = `<title>Donana Restaurante</title><a href="/unidades">Unidades</a><a href="https://instagram.com/donanarestaurante/">ig</a>
@@ -58,4 +58,12 @@ describe('contacts confirmed by the official site', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(only.instagram).toBeNull();
   });
+});
+
+test('finds the photo however the site announces it', () => {
+  const image = (head: string) => extractSiteContacts({ url: 'https://x.com/', html: head }).image;
+  expect(image('<meta content="/a.jpg" property="og:image">')).toBe('https://x.com/a.jpg');
+  expect(image('<meta name="twitter:image" content="https://x.com/b.jpg">')).toBe('https://x.com/b.jpg');
+  expect(image('<script type="application/ld+json">{"image":"https:\\/\\/x.com\\/c.jpg"}</script>')).toBe('https://x.com/c.jpg');
+  expect(image('<p>sem foto</p>')).toBeNull();
 });

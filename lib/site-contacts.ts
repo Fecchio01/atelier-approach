@@ -52,6 +52,21 @@ async function fetchPage(website: string): Promise<Page | null> {
   return null;
 }
 
+/** The photo the site itself offers for sharing; sites announce it in more than one way. */
+function publishedPicture(html: string) {
+  const tags = html.match(/<(meta|link)\b[^>]*>/gi) ?? [];
+  const attribute = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, 'i').exec(tag)?.[1];
+  for (const wanted of ['og:image', 'og:image:secure_url', 'twitter:image', 'twitter:image:src', 'image', 'image_src']) {
+    for (const tag of tags) {
+      const key = attribute(tag, 'property') ?? attribute(tag, 'name') ?? attribute(tag, 'itemprop') ?? attribute(tag, 'rel');
+      const value = attribute(tag, 'content') ?? attribute(tag, 'href');
+      if (key?.toLowerCase() === wanted && value) return value;
+    }
+  }
+  // Structured data for search engines: "image": "https://…".
+  return /"image"\s*:\s*\[?\s*"(https?:[^"]+)"/i.exec(html)?.[1]?.replace(/\\\//g, '/') ?? null;
+}
+
 export function extractSiteContacts({ url, html }: Page): SiteContacts {
   const whatsapps = new Map<string, string>();
   let instagram: string | null = null;
@@ -74,7 +89,7 @@ export function extractSiteContacts({ url, html }: Page): SiteContacts {
       instagram = href;
     }
   }
-  const picture = /property=["']og:image["'][^>]*content=["']([^"']+)/i.exec(html)?.[1];
+  const picture = publishedPicture(html);
   const image = picture ? safeHttpUrl(decode(picture), url) : null;
   const title = /property=["']og:(?:site_name|title)["'][^>]*content=["']([^"']+)/i.exec(html)?.[1]
     ?? /<title[^>]*>([^<]+)/i.exec(html)?.[1] ?? '';

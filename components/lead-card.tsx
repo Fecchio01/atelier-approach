@@ -17,11 +17,13 @@ import { getDashboardCardMotionProps } from './motion-primitives';
 type LeadCardProps = {
   business: ExternalBusiness;
   result: BusinessScore;
+  /** Where this unit is, when the company shows up more than once. */
+  unit?: string;
   onApproached?: (osmId: string, crmHref: string) => void;
   onDiscard?: (osmId: string) => Promise<void>;
 };
 
-export function LeadCard({ business, result, onApproached, onDiscard }: LeadCardProps) {
+export function LeadCard({ business, result, unit, onApproached, onDiscard }: LeadCardProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLElement>(null);
   const pendingApproachRequestId = useRef<string | null>(null);
@@ -92,7 +94,7 @@ export function LeadCard({ business, result, onApproached, onDiscard }: LeadCard
   }
 
   return (
-    <motion.article ref={cardRef} style={{ minHeight: savedCardHeight }} {...getDashboardCardMotionProps(prefersReducedMotion)} className="group flex h-full min-w-0 flex-col gap-5 rounded-2xl border border-white/[0.09] bg-[#111411] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
+    <motion.article ref={cardRef} style={{ minHeight: savedCardHeight }} {...getDashboardCardMotionProps(prefersReducedMotion)} className="group flex min-h-[39rem] min-w-0 flex-col gap-5 rounded-2xl border border-white/[0.09] bg-[#111411] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
       {/* External image hosts are not fixed; the local SVG keeps cards polished when photos are missing or fail. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -112,7 +114,7 @@ export function LeadCard({ business, result, onApproached, onDiscard }: LeadCard
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">Prospect</p>
             {business.source ? <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-white/45">Fonte: {business.source}</span> : null}
           </div>
-          <h2 className="mt-2 line-clamp-2 break-words text-lg font-semibold leading-snug text-white">{displayName}</h2>
+          <h2 className="mt-2 line-clamp-2 break-words text-lg font-semibold leading-snug text-white">{unit ? `${displayName} - ${unit}` : displayName}</h2>
         </div>
         <span className="rounded-full border border-[var(--atelier-green)]/60 px-3 py-1 text-xs font-semibold text-[var(--atelier-green)]">
           {whatsappHref || phoneAsWhatsAppHref ? 'WhatsApp' : instagramHref ? 'Instagram disponível' : business.website ? 'Site disponível' : publishedPhone ? 'Telefone publicado' : 'Sem canal direto'}
