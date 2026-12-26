@@ -72,7 +72,7 @@ const CATEGORY_NAMES: Record<string, string> = {
 };
 
 // Niches and the Foursquare records that answer them. A niche outside this list goes to Google Maps.
-type NicheRule = { pattern: RegExp; categories: string; exclude?: string; also?: string };
+type NicheRule = { pattern: RegExp; categories: string; exclude?: string; notNamed?: string; also?: string };
 const labels = (names: string) => `regexp_matches(CAST(fsq_category_labels AS VARCHAR), ${literal(`\\b(${names})\\b`)})`;
 const mentions = (column: 'name' | 'address', words: string) => `regexp_matches(lower(strip_accents(${column})), ${literal(`\\b(${words})`)})`;
 
@@ -81,8 +81,10 @@ const NICHES: NicheRule[] = [
   { pattern: /\b(barracas?|quiosques?|cabanas?|beach club)\b|\bde praia\b/, categories: 'Beach Bar',
     // "Praia Shopping" and a mall's ice cream counter are not on the beach.
     also: `(${labels('Dining and Drinking')} AND NOT ${labels('Dessert Shop|Ice Cream|Acai House|Fast Food|Taco')} AND NOT contains(lower(address), 'shopping') AND (${mentions('name', 'barraca|quiosque|cabana|beach')} OR ${mentions('address', 'praia|orla|avenida oceanica|avenida atlantica')}))` },
-  // Fast food is its own niche: someone selling to restaurants does not want a burger chain.
-  { pattern: /\b(restaurantes?|comida)\b/, categories: 'Restaurant|Churrascaria|BBQ Joint|Pizzeria|Steakhouse', exclude: 'Fast Food|Burger Joint' },
+  // Fast food, snack counters and açaí shops are their own niches, though the base also files them as restaurants.
+  { pattern: /\b(restaurantes?|comida)\b/, categories: 'Restaurant|Churrascaria|BBQ Joint|Pizzeria|Steakhouse', exclude: 'Fast Food|Burger Joint|Snack Place|Acai House|Ice Cream|Dessert Shop',
+    // A name that also says restaurant stays.
+    notNamed: 'acai|lanchonete|lanches|sorveteria' },
   { pattern: /\bhamburguer(ia)?s?\b/, categories: 'Burger Joint', also: `(${labels('Fast Food')} AND ${mentions('name', 'burg|mc ?donald|bob')})` },
   { pattern: /\bpizzarias?\b/, categories: 'Pizzeria' }, { pattern: /\b(bar|bares)\b/, categories: 'Bar|Pub|Brewery' },
   { pattern: /\b(lanchonetes?|lanches)\b/, categories: 'Snack Place|Burger Joint|Sandwich|Fast Food' },
@@ -118,7 +120,8 @@ function kindClause(rule: NonNullable<ReturnType<typeof fsqRule>>) {
     const found = (column: string) => `regexp_matches(lower(strip_accents(${column})), ${literal(`\\b(${rule.words})(es|s)?\\b`)})`;
     return `${found('name')} OR ${found('CAST(fsq_category_labels AS VARCHAR)')}`;
   }
-  const kind = `${labels(rule.categories)}${rule.exclude ? ` AND NOT ${labels(rule.exclude)}` : ''}`;
+  const kind = `${labels(rule.categories)}${rule.exclude ? ` AND NOT ${labels(rule.exclude)}` : ''}${rule.notNamed
+    ? ` AND (NOT ${mentions('name', rule.notNamed)} OR ${mentions('name', 'restaurante')})` : ''}`;
   return `(${kind})${rule.also ? ` OR ${rule.also}` : ''}`;
 }
 

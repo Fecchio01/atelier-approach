@@ -64,6 +64,14 @@ describe('Foursquare name search', () => {
     // A mobile number goes first, and fast food stays out of a restaurant search.
     expect((await run('restaurante'))[0]).toBe('celular');
     expect(await run('restaurante')).not.toContain('burger king');
+    await db.run(`INSERT INTO places VALUES ${[
+      row('Açaí Vila', 'Dining and Drinking > Restaurant'), row('Bacana Lanchonete', 'Dining and Drinking > Restaurant'),
+      row('Restaurante e Lanchonete Sol', 'Dining and Drinking > Restaurant')
+    ].join(', ')}`);
+    const restaurants = await run('restaurante');
+    expect(restaurants).not.toContain('Açaí Vila');
+    expect(restaurants).not.toContain('Bacana Lanchonete');
+    expect(restaurants).toContain('Restaurante e Lanchonete Sol');
     expect(await run('hamburgueria')).toEqual(['burger king']);
     await db.run(`INSERT INTO places VALUES ${row('mall', 'Dining and Drinking > Restaurant').replace("'Rua 1'", "'Botafogo Praia Shopping'")}, ${row('gelato', 'Dining and Drinking > Dessert Shop').replace("'Rua 1'", "'Avenida Atlantica, 10'")}`);
     expect(await run('barracas de praia')).toEqual(['Barraca do Loro']);
