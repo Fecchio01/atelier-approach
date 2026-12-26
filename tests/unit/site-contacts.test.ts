@@ -2,42 +2,55 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { addSiteContacts } from '../../lib/site-contacts';
 
-const html = `<title>Donana Restaurante</title><a href="https://instagram.com/donanarestaurante/">ig</a>
-  <a href="#">Reservas <a href="https://api.whatsapp.com/send?phone=5571982353354">Vilas do Atl&acirc;ntico</a>
-  <a href="https://api.whatsapp.com/send?phone=557121323363"><span>Rio Vermelho</span></a>`;
-const unit = (name: string, address: string) => ({ osmId: name + address, name, address, phone: null, instagram: null, website: 'http://donana.com.br' });
-const reply = (status: number, location?: string) => new Response(status === 200 ? html : null, { status, headers: location ? { location } : {} });
+const wa = (number: string) => `https://api.whatsapp.com/send?phone=${number}`;
+const home = `<title>Donana Restaurante</title><a href="/unidades">Unidades</a><a href="https://instagram.com/donanarestaurante/">ig</a>
+  <a href="${wa('5571982353354')}">Vilas do Atl&acirc;ntico</a><a href="${wa('557121323363')}">Rio Vermelho</a>`;
+const units = `<title>Donana Restaurante</title>
+  <a href="https://www.google.com/maps/place/Donana/@-12.88,-38.30,17z/data=!8m2!3d-12.8829!4d-38.3029">mapa</a><a href="${wa('5571982353354')}">WhatsApp</a>
+  <a href="https://maps.app.goo.gl/praia">mapa</a><a href="${wa('5571996457510')}">WhatsApp</a>
+  <a href="https://maps.app.goo.gl/rio">mapa</a><a href="${wa('557121323363')}">WhatsApp</a>`;
+const pins: Record<string, string> = {
+  'https://maps.app.goo.gl/praia': 'https://www.google.com/maps/place/Donana+-+Praia+do+Forte/@-12.5,-38.0,17z/data=!8m2!3d-12.5772!4d-38.0036',
+  'https://maps.app.goo.gl/rio': 'https://www.google.com/maps/place/Donana+-+Rio+Vermelho/@-13.0,-38.4,17z/data=!8m2!3d-13.0143!4d-38.4854'
+};
+const site = (unitsPage: string) => vi.fn(async (url: string) => pins[url]
+  ? new Response(null, { status: 302, headers: { location: pins[url] } })
+  : new Response(url.endsWith('/unidades') ? unitsPage : home, { status: 200 }));
+const unit = (name: string, latitude: number, longitude: number, website: string | null = 'http://donana.com.br') =>
+  ({ osmId: `${name}${latitude}`, name, latitude, longitude, address: null, phone: '(71) 3676-0473', instagram: null, website });
 
-describe('contacts published on the official site', () => {
+describe('contacts confirmed by the official site', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  test('follows the site redirect and gives each unit only its own number', async () => {
-    const fetch = vi.fn(async (url: string) => url.endsWith('/home') ? reply(200) : reply(302, '/home'));
-    vi.stubGlobal('fetch', fetch);
-    const [market, praia, other] = await addSiteContacts([
-      unit('Donana - Mercado do Rio Vermelho', 'Largo da Mariquita'), unit('Donana', 'Praia do Forte'), unit('Outra Casa', 'Rio Vermelho')
+  test('gives each unit the number published for its location, and nothing to the rest', async () => {
+    vi.stubGlobal('fetch', site(units));
+    const found = await addSiteContacts([
+      unit('Donana Restaurante', -12.5775, -38.0040, null), unit('Donana - Mercado do Rio Vermelho', -13.0130, -38.4870),
+      unit('Donana Restaurante', -13.0100, -38.4920, null), unit('Donana', -12.9864, -38.4740), unit('Sorveteria Donana', -12.5772, -38.0036, null),
+      unit('Donana Vilas', -12.8829, -38.3029)
     ], 1_000);
+    // The record at Brotas points to the chain's site, but the site lists no unit there.
+    expect(found.map((item) => item.latitude)).not.toContain(-12.9864);
+    const [praia, near, further, shop] = found;
 
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(market).toMatchObject({ whatsapp: 'https://wa.me/557121323363', instagram: 'https://instagram.com/donanarestaurante/', whatsappSourceUrl: 'http://donana.com.br/home' });
-    expect(praia.whatsapp).toBeNull();
-    expect(praia.siteWhatsapps?.map((item) => item.label)).toEqual(['Vilas do Atlantico', 'Rio Vermelho']);
-    expect(other.instagram).toBeNull();
+    expect(praia).toMatchObject({ whatsapp: 'https://wa.me/5571996457510', instagram: 'https://instagram.com/donanarestaurante/', website: 'http://donana.com.br' });
+    expect(near.whatsapp).toBe('https://wa.me/557121323363');
+    for (const other of [further, shop]) expect(other).toMatchObject({ instagram: null });
+    for (const other of [further, shop]) expect(other).not.toHaveProperty('siteWhatsapps');
   });
 
-  test('a unit listed without a site borrows it from the same brand, and is flagged', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => reply(200)));
-    const bare = (name: string) => ({ ...unit(name, 'Salvador'), website: null });
-    const [, market, shop] = await addSiteContacts([unit('Donana', 'Brotas'), bare('Donana - Mercado do Rio Vermelho'), bare('Sorveteria Donana')], 1_000);
+  test('assigns nothing when the pairing disagrees with the labels on the site', async () => {
+    vi.stubGlobal('fetch', site(units.replace(wa('557121323363'), wa('5571900000000'))));
+    const [market] = await addSiteContacts([unit('Donana', -13.0143, -38.4854)], 1_000);
 
-    expect(market).toMatchObject({ website: 'http://donana.com.br', sharedSite: true, whatsapp: 'https://wa.me/557121323363' });
-    expect(shop.website).toBeNull();
+    expect(market).not.toHaveProperty('whatsapp');
+    expect(market.instagram).toBeNull();
   });
 
   test('does not follow a redirect to another host', async () => {
-    const fetch = vi.fn(async () => reply(302, 'http://169.254.169.254/latest'));
+    const fetch = vi.fn(async () => new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest' } }));
     vi.stubGlobal('fetch', fetch);
-    const [only] = await addSiteContacts([unit('Donana', 'Salvador')], 1_000);
+    const [only] = await addSiteContacts([unit('Donana', -13, -38)], 1_000);
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(only.instagram).toBeNull();
