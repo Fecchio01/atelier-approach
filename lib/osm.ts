@@ -62,6 +62,8 @@ export type ExternalBusiness = {
   whatsappSourceUrl?: string | null;
   // Numbers published on the company's site that could belong to another unit.
   siteWhatsapps?: Array<{ label: string; href: string }>;
+  // Site and Instagram borrowed from another unit with the same name.
+  sharedSite?: boolean;
   website: string | null;
   instagram: string | null;
   whatsapp?: string | null;

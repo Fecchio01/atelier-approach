@@ -25,6 +25,15 @@ describe('contacts published on the official site', () => {
     expect(other.instagram).toBeNull();
   });
 
+  test('a unit listed without a site borrows it from the same brand, and is flagged', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply(200)));
+    const bare = (name: string) => ({ ...unit(name, 'Salvador'), website: null });
+    const [, market, shop] = await addSiteContacts([unit('Donana', 'Brotas'), bare('Donana - Mercado do Rio Vermelho'), bare('Sorveteria Donana')], 1_000);
+
+    expect(market).toMatchObject({ website: 'http://donana.com.br', sharedSite: true, whatsapp: 'https://wa.me/557121323363' });
+    expect(shop.website).toBeNull();
+  });
+
   test('does not follow a redirect to another host', async () => {
     const fetch = vi.fn(async () => reply(302, 'http://169.254.169.254/latest'));
     vi.stubGlobal('fetch', fetch);

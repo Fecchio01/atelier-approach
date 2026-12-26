@@ -58,6 +58,9 @@ export function extractSiteContacts({ url, html }: Page): SiteContacts {
   return { url, title: decode(title).trim(), instagram, whatsapps: [...whatsapps].map(([href, label]) => ({ href, label })) };
 }
 
+// "Donana Restaurante" and "Donana - Mercado" carry the same brand; "Sorveteria Donana" does not.
+const brandOf = (name: string) => plain(name.split(' - ')[0]).split(' ').filter((word) => !['restaurante', 'bar', 'lanchonete', 'loja', 'empresa'].includes(word)).join(' ');
+
 export function applySiteContacts(business: ExternalBusiness, contacts: SiteContacts): ExternalBusiness {
   // The page must name the company before anything on it is attributed to it.
   const words = plain(business.name).split(' ').filter((word) => word.length > 3 && !['restaurante', 'lanchonete', 'loja', 'empresa'].includes(word));
@@ -82,6 +85,8 @@ export async function addSiteContacts(businesses: ExternalBusiness[], timeoutMs:
   const sites = new Map<string, Promise<SiteContacts | null>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); });
+  // Sites that named their company, by brand, for the other units listed without one.
+  const brands = new Map<string, Map<string, { website: string; contacts: SiteContacts }>>();
   const enriched = await Promise.all(businesses.map(async (business) => {
     const website = business.website ? safeHttpUrl(business.website) : null;
     if (!website || SOCIAL_HOSTS.test(new URL(website).hostname)) return business;
@@ -89,8 +94,21 @@ export async function addSiteContacts(businesses: ExternalBusiness[], timeoutMs:
       sites.set(website, fetchPage(website).then((page) => page ? extractSiteContacts(page) : null).catch(() => null));
     }
     const contacts = await Promise.race([sites.get(website)!, deadline]);
-    return contacts ? applySiteContacts(business, contacts) : business;
+    if (!contacts) return business;
+    const applied = applySiteContacts(business, contacts);
+    if (applied !== business) {
+      const brand = brandOf(business.name);
+      brands.set(brand, (brands.get(brand) ?? new Map()).set(host(contacts.url), { website: business.website!, contacts }));
+    }
+    return applied;
   }));
   clearTimeout(timer);
-  return enriched;
+  return enriched.map((business) => {
+    const sites = business.website ? undefined : brands.get(brandOf(business.name));
+    // Two different sites under one name means two different companies: borrow neither.
+    if (sites?.size !== 1) return business;
+    const [{ website, contacts }] = [...sites.values()];
+    const applied = applySiteContacts({ ...business, website }, contacts);
+    return { ...applied, sharedSite: true };
+  });
 }

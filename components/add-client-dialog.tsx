@@ -55,7 +55,8 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
   function pick(business: ExternalBusiness) {
     setPicked(business);
     setForm((current) => ({
-      ...current, name: business.name, phone: business.phone ?? '', whatsapp: business.whatsapp ?? (phoneToWhatsAppHref(business.phone) ? business.phone ?? '' : ''),
+      ...current, name: business.name, phone: business.phone ?? '', // Without a published WhatsApp the phone is copied, unless the site offers numbers to choose from.
+      whatsapp: business.whatsapp ?? (business.siteWhatsapps?.length ? '' : business.phone ?? ''),
       instagram: business.instagram ?? '', website: business.website ?? '', address: business.address ?? ''
     }));
     setMode('type');
@@ -89,7 +90,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
     </div>
     <div className="mt-3 flex flex-wrap gap-2">{tab('type', 'Digitar os dados')}{tab('search', 'Procurar na pesquisa')}</div>
 
-    {mode === 'search' ? <>
+    <div hidden={mode !== 'search'}>
       <form onSubmit={(event) => void search(event)} className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-white/55 sm:col-span-2">Nome da empresa<input name="businessName" className={field} maxLength={120} autoFocus /></label>
         <label className="text-xs text-white/55">Estado<select name="region" className={field} defaultValue=""><option value="">Escolha</option>{REGIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -100,12 +101,15 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
         {results.map((business) => <li key={business.osmId}><button type="button" onClick={() => pick(business)} className="w-full rounded-lg border border-white/10 p-3 text-left hover:border-[var(--atelier-green)]/50">
           <span className="block break-words text-sm font-semibold">{business.name}</span>
           <span className="mt-1 block break-words text-xs text-white/45">{business.address || 'Sem endereço publicado'}</span>
-          <span className="mt-1 block break-words text-xs text-white/45">{[business.category || 'Nicho não informado', business.phone || 'Sem telefone', business.whatsapp || phoneToWhatsAppHref(business.phone) ? 'WhatsApp' : business.siteWhatsapps?.length ? 'WhatsApp no site' : 'Sem WhatsApp'].join(' · ')}</span>
+          <span className="mt-1 block break-words text-xs text-white/45">{[business.category || 'Nicho não informado', business.phone || 'Sem telefone', business.whatsapp || phoneToWhatsAppHref(business.phone) ? 'WhatsApp' : business.siteWhatsapps?.length ? 'WhatsApp no site' : business.phone ? 'WhatsApp a confirmar' : 'Sem WhatsApp'].join(' · ')}</span>
         </button></li>)}
       </ul> : <p className="mt-3 text-sm text-white/50">Nada encontrado. Você pode digitar os dados.</p> : null}
-    </> : <form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-3 sm:grid-cols-2">
+    </div>
+    <div hidden={mode !== 'type'}><form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-3 sm:grid-cols-2">
       <label className="text-xs text-white/55 sm:col-span-2">Nome<input className={field} value={form.name} onChange={set('name')} maxLength={160} /></label>
       <label className="text-xs text-white/55">WhatsApp<input inputMode="tel" className={field} value={form.whatsapp} onChange={set('whatsapp')} /></label>
+      {picked && !picked.whatsapp && picked.phone && form.whatsapp === picked.phone && !phoneToWhatsAppHref(picked.phone) ? <p className="order-last text-xs text-amber-200/80 sm:col-span-2">O WhatsApp foi copiado do telefone, que é fixo. Confira se ele atende no WhatsApp.</p> : null}
+      {picked?.sharedSite ? <p className="order-last text-xs text-amber-200/80 sm:col-span-2">Site e Instagram vieram de outra unidade com o mesmo nome. Confira se são desta.</p> : null}
       {picked?.siteWhatsapps?.length ? <div className="order-last text-xs text-white/55 sm:col-span-2">WhatsApp publicado no site. Escolha o desta unidade:
         <div className="mt-1 flex flex-wrap gap-2">{picked.siteWhatsapps.map(({ label, href }) => { const number = `+${new URL(href).pathname.slice(1)}`; return <button type="button" key={href} onClick={() => setForm((current) => ({ ...current, whatsapp: number }))} className="min-h-10 rounded-lg border border-white/15 px-3 text-white/80 hover:border-[var(--atelier-green)]">{label ? `${label}: ` : ''}{number}</button>; })}</div>
       </div> : null}
@@ -117,7 +121,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
       <label className="text-xs text-white/55">Mensalidade / MRR (R$)<input inputMode="decimal" className={field} value={form.mrr} onChange={set('mrr')} placeholder="Opcional" /></label>
       <label className="text-xs text-white/55 sm:col-span-2">Cliente desde<input type="date" className={field} value={form.since} onChange={set('since')} /><span className="mt-1 block text-white/40">Opcional. Uma data dentro da semana ou do ciclo atual conta como venda desse período.</span></label>
       <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-black disabled:opacity-60 sm:col-span-2">{busy ? 'Salvando…' : 'Salvar cliente'}</button>
-    </form>}
+    </form></div>
     {error ? <p role="alert" className="mt-3 text-sm text-red-300">{error}</p> : null}
   </dialog>;
 }
