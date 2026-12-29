@@ -24,18 +24,17 @@ test('ficha da empresa, aba por aba, e mudança de etapa', async ({ page, captur
   await open(page, '/crm');
   await page.getByRole('button', { name: `Abrir detalhes de ${name}`, exact: true }).click();
   const card = page.getByRole('dialog');
-  await expect(card.getByText('Etapa e retorno')).toBeVisible();
-  await capture('ficha-contato');
+  await expect(card.getByRole('heading', { name: 'Empresa', exact: true })).toBeVisible();
+  await capture('ficha-resumo', { strict: true });
 
   for (const [tab, screen] of [['Histórico', 'historico'], ['Venda', 'venda'], ['Proposta', 'proposta'], ['Cadência', 'cadencia']]) {
     await card.getByRole('button', { name: tab, exact: true }).click();
-    await capture(`ficha-${screen}`);
+    await capture(`ficha-${screen}`, { strict: true });
   }
 
-  await card.getByRole('button', { name: 'Contato', exact: true }).click();
-  await card.getByLabel('Mover para etapa').selectOption('IN_CONVERSATION');
+  await card.getByRole('button', { name: 'Resumo', exact: true }).click();
   const saved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes('/api/leads/'));
-  await card.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await card.getByLabel('Mover para etapa').selectOption('IN_CONVERSATION');
   expect((await saved).status()).toBe(200);
   await card.getByRole('button', { name: 'Fechar detalhes' }).click();
   await expect(card).toBeHidden();

@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDotsIcon, CircleNotchIcon, PauseIcon, PlayIcon, StopIcon } from '@phosphor-icons/react';
+import { CircleNotchIcon, PauseIcon, PlayIcon, StopIcon } from '@phosphor-icons/react';
+import { Button } from './ui';
 
 type Enrollment = { id: string; status: string; attempt: number; nextDueAt: string; pauseReason: string | null; policyVersion: string };
 const statusLabels: Record<string, string> = { ACTIVE: 'Agendada', WAITING_HUMAN: 'Aguardando ação humana', PAUSED: 'Pausada', COMPLETED: 'Concluída', CANCELLED: 'Encerrada' };
@@ -30,15 +31,15 @@ export function LeadCadencePanel({ leadId }: { leadId: string }) {
     finally { setBusy(false); }
   }
 
-  return <section className="grid gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-    <div className="flex items-start gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/10 text-[var(--atelier-green)]"><CalendarDotsIcon size={18} /></span><div><h3 className="text-sm font-semibold">Cadência assistida de follow-up</h3><p className="mt-1 text-xs leading-5 text-white/50">Após sua ativação, cria uma tarefa em 2 dias úteis e, se você concluir a primeira ação, uma segunda 3 dias úteis depois. Nenhuma mensagem é enviada automaticamente.</p></div></div>
-    {enrollment && <div className="rounded-lg border border-white/[0.08] px-3 py-2 text-sm"><p className="font-medium">{statusLabels[enrollment.status] ?? enrollment.status} · {enrollment.attempt}/2 ações</p>{enrollment.status === 'ACTIVE' && <p className="mt-1 text-xs text-white/45">Próxima tarefa: {new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(enrollment.nextDueAt))}</p>}{enrollment.pauseReason && <p className="mt-1 text-xs text-amber-100/65">{enrollment.pauseReason}</p>}</div>}
-    {notice && <p role="status" className="text-xs text-white/65">{notice}</p>}
+  return <section className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-4">
+    <div><h3 className="text-body font-semibold text-ink">Cadência assistida de follow-up</h3><p className="mt-1 text-body text-ink-3">Após sua ativação, cria uma tarefa em 2 dias úteis e, se você concluir a primeira ação, uma segunda 3 dias úteis depois. Nenhuma mensagem é enviada automaticamente.</p></div>
+    {enrollment && <div className="border-t border-line pt-3"><p className="text-body font-semibold text-ink">{statusLabels[enrollment.status] ?? enrollment.status} · {enrollment.attempt}/2 ações</p>{enrollment.status === 'ACTIVE' && <p className="mt-1 text-caption text-ink-3">Próxima tarefa: {new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(enrollment.nextDueAt))}</p>}{enrollment.pauseReason && <p className="mt-1 text-caption text-warning">{enrollment.pauseReason}</p>}</div>}
+    {notice && <p role="status" className="text-body text-ink-2">{notice}</p>}
     <div className="flex flex-wrap gap-2">
-      {(!enrollment || ['COMPLETED', 'CANCELLED'].includes(enrollment.status)) && <button type="button" disabled={busy} onClick={() => void act('START')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--atelier-green)]/40 px-3 text-sm text-[var(--atelier-green)] disabled:opacity-50">{busy ? <CircleNotchIcon className="animate-spin" size={15} /> : <PlayIcon size={15} />} Ativar cadência</button>}
-      {enrollment?.status === 'PAUSED' && <button type="button" disabled={busy} onClick={() => void act('RESUME')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--atelier-green)]/40 px-3 text-sm text-[var(--atelier-green)] disabled:opacity-50"><PlayIcon size={15} /> Retomar</button>}
-      {enrollment && ['ACTIVE', 'WAITING_HUMAN'].includes(enrollment.status) && <button type="button" disabled={busy} onClick={() => void act('PAUSE')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-3 text-sm text-white/70 disabled:opacity-50"><PauseIcon size={15} /> Pausar</button>}
-      {enrollment && !['COMPLETED', 'CANCELLED'].includes(enrollment.status) && <button type="button" disabled={busy} onClick={() => void act('CANCEL')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-3 text-sm text-white/70 disabled:opacity-50"><StopIcon size={15} /> Encerrar</button>}
+      {(!enrollment || ['COMPLETED', 'CANCELLED'].includes(enrollment.status)) && <Button variant="primary" disabled={busy} onClick={() => void act('START')}>{busy ? <CircleNotchIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" size={16} /> : <PlayIcon aria-hidden="true" size={16} />} Ativar cadência</Button>}
+      {enrollment?.status === 'PAUSED' && <Button variant="primary" disabled={busy} onClick={() => void act('RESUME')}><PlayIcon aria-hidden="true" size={16} /> Retomar</Button>}
+      {enrollment && ['ACTIVE', 'WAITING_HUMAN'].includes(enrollment.status) && <Button disabled={busy} onClick={() => void act('PAUSE')}><PauseIcon aria-hidden="true" size={16} /> Pausar</Button>}
+      {enrollment && !['COMPLETED', 'CANCELLED'].includes(enrollment.status) && <Button disabled={busy} onClick={() => void act('CANCEL')}><StopIcon aria-hidden="true" size={16} /> Encerrar</Button>}
     </div>
   </section>;
 }

@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }
 vi.mock('../../lib/auth', () => ({ getCurrentUser: mocks.user }));
 vi.mock('../../lib/db', () => ({ prisma: { lead: { deleteMany: mocks.deleteMany } } }));
 vi.mock('@phosphor-icons/react', () => ({
-  ArrowSquareOutIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, FunnelSimpleIcon: () => null, GlobeIcon: () => null, XIcon: () => null,
+  ArrowSquareOutIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, FunnelSimpleIcon: () => null, GlobeIcon: () => null, XIcon: () => null, CircleNotchIcon: () => null,
   InstagramLogoIcon: () => null, MapPinIcon: () => null, PhoneIcon: () => null,
   StorefrontIcon: () => null, TrashIcon: () => null, WhatsappLogoIcon: () => null
 }));
