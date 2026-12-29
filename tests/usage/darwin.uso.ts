@@ -69,6 +69,8 @@ for (const theme of themes) {
     // A full page capture scrolls, which closes the menu: the screen alone.
     await expect(page.getByRole('menuitem', { name: 'Ver análise' })).toBeVisible();
     await page.screenshot({ path: `${process.env.USAGE_OUT ?? 'usage-report'}/${test.info().project.name}/darwin-menu-${theme}.png`, animations: 'disabled' });
+    // A screenshot can resize the phone page, which closes the menu: open it again if so.
+    if (!await page.getByRole('menu').isVisible()) await page.getByRole('button', { name: `Opções de ${names[0]}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Descartar: nicho incorreto' }).click();
     await expect(page.getByText('9 de 10 empresas hoje')).toBeVisible();
     await capture(`darwin-desfazer-${theme}`);
