@@ -313,6 +313,9 @@ p { text-wrap: pretty; }
   outline-offset: 2px;
 }
 
+/* A window that only receives focus so the keyboard starts inside it: no ring to draw. */
+.ui-quiet-focus:focus-visible { outline: none; }
+
 button, a[href], [role="button"], input, select, textarea, summary {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
