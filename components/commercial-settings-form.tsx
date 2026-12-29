@@ -43,7 +43,8 @@ function useSave() {
   return { busy, request, notices, setError, setMessage };
 }
 
-export function ServiceCatalogSettings({ services: initialServices }: { services: CatalogService[] }) {
+/** Everyone sees the catalogue; only who manages the company changes it. */
+export function ServiceCatalogSettings({ services: initialServices, canEdit = true }: { services: CatalogService[]; canEdit?: boolean }) {
   const [services, setServices] = useState(initialServices);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -113,15 +114,15 @@ export function ServiceCatalogSettings({ services: initialServices }: { services
             {currency.format(Number(service.price))} · {service.billingType === 'MONTHLY' ? 'Mensal' : 'Cobrança única'} · <span className={service.isActive ? 'text-success' : 'text-ink-4'}>{service.isActive ? 'Ativo' : 'Arquivado'}</span>
           </p>
         </div>
-        <div className="-ml-4 flex gap-1 sm:ml-0">
+        {canEdit ? <div className="-ml-4 flex gap-1 sm:ml-0">
           <Button variant="quiet" disabled={busy} aria-label={`Editar ${service.name}`} onClick={() => editService(service)}>Editar</Button>
           {service.isActive ? <Button variant="quiet" className="!text-danger" disabled={busy} aria-label={`Arquivar ${service.name}`} onClick={() => void archiveService(service)}>Arquivar</Button> : null}
-        </div>
+        </div> : null}
       </Row>)}
       {!services.length ? <Row><span className="text-body text-ink-3">Nenhum serviço cadastrado.</span></Row> : null}
     </Group>
 
-    <form onSubmit={saveService}>
+    {canEdit ? <form onSubmit={saveService}>
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <legend className="sr-only">{editingId ? 'Editar serviço' : 'Novo serviço'}</legend>
         <Group title={editingId ? 'Editar serviço' : 'Novo serviço'} footer="Escopo, entregáveis e restrições ajudam o Darwin a indicar o serviço certo.">
@@ -139,7 +140,7 @@ export function ServiceCatalogSettings({ services: initialServices }: { services
           {editingId ? <Button variant="quiet" onClick={resetService}>Cancelar edição</Button> : null}
         </div>
       </fieldset>
-    </form>
+    </form> : null}
   </div>;
 }
 

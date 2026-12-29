@@ -171,8 +171,11 @@ test.describe('vendedor de outra empresa', () => {
 
 test('o Darwin em 3D só é baixado na tela dele', async ({ page, isMobile }) => {
   const model: string[] = [];
-  page.on('request', (request) => {
-    if (/darwin-model-scene|darwin-v8-mascot|three[._-]module|node_modules_three/i.test(request.url())) model.push(new URL(request.url()).pathname);
+  // By content, since a finished build names its files by hash.
+  page.on('response', async (response) => {
+    if (!/\.js(\?|$)/.test(response.url())) return;
+    const code = await response.text().catch(() => '');
+    if (code.includes('WebGLRenderer')) model.push(new URL(response.url()).pathname);
   });
   for (const path of ['/', '/crm', '/pesquisa', '/metas', '/financeiro', '/relatorios', '/equipe', '/configuracoes']) {
     await open(page, path);

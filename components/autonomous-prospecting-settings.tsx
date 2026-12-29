@@ -79,7 +79,7 @@ export function AutonomousProspectingSettings({ initialEnabled, initialDailyLimi
 
     <Group title="Pesquisa diária de empresas" footer={<>
       <p>Próxima janela prevista: {getNextRunLabel(time)}. Horário compartilhado com toda a equipe, em Brasília.</p>
-      <p className="mt-1">Na faixa gratuita, a Vercel pode executar em qualquer momento dentro da hora escolhida (variação de até 59 minutos). Se alterar o horário depois que a janela de hoje passar, a mudança vale a partir de amanhã.</p>
+      <p className="mt-1">A pesquisa pode começar em qualquer minuto da hora escolhida. Se alterar o horário depois que a janela de hoje passar, a mudança vale a partir de amanhã.</p>
     </>}>
       <Row>
         <label className="flex min-h-tap flex-1 cursor-pointer items-center justify-between gap-4">

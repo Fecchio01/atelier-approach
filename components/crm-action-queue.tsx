@@ -64,7 +64,7 @@ function CalendarEvent({ item, compact, onOpenLead, onEditTask, onMutateTask, bu
       <span className="min-w-0 flex-1 break-words">{item.leadName}</span><ArrowRightIcon className="shrink-0 text-ink-4 transition-colors group-hover:text-ink" size={13} aria-hidden="true" />
     </Link>
     <p className={`break-words text-caption leading-snug text-ink-3`} title={item.title}>{item.title}</p>
-    <span className="break-words text-caption text-ink-4" title={`Responsável: ${item.assigneeName}`}>{item.assigneeName}</span>
+    <span className="break-words text-caption text-ink-3" title={`Responsável: ${item.assigneeName}`}>{item.assigneeName}</span>
     {item.kind === 'TASK' ? <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 border-t border-line pt-1">
       <button type="button" disabled={busy} onClick={() => onEditTask(item)} aria-label={`Editar ação: ${item.title}`} title="Editar ação" className="grid size-tap md:size-9 place-items-center rounded-control text-ink-3 hover:bg-surface-3 hover:text-ink disabled:opacity-40"><PencilSimpleIcon size={14} aria-hidden="true" /></button>
       <button type="button" disabled={busy} onClick={() => onMutateTask(item, 'COMPLETE')} aria-label={`Concluir ação: ${item.title}`} title={busy ? 'Salvando…' : 'Concluir ação'} className="grid size-tap md:size-9 place-items-center rounded-control text-brand-ink hover:bg-brand-soft hover:text-brand-ink disabled:opacity-40"><CheckCircleIcon size={15} aria-hidden="true" /></button>

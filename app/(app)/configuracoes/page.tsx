@@ -8,7 +8,7 @@ import { changeMemberPassword } from '@/lib/member-credentials';
 import { ProfileForm } from '@/components/profile-form';
 import { FollowUpSettings, ServiceCatalogSettings } from '@/components/commercial-settings-form';
 import { CommercialParts } from '@/components/commercial-parts';
-import { Button, buttonClass, Field, PageHeading } from '@/components/ui';
+import { Button, buttonClass, Field, Group, PageHeading, Row } from '@/components/ui';
 import { PasswordSettingsPanel } from '@/components/password-settings-panel';
 import { SettingsTabs } from '@/components/settings-tabs';
 import { getSettingsInitialTab } from '@/lib/settings-tabs';
@@ -49,6 +49,12 @@ const passwordErrors: Record<string, string> = {
   current: 'A senha atual não confere.'
 };
 
+const onlyManagers = 'Só o dono ou um gestor muda esta parte.';
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return <Row className="justify-between"><span className="text-body text-ink">{label}</span><span className="min-w-0 text-right text-body text-ink-3">{value}</span></Row>;
+}
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -60,7 +66,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   ]);
   const initialTab = getSettingsInitialTab(params.password);
   const theme = parseTheme((await cookies()).get(themeCookie)?.value);
-  const [company, brand] = canManage(user) ? await Promise.all([getCompanyFormValues(), getCompanyBrand()]) : [null, null];
+  const manages = canManage(user);
+  const automation = {
+    enabled: automationSettings?.prospectingEnabled ?? true,
+    dailyLimit: automationSettings?.prospectingDailyLimit ?? 10,
+    time: automationSettings?.prospectingTime ?? '09:00',
+    niches: automationSettings?.prospectingNiches ?? []
+  };
+  const [company, brand] = manages ? await Promise.all([getCompanyFormValues(), getCompanyBrand()]) : [null, null];
 
   return <div className="mx-auto max-w-2xl space-y-section p-page pt-6 md:pt-12">
     <div>
@@ -82,10 +95,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       commercialPanel={<CommercialParts
         company={company && <CompanyForm values={company} />}
         brand={brand && <BrandForm primary={brand.primary} secondary={brand.secondary} logo={brand.logo && { url: brand.logo.url, tone: brand.logo.tone }} />}
-        services={<ServiceCatalogSettings services={services.map(({ id, name, price, billingType, isActive, scope, deliverables, restrictions }) => ({ id, name, price: price.toString(), billingType, isActive, scope, deliverables, restrictions }))} />}
-        followUp={<FollowUpSettings followUpDelayDays={followUpDelayDays} />}
+        services={<ServiceCatalogSettings services={services.map(({ id, name, price, billingType, isActive, scope, deliverables, restrictions }) => ({ id, name, price: price.toString(), billingType, isActive, scope, deliverables, restrictions }))} canEdit={manages} />}
+        followUp={manages ? <FollowUpSettings followUpDelayDays={followUpDelayDays} /> : <Group title="Prazo de retorno" footer={onlyManagers}>
+          <Fact label="Follow-up sem data escolhida" value={`${followUpDelayDays} ${followUpDelayDays === 1 ? 'dia' : 'dias'}`} />
+        </Group>}
       />}
-      automationPanel={<AutonomousProspectingSettings key={JSON.stringify([automationSettings?.prospectingDailyLimit, automationSettings?.prospectingNiches])} initialEnabled={automationSettings?.prospectingEnabled ?? true} initialDailyLimit={automationSettings?.prospectingDailyLimit ?? 10} initialTime={automationSettings?.prospectingTime ?? '09:00'} initialNiches={automationSettings?.prospectingNiches ?? []} />}
+      automationPanel={!manages ? <Group title="Pesquisa diária de empresas" footer={onlyManagers}>
+        <Fact label="Pesquisa diária" value={automation.enabled ? 'Ligada' : 'Desligada'} />
+        <Fact label="Empresas por dia" value={String(automation.dailyLimit)} />
+        <Fact label="Horário (Brasília)" value={automation.time} />
+        <Fact label="Nichos" value={automation.niches.join(', ') || 'Sorteio automático'} />
+      </Group> : <AutonomousProspectingSettings key={JSON.stringify([automationSettings?.prospectingDailyLimit, automationSettings?.prospectingNiches])} initialEnabled={automation.enabled} initialDailyLimit={automation.dailyLimit} initialTime={automation.time} initialNiches={automation.niches} />}
     />
   </div>;
 }

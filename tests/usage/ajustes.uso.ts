@@ -46,16 +46,21 @@ for (const role of ['dono', 'gestor', 'vendedor'] as const) {
           await shot('marca');
           await parts.getByRole('radio', { name: 'Serviços' }).click();
         }
-        await expect(page.getByRole('button', { name: 'Editar Site institucional' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Arquivar Site institucional' })).toBeVisible();
+        await expect(page.getByText('Site institucional', { exact: true })).toBeVisible();
+        // Who cannot change something reads it, without buttons the server would refuse.
+        for (const name of ['Editar Site institucional', 'Arquivar Site institucional', 'Adicionar serviço']) {
+          await expect(page.getByRole('button', { name })).toHaveCount(manages ? 1 : 0);
+        }
         await shot('servicos');
         await parts.getByRole('radio', { name: 'Retorno' }).click();
-        await expect(page.getByLabel('Intervalo do follow-up (dias)')).toBeVisible();
+        await expect(page.getByLabel('Intervalo do follow-up (dias)')).toHaveCount(manages ? 1 : 0);
+        if (!manages) await expect(page.getByText('Follow-up sem data escolhida')).toBeVisible();
         await shot('retorno');
 
         await page.getByRole('tab', { name: 'Automação' }).click();
-        await page.getByRole('radio', { name: /Escolher meus nichos/ }).check();
-        await expect(page.getByRole('button', { name: 'Salvar automação' })).toBeVisible();
+        if (manages) await page.getByRole('radio', { name: /Escolher meus nichos/ }).check();
+        else await expect(page.getByText('Só o dono ou um gestor muda esta parte.').last()).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Salvar automação' })).toHaveCount(manages ? 1 : 0);
         await shot('automacao');
       });
     }

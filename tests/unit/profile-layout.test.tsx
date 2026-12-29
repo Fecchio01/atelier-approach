@@ -53,6 +53,13 @@ describe('profile settings layout', () => {
     expect(markup).toContain('Salvar intervalo');
     expect(markup).toContain('value="3"');
   });
+  test('a seller reads services, return time and daily research without buttons the server refuses', async () => {
+    vi.stubGlobal('React', React);
+    vi.mocked(getCurrentUser).mockResolvedValueOnce({ id: 'seller', name: 'Rui', email: 'rui@atelier.local', image: null, role: 'SELLER' } as never);
+    const markup = renderToStaticMarkup(await SettingsPage({ searchParams: Promise.resolve({}) }));
+    for (const shown of ['Plano mensal', '3 dias', 'Pesquisa diária', 'Sorteio automático', 'Só o dono ou um gestor muda esta parte.']) expect(markup).toContain(shown);
+    for (const hidden of ['Editar Plano mensal', 'Arquivar Plano mensal', 'Adicionar serviço', 'Salvar intervalo', 'Salvar automação', 'Dados da empresa']) expect(markup).not.toContain(hidden);
+  });
   test('organizes account, security and commercial settings in accessible horizontal tabs', async () => {
     vi.stubGlobal('React', React);
     const markup = renderToStaticMarkup(await SettingsPage({ searchParams: Promise.resolve({}) }));
