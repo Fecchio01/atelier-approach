@@ -7,6 +7,11 @@ import { hashPassword } from '../../lib/password';
 const from = (ip: string) => new Headers({ 'x-vercel-forwarded-for': ip });
 const EMAIL = 'membro@atelier.local';
 const PASSWORD = 'senha-certa-123';
+// Every attempt checks a real password hash, so dozens of them need more than the default five seconds.
+const MANY_ATTEMPTS_MS = 30_000;
+const inTens = async (total: number, attempt: (index: number) => Promise<unknown>) => {
+  for (let start = 0; start < total; start += 10) await Promise.all(Array.from({ length: Math.min(10, total - start) }, (_, offset) => attempt(start + offset)));
+};
 const wrong = async (times: number, email = EMAIL, headers = from('203.0.113.7')) => {
   const results = [];
   for (let i = 0; i < times; i += 1) results.push((await signInMember(email, 'errada', headers)).status);
@@ -49,21 +54,21 @@ describe('password attempts', () => {
   });
 
   test('one origin trying many accounts is blocked, far above what one account allows', async () => {
-    for (let i = 0; i < 50; i += 1) expect(await wrong(1, `pessoa${i}@atelier.local`)).toEqual(['invalid']);
+    await inTens(50, async (i) => expect(await wrong(1, `pessoa${i}@atelier.local`)).toEqual(['invalid']));
     expect((await signInMember(EMAIL, PASSWORD, from('203.0.113.7'))).status).toBe('blocked');
     expect((await signInMember(EMAIL, PASSWORD, from('198.51.100.1'))).status).toBe('ok');
-  });
+  }, MANY_ATTEMPTS_MS);
 
   test('successful entries from a shared office do not add up', async () => {
     for (let i = 0; i < 60; i += 1) expect((await signInMember(EMAIL, PASSWORD, from('203.0.113.7'))).status).toBe('ok');
-  });
+  }, MANY_ATTEMPTS_MS);
 
   test('a value the client writes in x-forwarded-for does not change the origin Vercel saw', async () => {
-    for (let i = 0; i < 50; i += 1) {
+    await inTens(50, async (i) => {
       await signInMember(`pessoa${i}@atelier.local`, 'errada', new Headers({ 'x-vercel-forwarded-for': '203.0.113.7', 'x-forwarded-for': `10.0.0.${i}` }));
-    }
+    });
     expect((await signInMember(EMAIL, PASSWORD, from('203.0.113.7'))).status).toBe('blocked');
-  });
+  }, MANY_ATTEMPTS_MS);
 
   test('keeps neither the e-mail nor the address, and drops what expired', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
