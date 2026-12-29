@@ -1,6 +1,7 @@
 'use client';
 
 import { plural } from '@/lib/labels';
+import { contactSavedEvent } from '@/lib/contact-outcome';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRightIcon, CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, ClockIcon, ListBulletsIcon, PencilSimpleIcon, PlusIcon, XCircleIcon } from '@phosphor-icons/react';
@@ -113,6 +114,12 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const reload = () => void refresh(true);
+    window.addEventListener(contactSavedEvent, reload);
+    return () => window.removeEventListener(contactSavedEvent, reload);
+  }, [refresh]);
 
   useEffect(() => {
     let active = true;

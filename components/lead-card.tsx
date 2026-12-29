@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'motion/react';
 
@@ -13,6 +13,7 @@ import { googleMapsSearchUrl } from '@/lib/google-maps-url';
 import { getCompanyBrandImage } from '@/lib/company-branding';
 import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 import { getDashboardCardMotionProps } from './motion-primitives';
+import { contactProps, contactSavedEvent, type ContactSaved } from '@/lib/contact-outcome';
 
 type LeadCardProps = {
   business: ExternalBusiness;
@@ -44,6 +45,21 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
   const websiteHref = toWebsiteHref(business.website);
   const googleMapsHref = googleMapsSearchUrl({ name: business.name, address: business.address, category: business.category, latitude: business.latitude, longitude: business.longitude });
   const displayName = displayCompanyName(business.name);
+  const contact = contactProps(displayName, { business: {
+    osmId: business.osmId, name: business.name, phone: business.phone, website: business.website, instagram: business.instagram,
+    whatsapp: business.whatsapp, address: business.address, category: business.category, latitude: business.latitude, longitude: business.longitude
+  } });
+
+  useEffect(() => {
+    const answered = (event: Event) => {
+      const { leadId, target, undone } = (event as CustomEvent<ContactSaved>).detail;
+      if (!('business' in target) || target.business.osmId !== business.osmId) return;
+      setSavedCrmHref(undone ? null : `/crm?lead=${encodeURIComponent(leadId)}`);
+      setApproachStatus(undone ? null : 'Contato registrado no CRM.');
+    };
+    window.addEventListener(contactSavedEvent, answered);
+    return () => window.removeEventListener(contactSavedEvent, answered);
+  }, [business.osmId]);
   const fallbackImageUrl = getCompanyBrandImage(displayName);
 
   async function saveApproach() {
@@ -123,9 +139,9 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
 
       {whatsappHref || business.phone || instagramHref || websiteHref || googleMapsHref ? (
         <div className="flex flex-wrap gap-2">
-          {whatsappHref ? <a href={whatsappHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className="rounded-lg bg-[var(--atelier-green)] px-3 py-2 text-sm font-semibold text-black">Abrir WhatsApp</a> : null}
-          {phoneAsWhatsAppHref ? <a href={phoneAsWhatsAppHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className="rounded-lg border border-[var(--atelier-green)]/60 px-3 py-2 text-sm font-semibold text-[var(--atelier-green)]">WhatsApp</a> : null}
-          {publishedPhone ? <a href={`tel:${publishedPhone}`} aria-label={`Ligar para ${business.name}`} className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold">Ligar</a> : null}
+          {whatsappHref ? <a {...contact} href={whatsappHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className="rounded-lg bg-[var(--atelier-green)] px-3 py-2 text-sm font-semibold text-black">Abrir WhatsApp</a> : null}
+          {phoneAsWhatsAppHref ? <a {...contact} href={phoneAsWhatsAppHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className="rounded-lg border border-[var(--atelier-green)]/60 px-3 py-2 text-sm font-semibold text-[var(--atelier-green)]">WhatsApp</a> : null}
+          {publishedPhone ? <a {...contact} href={`tel:${publishedPhone}`} aria-label={`Ligar para ${business.name}`} className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold">Ligar</a> : null}
           {instagramHref ? <a href={instagramHref} target="_blank" rel="noreferrer" aria-label={`Abrir Instagram de ${business.name}`} className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold">Instagram</a> : null}
           {websiteHref ? <a href={websiteHref} target="_blank" rel="noreferrer" aria-label={`Abrir site de ${business.name}`} className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold">Site</a> : null}
           {googleMapsHref ? <a href={googleMapsHref} target="_blank" rel="noreferrer" aria-label={`Abrir ${business.name} no Google Maps`} className="rounded-lg border border-[var(--atelier-green)]/60 px-3 py-2 text-sm font-semibold text-[var(--atelier-green)]">Abrir no Google Maps</a> : null}
@@ -136,10 +152,10 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
         <summary className="cursor-pointer font-medium text-white/70 marker:text-[var(--atelier-green)]">Ver dados e prioridade</summary>
         <dl className="mt-4 grid gap-3">
           {business.address ? <div><dt className="text-white/45">Endereço</dt><dd>{business.address}</dd></div> : null}
-          <div><dt className="text-white/45">Telefone</dt><dd>{business.phone ? <>{publishedPhone ? <a href={`tel:${publishedPhone}`} className="underline underline-offset-2 hover:text-white">{business.phone}</a> : business.phone}{business.phoneSource === 'site oficial verificado' ? <span className="ml-2 text-xs text-[var(--atelier-green)]">Publicado no site oficial verificado</span> : null}</> : 'Não informado'}</dd></div>
+          <div><dt className="text-white/45">Telefone</dt><dd>{business.phone ? <>{publishedPhone ? <a {...contact} href={`tel:${publishedPhone}`} className="underline underline-offset-2 hover:text-white">{business.phone}</a> : business.phone}{business.phoneSource === 'site oficial verificado' ? <span className="ml-2 text-xs text-[var(--atelier-green)]">Publicado no site oficial verificado</span> : null}</> : 'Não informado'}</dd></div>
           <div><dt className="text-white/45">Site</dt><dd>{websiteHref ? <a href={websiteHref} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{business.website}</a> : 'Não informado'}</dd></div>
           <div><dt className="text-white/45">Instagram</dt><dd>{instagramHref ? <a href={instagramHref} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{business.instagram}</a> : 'Não informado'}</dd></div>
-          <div><dt className="text-white/45">WhatsApp</dt><dd>{whatsappHref ? <><a href={whatsappHref} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{business.whatsapp}</a>{business.whatsappSourceUrl ? <a href={business.whatsappSourceUrl} target="_blank" rel="noreferrer" className="ml-2 text-xs text-[var(--atelier-green)] underline underline-offset-2 hover:text-white">Ver página fonte</a> : null}</> : business.siteWhatsapps?.length ? <span className="grid gap-1">{business.siteWhatsapps.map(({ label, href }) => <a key={href} href={href} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{label || 'Publicado no site'}: +{new URL(href).pathname.slice(1)}</a>)}</span> : business.phone ? 'Telefone disponível para WhatsApp' : business.whatsapp ? 'Link de WhatsApp indisponível' : 'Não informado'}</dd></div>
+          <div><dt className="text-white/45">WhatsApp</dt><dd>{whatsappHref ? <><a {...contact} href={whatsappHref} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{business.whatsapp}</a>{business.whatsappSourceUrl ? <a href={business.whatsappSourceUrl} target="_blank" rel="noreferrer" className="ml-2 text-xs text-[var(--atelier-green)] underline underline-offset-2 hover:text-white">Ver página fonte</a> : null}</> : business.siteWhatsapps?.length ? <span className="grid gap-1">{business.siteWhatsapps.map(({ label, href }) => <a key={href} {...contact} href={href} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{label || 'Publicado no site'}: +{new URL(href).pathname.slice(1)}</a>)}</span> : business.phone ? 'Telefone disponível para WhatsApp' : business.whatsapp ? 'Link de WhatsApp indisponível' : 'Não informado'}</dd></div>
           {business.latitude !== undefined && business.longitude !== undefined && business.latitude !== null && business.longitude !== null ? <div><dt className="text-white/45">Coordenadas</dt><dd>{business.latitude}, {business.longitude}</dd></div> : null}
         </dl>
         <p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Por que esta prioridade</p>

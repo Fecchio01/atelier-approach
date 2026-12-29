@@ -3,39 +3,23 @@ import { CadenceStatus, Channel, CrmTaskPriority, CrmTaskState, CrmTaskType, Mes
 
 import { prisma } from '@/lib/db';
 import { normalizeContact } from '@/lib/messaging/suppression';
+import { addBusinessDays, saoPauloDay, saoPauloTime } from '@/lib/sao-paulo';
 
 export const cadencePolicy = { version: 'assisted-follow-up-v1', initialBusinessDays: 2, nextBusinessDays: 3, maxAttempts: 2, timezone: 'America/Sao_Paulo', localHour: 10 } as const;
 
-function localCalendarDate(date: Date) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: cadencePolicy.timezone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(date);
-  const get = (key: string) => Number(parts.find((part) => part.type === key)?.value);
-  return { year: get('year'), month: get('month'), day: get('day') };
-}
-
 export function getCadenceDueAt(referenceAt: Date, businessDays: number) {
   if (!Number.isFinite(referenceAt.valueOf()) || !Number.isInteger(businessDays) || businessDays < 1 || businessDays > 30) throw new RangeError('Intervalo de cadência inválido.');
-  const local = localCalendarDate(referenceAt);
-  const date = new Date(Date.UTC(local.year, local.month - 1, local.day));
-  let remaining = businessDays;
-  while (remaining > 0) {
-    date.setUTCDate(date.getUTCDate() + 1);
-    const weekday = date.getUTCDay();
-    if (weekday !== 0 && weekday !== 6) remaining -= 1;
-  }
-  const targetLocalAsUtc = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), cadencePolicy.localHour);
-  const probe = new Date(targetLocalAsUtc);
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: cadencePolicy.timezone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(probe);
-  const get = (key: string) => Number(parts.find((part) => part.type === key)?.value);
-  const observedLocalAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'));
-  return new Date(targetLocalAsUtc - (observedLocalAsUtc - probe.valueOf()));
+  return saoPauloTime(addBusinessDays(saoPauloDay(referenceAt), businessDays), cadencePolicy.localHour);
 }
 
-export function evaluateFollowUp(input: { stage: string; lastActivityAt: Date; lastMeaningfulInteractionAt: Date | null; hasNewReply: boolean; hasPendingAction: boolean; hasActiveProposal: boolean }) {
+export function evaluateFollowUp(input: { stage: string; lastActivityAt: Date; lastMeaningfulInteractionAt: Date | null; hasNewReply: boolean; hasPendingAction: boolean; hasSuppression?: boolean; hasActiveProposal: boolean }) {
   if (input.stage === 'WON' || input.stage === 'DISCARDED') return { eligible: false, terminal: true, reason: 'Empresa encerrada ou descartada.' };
   if (input.hasNewReply) return { eligible: false, terminal: false, reason: 'Resposta recebida; equipe precisa revisar a conversa.' };
   if (input.hasActiveProposal || input.stage === 'PROPOSAL' || input.stage === 'MEETING') return { eligible: false, terminal: false, reason: 'Negociação ou reunião ativa; cadência pausada para revisão humana.' };
   if (input.lastMeaningfulInteractionAt && input.lastMeaningfulInteractionAt > input.lastActivityAt) return { eligible: false, terminal: false, reason: 'Interação mais recente que a cadência; reavalie a sequência.' };
-  if (input.hasPendingAction) return { eligible: false, terminal: false, reason: 'Já existe uma ação humana pendente.' };
+  if (input.hasSuppression) return { eligible: false, terminal: false, reason: 'Contato suprimido; nenhuma ação foi gerada.' };
+  // Someone already has something to do with this company: come back later instead of giving up.
+  if (input.hasPendingAction) return { eligible: false, terminal: false, wait: true, reason: null };
   return { eligible: true, terminal: false, reason: null };
 }
 
@@ -57,11 +41,16 @@ export async function processFollowUpCadences(now = new Date(), database = prism
         lastActivityAt: enrollment.lastActivityAt,
         lastMeaningfulInteractionAt: enrollment.lead.lastMeaningfulInteractionAt,
         hasNewReply: enrollment.lead.messages.length > 0,
-        hasPendingAction: Boolean(pendingTask || pendingFollowUp || hasSuppression),
+        hasPendingAction: Boolean(pendingTask || pendingFollowUp),
+        hasSuppression: Boolean(hasSuppression),
         hasActiveProposal: enrollment.lead.proposals.some((proposal) => proposal.versions.length > 0)
       });
+      if ('wait' in decision) {
+        await tx.cadenceEnrollment.update({ where: { id: enrollment.id }, data: { nextDueAt: getCadenceDueAt(now, 1) } });
+        return 'SKIP' as const;
+      }
       if (!decision.eligible) {
-        await tx.cadenceEnrollment.update({ where: { id: enrollment.id }, data: { status: decision.terminal ? CadenceStatus.CANCELLED : CadenceStatus.PAUSED, pauseReason: hasSuppression ? 'Contato suprimido; nenhuma ação foi gerada.' : decision.reason, activeTaskId: null } });
+        await tx.cadenceEnrollment.update({ where: { id: enrollment.id }, data: { status: decision.terminal ? CadenceStatus.CANCELLED : CadenceStatus.PAUSED, pauseReason: decision.reason, activeTaskId: null } });
         return 'STOPPED' as const;
       }
       if (enrollment.attempt >= cadencePolicy.maxAttempts) {
@@ -78,7 +67,8 @@ export async function processFollowUpCadences(now = new Date(), database = prism
         leadId: enrollment.leadId, title, type: contactType,
       priority: CrmTaskPriority.NORMAL,
         dueDate: now, assigneeId, createdById: enrollment.ownerId, updatedById: enrollment.ownerId,
-        effectKey: `cadence:${enrollment.id}:${attempt}`
+        // The time keeps the key unique when a restarted cadence counts from one again.
+        effectKey: `cadence:${enrollment.id}:${now.getTime()}${attempt}`
       } });
       await tx.activity.create({ data: { leadId: enrollment.leadId, actorId: 'system:cadence', origin: 'SYSTEM', type: 'CRM_TASK_CREATED', note: `Ação de revisão de follow-up #${attempt} criada para a equipe.` } });
       await tx.cadenceEnrollment.update({ where: { id: enrollment.id }, data: { status: CadenceStatus.WAITING_HUMAN, attempt, activeTaskId: task.id, pauseReason: null } });

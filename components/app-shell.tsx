@@ -12,6 +12,7 @@ import { BrandLogo } from './brand-logo';
 import { CompanyLogo, type ShellLogo } from './company-logo';
 import { ProfileAvatar } from './profile-avatar';
 import { AgentChat } from './agent-chat';
+import { ContactPrompt } from './contact-prompt';
 import { DarwinPresenceProvider } from './darwin-presence';
 import { ToastProvider } from './ui/toast';
 import { followsTheme } from '@/lib/theme';
@@ -100,5 +101,6 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
     </div>
     </main>
     <AgentChat compact={converted} />
+    <ContactPrompt account={user.email} />
   </ToastProvider></MotionConfig></DarwinPresenceProvider>;
 }

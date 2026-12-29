@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 
 import { springs } from '../motion-primitives';
@@ -19,6 +20,16 @@ const lifetime = 7000;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null);
   const [held, setHeld] = useState(false);
+  // Everything outside an open modal window is inert, so the notice goes inside it.
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => {
+    const modal = notice ? [...document.querySelectorAll('dialog:modal')].pop() ?? null : null;
+    setHost(modal);
+    const release = () => setHost(null);
+    modal?.addEventListener('close', release);
+    return () => modal?.removeEventListener('close', release);
+  }, [notice]);
+
   const notify = useCallback((next: Notice) => { setHeld(false); setNotice({ ...next, id: Date.now() }); }, []);
 
   useEffect(() => {
@@ -27,8 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [notice, held]);
 
-  return <ToastContext.Provider value={notify}>
-    {children}
+  const region = (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-50 flex justify-center px-3 md:bottom-6">
       <AnimatePresence mode="popLayout">
         {notice ? <motion.div
@@ -48,5 +58,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         </motion.div> : null}
       </AnimatePresence>
     </div>
+  );
+
+  return <ToastContext.Provider value={notify}>
+    {children}
+    {host ? createPortal(region, host) : region}
   </ToastContext.Provider>;
 }
