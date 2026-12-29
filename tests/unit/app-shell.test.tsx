@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined, refresh: () => undefined }) }));
 vi.mock('next/link', async () => {
   const { createElement } = await import('react');
   return {
@@ -16,7 +16,8 @@ import { AppShell } from '../../components/app-shell';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const destinations = ['/', '/financeiro', '/crm', '/agentes', '/pesquisa', '/metas', '/relatorios', '/equipe'];
+// The sidebar: everyday areas first, then the ones used now and then.
+const destinations = ['/', '/crm', '/pesquisa', '/metas', '/agentes', '/financeiro', '/relatorios', '/equipe'];
 
 describe('AppShell brand navigation', () => {
   test('serves the official wordmark with a transparent canvas', async () => {
@@ -74,7 +75,8 @@ describe('AppShell brand navigation', () => {
     const desktopSidebar = markup.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/)?.[0];
     const desktopNavigation = desktopSidebar?.match(/<nav aria-label="Navegação principal"[^>]*>[\s\S]*?<\/nav>/)?.[0];
 
-    expect(mobileHeader).toContain('aria-label="Meu perfil"');
+    expect(mobileHeader).toContain('aria-label="Configurações"');
+    expect(mobileHeader).toContain('aria-label="Abrir conversa com Darwin. Pronto para ajudar"');
     expect(markup).toContain('aria-label="Navegação principal mobile"');
     expect(markup).toContain('aria-label="Mais opções"');
     expect(mobileDialog).toContain('aria-label="Mais opções de navegação"');
@@ -83,6 +85,21 @@ describe('AppShell brand navigation', () => {
     expect(desktopSidebar).toContain('Sair da conta');
     expect(desktopSidebar?.match(/<a\b[^>]*aria-current=/g)).toHaveLength(1);
     expect(desktopNavigation?.match(/href="[^"]*"/g)).toEqual(destinations.map((href) => `href="${href}"`));
+  });
+
+  test('the phone bar offers search, and nothing floats over the page', () => {
+    vi.stubGlobal('React', React);
+    const markup = renderToStaticMarkup(
+      React.createElement(AppShell, {
+        user: { name: 'Carlos Almeida', email: 'carlos@example.com' },
+        onSignOut: async () => undefined,
+        children: React.createElement('div', null, 'Conteúdo')
+      })
+    );
+    const bar = markup.match(/<nav aria-label="Navegação principal mobile"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    expect(bar).toContain('Buscar');
+    expect(markup).not.toMatch(/<button[^>]*class="[^"]*fixed[^"]*"[^>]*aria-label="Abrir conversa com Darwin/);
+    expect(markup).not.toMatch(/aria-label="Abrir conversa com Darwin[^"]*"[^>]*class="[^"]*\bfixed\b/);
   });
 
   test('does not prefetch every database-backed destination from desktop and mobile navigation', () => {
@@ -95,8 +112,8 @@ describe('AppShell brand navigation', () => {
       })
     );
     const links = (label: string) => markup.match(new RegExp(`<nav aria-label="${label}"[^>]*>([\\s\\S]*?)</nav>`))?.[1].match(/<a\b[^>]*>/g) ?? [];
-    // Sidebar, bottom bar (four) and the "Mais" drawer (the other four).
-    for (const [label, count] of [['Navegação principal', 8], ['Navegação principal mobile', 4], ['Mais opções', 4]] as const) {
+    // Sidebar, bottom bar (three, plus search and "Mais") and the drawer (the other five).
+    for (const [label, count] of [['Navegação principal', 8], ['Navegação principal mobile', 3], ['Mais opções', 5]] as const) {
       expect(links(label)).toHaveLength(count);
       for (const link of links(label)) expect(link).toContain('data-prefetch="false"');
     }

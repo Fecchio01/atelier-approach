@@ -37,7 +37,7 @@ test('keeps loaded prospects, filters and scroll position when navigating away a
 
   await page.getByRole('link', { name: 'Funil' }).click();
   await expect(page).toHaveURL(/\/crm$/);
-  await page.getByRole('link', { name: 'Empresas' }).click();
+  await page.getByRole('link', { name: 'Pesquisa' }).click();
   await expect(page).toHaveURL(/\/pesquisa$/);
   await expect(page.getByText('45 prospects novos, em ordem de prioridade.')).toBeVisible();
   await expect(page.getByLabel('Região / estado')).toHaveValue('São Paulo, SP');
@@ -73,14 +73,14 @@ test('keeps the approached company and its CRM action when returning to the save
   await approachedCard.getByRole('button', { name: 'Marcar como abordada' }).click();
   await approachedCard.getByRole('button', { name: 'Salvar abordagem' }).click();
   await expect(page).toHaveURL(/\/pesquisa$/);
-  await expect(approachedCard.getByRole('status')).toHaveText('Abordagem salva no CRM.');
-  await expect(approachedCard.getByRole('button', { name: 'Abrir no CRM' })).toBeVisible();
+  await expect(approachedCard.getByRole('status')).toHaveText('Abordagem salva no funil.');
+  await expect(approachedCard.getByRole('button', { name: 'Abrir no funil' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Funil' }).click();
   await expect(page).toHaveURL(/\/crm$/);
-  await page.getByRole('link', { name: 'Empresas' }).click();
+  await page.getByRole('link', { name: 'Pesquisa' }).click();
   await expect(page.getByText('1 prospect novo, em ordem de prioridade.')).toBeVisible();
-  await expect(approachedCard.getByRole('button', { name: 'Abrir no CRM' })).toBeVisible();
+  await expect(approachedCard.getByRole('button', { name: 'Abrir no funil' })).toBeVisible();
   await expect(approachedCard.getByRole('button', { name: 'Marcar como abordada' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Oficina Pendente' })).toBeVisible();
   expect(searchRequests).toBe(1);

@@ -17,7 +17,7 @@ test('shows the complete operational dashboard with branded navigation and funne
   await expect(page.getByRole('img', { name: 'Marca Atelier Approach' })).toBeVisible();
   await expect(page.getByText('Mais oficinas. Mais negócios.', { exact: true })).toHaveCount(0);
   const primaryNavigation = page.getByRole('navigation', { name: 'Navegação principal' }).first();
-  for (const label of ['Painel', 'Funil', 'Empresas', 'Metas', 'Relatórios']) {
+  for (const label of ['Painel', 'Funil', 'Pesquisa', 'Metas', 'Relatórios']) {
     await expect(primaryNavigation.getByRole('link', { name: label }).locator('svg')).toHaveCount(1);
   }
   for (const label of ['Receita vendida', 'MRR', 'Abordagens', 'Interesses', 'Reuniões', 'Follow-ups concluídos']) {

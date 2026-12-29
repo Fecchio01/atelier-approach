@@ -97,7 +97,7 @@ export function CustomGoalMetricRow({
         <p aria-label={`${goalLabel}: ${formatValue(current, goal.unit)} de ${formatValue(goal.target, goal.unit)}`} className="text-body tabular-nums text-ink-3 [overflow-wrap:anywhere]">
           <strong className="font-semibold text-ink">{formatValue(current, goal.unit)}</strong> de {formatValue(goal.target, goal.unit)} · {percent}%
         </p>
-        <span className="block text-caption text-ink-3">{imported > 0 ? 'CRM / progresso · inclui resultado do PDF' : source === 'manual' ? 'Progresso manual' : `CRM · ${customGoalSourceLabels[source]}`}</span>
+        <span className="block text-caption text-ink-3">{imported > 0 ? 'Funil / progresso · inclui resultado do PDF' : source === 'manual' ? 'Progresso manual' : `Funil · ${customGoalSourceLabels[source]}`}</span>
         {canEdit && <div className="-ml-2 flex flex-wrap gap-1">
           <button type="button" aria-label={`${isEditing ? 'Fechar edição de' : 'Editar'} ${goalLabel}`} aria-expanded={isEditing} aria-controls={`custom-goal-edit-${goal.id}`} disabled={disabled} onClick={onToggle} className={`${actionClass} text-brand-ink hover:bg-brand-soft`}>
             {isEditing ? <XIcon size={14} aria-hidden="true" /> : <PencilSimpleIcon size={14} aria-hidden="true" />}<span>{isEditing ? 'Concluir' : 'Editar'}</span>
@@ -135,7 +135,7 @@ export function CustomGoalMetricRow({
           <label className="grid min-w-0 gap-1 text-caption text-ink-3">
             Origem do progresso
             <select aria-label={`Origem do indicador ${index + 1}`} disabled={disabled} value={source} onChange={(event) => updateGoal({ source: event.target.value as CustomGoalSource })} className={fieldClass}>
-              {Object.entries(customGoalSourceLabels).map(([key, label]) => <option key={key} value={key}>{key === 'manual' ? label : `CRM · ${label}`}</option>)}
+              {Object.entries(customGoalSourceLabels).map(([key, label]) => <option key={key} value={key}>{key === 'manual' ? label : `Funil · ${label}`}</option>)}
             </select>
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -150,7 +150,7 @@ export function CustomGoalMetricRow({
           </div>
         </div>
       </div>
-      {source !== 'manual' && <p className="mt-3 text-caption text-ink-3">Atualizado pelo CRM neste ciclo. Seu progresso manual fica guardado ao trocar a origem.</p>}
+      {source !== 'manual' && <p className="mt-3 text-caption text-ink-3">Atualizado pelo funil neste ciclo. Seu progresso manual fica guardado ao trocar a origem.</p>}
     </div>}
   </div>;
 }

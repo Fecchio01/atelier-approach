@@ -11,7 +11,7 @@ test('keeps a horizontal funnel scrollbar at the top and synchronizes it with th
 
   await page.goto('/crm');
   const topScrollbar = page.getByTestId('crm-funnel-top-scrollbar');
-  const board = page.getByRole('region', { name: 'Funil CRM' });
+  const board = page.getByRole('region', { name: 'Funil' });
   await expect(topScrollbar).toBeVisible();
   await expect(board).toBeVisible();
   const topBounds = await topScrollbar.boundingBox();

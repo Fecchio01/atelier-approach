@@ -69,7 +69,7 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
       // Keep the expanded card's space so saving at the bottom cannot clamp the page scroll.
       setSavedCardHeight(cardRef.current ? getComputedStyle(cardRef.current).height : undefined);
       setSavedCrmHref(crmHref);
-      setApproachStatus(response.status === 409 ? 'Esta empresa já está no CRM.' : 'Abordagem salva no CRM.');
+      setApproachStatus(response.status === 409 ? 'Esta empresa já está no funil.' : 'Abordagem salva no funil.');
       pendingApproachRequestId.current = null;
       setIsApproaching(false);
       onApproached?.(business.osmId, crmHref);
@@ -166,7 +166,7 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
           </>
         ) : null}
         {savedCrmHref || (business.alreadyWorked && business.crmHref) ? (
-          <div className="grid gap-3 rounded-xl border border-[var(--atelier-green)]/50 bg-[var(--atelier-green)]/10 p-3"><p role={approachStatus ? 'status' : undefined} className="text-sm font-medium">{approachStatus ?? 'Já trabalhada no CRM'}</p><button type="button" onClick={() => router.push(savedCrmHref ?? business.crmHref!)} className="min-h-10 rounded-lg border border-[var(--atelier-green)] px-4 font-semibold text-[var(--atelier-green)]">Abrir no CRM</button></div>
+          <div className="grid gap-3 rounded-xl border border-[var(--atelier-green)]/50 bg-[var(--atelier-green)]/10 p-3"><p role={approachStatus ? 'status' : undefined} className="text-sm font-medium">{approachStatus ?? 'Já trabalhada no funil'}</p><button type="button" onClick={() => router.push(savedCrmHref ?? business.crmHref!)} className="min-h-10 rounded-lg border border-[var(--atelier-green)] px-4 font-semibold text-[var(--atelier-green)]">Abrir no funil</button></div>
         ) : isApproaching ? (
           <div className="grid gap-3 rounded-xl border border-white/15 bg-black/20 p-3">
             <label className="grid gap-1 text-sm text-white/80">

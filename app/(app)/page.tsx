@@ -250,7 +250,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <div>
         <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)] [overflow-wrap:anywhere]">{companyName}</p>
         <h1 className="mt-1 text-largetitle font-bold text-ink">Visão operacional</h1>
-        {!isNew && byPeriod((view) => <p className="mt-1 text-body text-ink-3">Indicadores do CRM para {view.periodLabel.toLowerCase()}{view.imports.batchCount > 0 ? ` · inclui ${view.imports.batchCount} lote${view.imports.batchCount === 1 ? '' : 's'} importado${view.imports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>)}
+        {!isNew && byPeriod((view) => <p className="mt-1 text-body text-ink-3">Indicadores do funil para {view.periodLabel.toLowerCase()}{view.imports.batchCount > 0 ? ` · inclui ${view.imports.batchCount} lote${view.imports.batchCount === 1 ? '' : 's'} importado${view.imports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>)}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {!isNew && <DashboardPeriodSelector />}
@@ -354,7 +354,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     </>}
 
     <footer className="border-t border-line pt-4 text-caption text-ink-3 [overflow-wrap:anywhere]">
-      <span className="font-semibold text-ink-2">{companyName}</span> · CRM para prospecção
+      <span className="font-semibold text-ink-2">{companyName}</span> · Prospecção e funil
     </footer>
   </section></DashboardPeriodProvider>;
 }

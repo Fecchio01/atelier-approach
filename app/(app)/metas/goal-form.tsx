@@ -311,7 +311,7 @@ export function GoalForm({
   const menu: MenuItem[] = [
     ...(canEdit ? [
       { label: 'Importar metas de PDF', onSelect: () => setImporterOpen(true) },
-      { label: 'Importar resultados (PDF)', onSelect: () => router.push('/relatorios#result-import-heading') }
+      { label: 'Importar resultados (PDF)', onSelect: () => router.push('/relatorios#importar') }
     ] : []),
     { label: 'Ver relatórios', onSelect: () => router.push('/relatorios') },
     // Removes only what came from a PDF; standard and typed goals stay.

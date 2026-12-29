@@ -23,7 +23,7 @@ export function DashboardActions({ initiallyClosed, reportHref, manages = false 
     close: () => void closeDay().then((done) => { if (done) notify({ message: 'Dia fechado. O retrato de hoje foi salvo.' }); }),
     report: () => router.push(reportHref),
     // The importer lives in Relatórios; the menu only takes you there.
-    import: () => router.push('/relatorios#result-import-heading'),
+    import: () => router.push('/relatorios#importar'),
     reopen: () => { clearError(); setConfirming(true); }
   };
 
@@ -36,7 +36,7 @@ export function DashboardActions({ initiallyClosed, reportHref, manages = false 
       </span> : null}
     </div>
     {error && !confirming ? <p role="alert" className="order-last w-full text-caption text-danger">{error}</p> : null}
-    <Sheet open={confirming} onClose={() => setConfirming(false)} title="Reabrir o dia?" description="O relatório e o PDF de hoje serão removidos. As atividades do CRM continuam salvas.">
+    <Sheet open={confirming} onClose={() => setConfirming(false)} title="Reabrir o dia?" description="O relatório e o PDF de hoje serão removidos. As atividades do funil continuam salvas.">
       {error ? <p role="alert" className="mt-3 text-body text-danger">{error}</p> : null}
       <div className="mt-5 grid gap-2 sm:grid-cols-2">
         <Button disabled={submitting} onClick={() => setConfirming(false)}>Manter fechado</Button>
