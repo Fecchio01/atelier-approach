@@ -20,6 +20,7 @@ import { formatMeetingDateTimeLocal } from '@/lib/meeting-scheduling';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
 import { LeadProposalsPanel } from './lead-proposals-panel';
 import { LeadCadencePanel } from './lead-cadence-panel';
+import { contactProps, contactSavedEvent, type ContactSaved } from '@/lib/contact-outcome';
 
 type Stage = FunnelStage;
 type FollowUpAction = 'COMPLETE' | 'CANCEL' | 'RESCHEDULE';
@@ -198,6 +199,18 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     }
   }
 
+  // "Como foi?" changes the company while this window is open.
+  useEffect(() => {
+    const reload = async (event: Event) => {
+      if ((event as CustomEvent<ContactSaved>).detail.leadId !== initialLead.id) return;
+      const response = await fetch(`/api/leads/${encodeURIComponent(initialLead.id)}`, { cache: 'no-store' }).catch(() => null);
+      const payload = response?.ok ? await response.json() as { lead?: CrmLead } : null;
+      if (payload?.lead) setLead(payload.lead);
+    };
+    window.addEventListener(contactSavedEvent, reload);
+    return () => window.removeEventListener(contactSavedEvent, reload);
+  }, [initialLead.id]);
+
   async function saveStageChange(id: string) {
     if (stageDraft === 'WON') return;
     const stageChanged = stageDraft !== normalizeFunnelStage(lead.stage);
@@ -308,7 +321,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
         </nav>
         {activeTab === 'CONTACT' ? <section className="grid gap-5 pb-1">
           <div className="grid gap-5 sm:grid-cols-[74px_minmax(0,1fr)] sm:items-center"><div className="grid h-[74px] w-[74px] place-items-center rounded-full border border-white/15 bg-white/[0.035]" aria-hidden="true"><StorefrontIcon size={35} weight="regular" className="text-white/70" /></div><div className="min-w-0"><h3 className="text-base font-semibold text-white/90">Detalhes da empresa</h3><p className="mt-1 text-xs font-medium text-white/40">Nicho</p><p className="text-sm text-white/65">{getBusinessNicheLabel(lead.category)}</p>{lead.address ? <p className="mt-2 break-words text-sm text-white/65">{lead.address}</p> : null}</div></div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{contactLinks(lead).map(({ label, href }) => <a key={label} href={href} target={label === 'Ligar' ? undefined : '_blank'} rel="noreferrer" className="group flex min-h-14 items-center gap-3 rounded-lg border border-white/[0.10] bg-white/[0.025] px-3 text-sm font-semibold text-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,.04)] hover:border-[var(--atelier-green)]/45 hover:bg-white/[0.05]"><ContactActionIcon label={label} /><span className="min-w-0 flex-1">{label}</span><ArrowSquareOutIcon aria-hidden="true" size={17} weight="regular" className="text-white/35 transition-transform duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] group-hover:-translate-y-px group-hover:text-white/75" /></a>)}</div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{contactLinks(lead).map(({ label, href }) => <a key={label} href={href} target={label === 'Ligar' ? undefined : '_blank'} rel="noreferrer" {...(label === 'Ligar' || label === 'WhatsApp publicado' ? contactProps(displayCompanyName(lead.name), { leadId: lead.id }) : {})} className="group flex min-h-14 items-center gap-3 rounded-lg border border-white/[0.10] bg-white/[0.025] px-3 text-sm font-semibold text-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,.04)] hover:border-[var(--atelier-green)]/45 hover:bg-white/[0.05]"><ContactActionIcon label={label} /><span className="min-w-0 flex-1">{label}</span><ArrowSquareOutIcon aria-hidden="true" size={17} weight="regular" className="text-white/35 transition-transform duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] group-hover:-translate-y-px group-hover:text-white/75" /></a>)}</div>
           <div className="grid gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="text-sm font-semibold text-white/85">Ação compartilhada</h3><p className="mt-1 text-xs text-white/45">Crie uma tarefa para alguém da equipe acompanhar esta empresa.</p></div>
