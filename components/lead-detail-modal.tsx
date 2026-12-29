@@ -37,7 +37,7 @@ function dateTimeLabel(value: string) {
   return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, canDelete = true, onClose, onUpdated, onStagePending, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; onDeleted: (id: string) => void }) {
+export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, canDelete = true, intent, onClose, onUpdated, onStagePending, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; /** Opened by a move that needs something typed first. */ intent?: 'SALE' | 'MEETING'; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; onDeleted: (id: string) => void }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -63,8 +63,9 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [salePrices, setSalePrices] = useState<Record<string, string>>({});
   const [saleMode, setSaleMode] = useState<'SERVICES' | 'MANUAL'>('SERVICES');
-  const [activeTab, setActiveTab] = useState<DetailTab>('CONTACT');
-  const [stageDraft, setStageDraft] = useState<Stage>(normalizeFunnelStage(lead.stage));
+  const [activeTab, setActiveTab] = useState<DetailTab>(intent === 'SALE' ? 'SALE' : 'CONTACT');
+  const [stageDraft, setStageDraft] = useState<Stage>(intent === 'MEETING' ? 'MEETING' : normalizeFunnelStage(lead.stage));
+  const seenStage = useRef(`${lead.id}:${lead.stage}`);
   const headerFollowUpOrigin = lead.followUpOriginStage ?? lead.followUps.find((item) => item.state === 'PENDING')?.returnStage ?? null;
 
   useEffect(() => {
@@ -99,6 +100,9 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
   }, [initialLead.detailsLoaded, initialLead.id, reloadAttempt]);
 
   useEffect(() => {
+    // Only a change of the company's stage resets the choice; opening does not undo the intent.
+    if (seenStage.current === `${lead.id}:${lead.stage}`) return;
+    seenStage.current = `${lead.id}:${lead.stage}`;
     setStageDraft(normalizeFunnelStage(lead.stage));
   }, [lead.id, lead.stage]);
 

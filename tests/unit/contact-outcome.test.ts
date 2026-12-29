@@ -264,3 +264,18 @@ describe('the wrong company', () => {
     expect((await answer({ leadId: company.id }, 'REPLIED')).status).toBe(409);
   });
 });
+
+test('an answer can be undone for ten minutes and then stays', async () => {
+  const company = await lead();
+  const { requestId } = await answer({ leadId: company.id }, 'REPLIED');
+  vi.setSystemTime(friday.valueOf() + 10 * 60_000 + 1);
+
+  const late = await takeBack(requestId);
+  expect(late.status).toBe(409);
+  await expect(late.json()).resolves.toEqual({ error: 'Já passou o tempo de desfazer esse registro.' });
+  expect((await state(company.id)).stage).toBe('IN_CONVERSATION');
+
+  vi.setSystemTime(friday.valueOf() + 10 * 60_000);
+  expect((await takeBack(requestId)).status).toBe(200);
+  expect((await state(company.id)).stage).toBe('CONTACTED');
+});

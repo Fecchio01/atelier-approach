@@ -6,6 +6,7 @@ import { dateTimeLabel, outcomeLabels, type ContactOutcome } from '@/lib/contact
 import type { CrmActor } from '@/lib/crm/actor';
 import { nextCadenceStep } from '@/lib/crm/cadence';
 import { withCrmActivityActor } from '@/lib/crm/commands';
+import { stageUndoLifetimeMs } from '@/lib/crm/stage-undo';
 import { getStageLifecycleUpdate } from '@/lib/lead-lifecycle';
 import { saveCandidateFeedback } from '@/lib/research/feedback';
 import { addBusinessDays, addDays, saoPauloDay, saoPauloTime } from '@/lib/sao-paulo';
@@ -271,6 +272,8 @@ export async function undoContact(tx: Tx, actor: CrmActor, id: string) {
   if (!registration || registration.actorId !== actor.id) throw new ContactError('Esse registro já não existe.', 404);
   const { leadId } = registration;
   if (registration.undoneAt) return { leadId };
+  // The database refuses to delete older history, so this ends first, with an answer people understand.
+  if (Date.now() - registration.createdAt.valueOf() > stageUndoLifetimeMs) throw new ContactError('Já passou o tempo de desfazer esse registro.', 409);
   const snapshot = registration.snapshot as unknown as Snapshot;
   await lock(tx, leadId);
 

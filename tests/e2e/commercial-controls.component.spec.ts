@@ -475,15 +475,14 @@ for (const viewport of [{ name: 'desktop', width: 1440, height: 930 }, { name: '
     await expect(page.getByRole('button', { name: 'Abrir lead' })).toBeFocused();
   });
 
-  test(`vertical mouse-wheel scrolling works while hovering a funnel card on ${viewport.name}`, async ({ page }) => {
-    test.skip(viewport.name === 'mobile', 'The mobile funnel uses the page scroll rather than an inner vertical scrollport.');
+  test(`the page is the only vertical scroll over the funnel on ${viewport.name}`, async ({ page }) => {
+    test.skip(viewport.name === 'mobile', 'A finger scrolls the page natively.');
     await page.setViewportSize(viewport);
     await openComponents(page, 'scrollboard');
-    const scrollport = page.getByTestId('crm-main-funnel-scrollport');
     const card = page.getByRole('button', { name: 'Abrir detalhes de Oficina 0' });
-    await expect(scrollport).toBeVisible();
-    await page.mouse.move((await card.boundingBox())!.x + 10, (await card.boundingBox())!.y + 10);
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + 10, Math.min(box.y + 10, viewport.height - 10));
     await page.mouse.wheel(0, 300);
-    await expect.poll(() => scrollport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 }
