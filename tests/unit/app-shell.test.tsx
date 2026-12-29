@@ -16,6 +16,8 @@ import { AppShell } from '../../components/app-shell';
 
 afterEach(() => vi.unstubAllGlobals());
 
+const destinations = ['/', '/financeiro', '/crm', '/agentes', '/pesquisa', '/metas', '/relatorios', '/equipe'];
+
 describe('AppShell brand navigation', () => {
   test('serves the official wordmark with a transparent canvas', async () => {
     const image = 'public/brand/arvello_approach_com_nome_transparente.png';
@@ -41,7 +43,8 @@ describe('AppShell brand navigation', () => {
     expect(markup).toContain('alt="Arvello"');
     expect(markup).toContain('src="/brand/arvello_approach_com_nome_transparente.png"');
     expect(markup).not.toContain('mix-blend-screen');
-    expect(markup).not.toContain('bg-black');
+    // The logo sits on the page itself; only the chat dialog, outside <main>, dims what is behind it.
+    expect(markup.match(/<main\b[\s\S]*<\/main>/)?.[0]).not.toMatch(/(?<![\w:-])bg-black(?![\w/-])/);
     expect(markup).toContain('data-atelier-design="apple"');
     expect(markup).toContain('data-testid="app-content-canvas"');
     expect(markup).toContain('atelier-app-canvas');
@@ -50,7 +53,10 @@ describe('AppShell brand navigation', () => {
     expect(markup).toContain('w-full');
     expect(markup).not.toContain('Mais oficinas. Mais negócios.');
     const primaryNavigation = markup.match(/<nav aria-label="Navegação principal" class="[^"]*">([\s\S]*?)<\/nav>/);
-    expect(primaryNavigation?.[1]?.match(/<svg\b/g)).toHaveLength(6);
+    const links = primaryNavigation?.[1]?.match(/<a\b[\s\S]*?<\/a>/g) ?? [];
+    expect(links.map((link) => link.match(/href="([^"]*)"/)?.[1])).toEqual(destinations);
+    for (const link of links) expect(link).toMatch(/<(svg|img)\b/);
+    expect(new Set(links.map((link) => link.match(/<(svg|img)\b[\s\S]*?(<\/svg>|\/>)/)?.[0])).size).toBe(destinations.length);
     expect(primaryNavigation?.[1]).toContain('Darwin');
   });
 
@@ -68,14 +74,15 @@ describe('AppShell brand navigation', () => {
     const desktopSidebar = markup.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/)?.[0];
     const desktopNavigation = desktopSidebar?.match(/<nav aria-label="Navegação principal"[^>]*>[\s\S]*?<\/nav>/)?.[0];
 
-    expect(mobileHeader).toContain('aria-label="Abrir menu"');
     expect(mobileHeader).toContain('aria-label="Meu perfil"');
-    expect(mobileDialog).toContain('aria-label="Navegação principal no menu mobile"');
+    expect(markup).toContain('aria-label="Navegação principal mobile"');
+    expect(markup).toContain('aria-label="Mais opções"');
+    expect(mobileDialog).toContain('aria-label="Mais opções de navegação"');
     expect(mobileDialog).toContain('Sair da conta');
     expect(desktopSidebar).toContain('aria-label="Navegação principal"');
     expect(desktopSidebar).toContain('Sair da conta');
     expect(desktopSidebar?.match(/<a\b[^>]*aria-current=/g)).toHaveLength(1);
-    expect(desktopNavigation?.match(/href="\/(?:crm|agentes|pesquisa|metas|relatorios)?"/g)).toHaveLength(6);
+    expect(desktopNavigation?.match(/href="[^"]*"/g)).toEqual(destinations.map((href) => `href="${href}"`));
   });
 
   test('does not prefetch every database-backed destination from desktop and mobile navigation', () => {
@@ -87,10 +94,11 @@ describe('AppShell brand navigation', () => {
         children: React.createElement('div', null, 'Conteúdo')
       })
     );
-    const desktopNavigation = markup.match(/<nav aria-label="Navegação principal" class="[^"]*">([\s\S]*?)<\/nav>/)?.[1] ?? '';
-    const mobileNavigation = markup.match(/<nav aria-label="Navegação principal no menu mobile" class="[^"]*">([\s\S]*?)<\/nav>/)?.[1] ?? '';
-
-    expect(desktopNavigation.match(/data-prefetch="false"/g) ?? []).toHaveLength(6);
-    expect(mobileNavigation.match(/data-prefetch="false"/g) ?? []).toHaveLength(6);
+    const links = (label: string) => markup.match(new RegExp(`<nav aria-label="${label}"[^>]*>([\\s\\S]*?)</nav>`))?.[1].match(/<a\b[^>]*>/g) ?? [];
+    // Sidebar, bottom bar (four) and the "Mais" drawer (the other four).
+    for (const [label, count] of [['Navegação principal', 8], ['Navegação principal mobile', 4], ['Mais opções', 4]] as const) {
+      expect(links(label)).toHaveLength(count);
+      for (const link of links(label)) expect(link).toContain('data-prefetch="false"');
+    }
   });
 });

@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  processCrmLifecycleForPageRequest: vi.fn()
+  processCrmLifecycleForPageRequest: vi.fn(),
+  closeDailyReportForDate: vi.fn(async () => ({ created: true })),
+  createDarwinGoalSuggestions: vi.fn(async () => ({ weekly: false, monthly: true }))
 }));
+
+vi.mock('@/lib/daily-reports', () => ({ closeDailyReportForDate: mocks.closeDailyReportForDate }));
+vi.mock('@/lib/agents/goal-planner', () => ({ createDarwinGoalSuggestions: mocks.createDarwinGoalSuggestions }));
 
 vi.mock('../../lib/crm-lifecycle-page-request', () => ({
   processCrmLifecycleForPageRequest: mocks.processCrmLifecycleForPageRequest
@@ -29,7 +34,7 @@ describe('GET /api/cron/crm-lifecycle', () => {
     const response = await GET(request(`Bearer ${SECRET}`));
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual(counts);
+    await expect(response.json()).resolves.toEqual({ ...counts, dailyReportArchived: true, goalsCreated: { weekly: false, monthly: true } });
     expect(mocks.processCrmLifecycleForPageRequest).toHaveBeenCalledTimes(1);
   });
 

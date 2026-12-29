@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:workflow": "vitest run --config vitest.workflow.config.ts",
     "pree2e": "node scripts/copy-pdfjs-assets.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:usage": "playwright test -c playwright.usage.config.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.107",

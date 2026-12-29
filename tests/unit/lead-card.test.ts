@@ -134,7 +134,7 @@ test('offers WhatsApp from a published phone and rejects an Instagram post URL',
   expect(phoneMarkup).toContain('Telefone disponível para WhatsApp');
   expect(phoneMarkup).not.toContain('Testar');
   expect(phoneMarkup).not.toContain('não confirmado');
-  expect(phoneMarkup).toContain('Telefone publicado');
+  expect(phoneMarkup).toContain('>WhatsApp</span>');
   expect(phoneMarkup).not.toContain('WhatsApp publicado');
   expect(phoneMarkup).toContain('href="tel:+5511999998888"');
   expect(phoneMarkup).toContain('Telefone disponível para WhatsApp');

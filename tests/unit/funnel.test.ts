@@ -11,7 +11,8 @@ describe('funnel', () => {
 
   test('recognizes approached stages while keeping legacy interest data labeled', () => {
     expect(isApproachStage('CONTACTED')).toBe(true);
-    expect(isApproachStage('NEW')).toBe(false);
+    // Legacy NEW leads are shown in the first column, so they count as approached.
+    expect(isApproachStage('NEW')).toBe(true);
     expect(stageLabels.INTEREST).toBe('Em conversa');
   });
 
@@ -23,12 +24,12 @@ describe('funnel', () => {
   });
 
   test('normalizes legacy and unknown stages into operational columns', () => {
-    expect(normalizeFunnelStage('NEW')).toBe('NEW');
+    expect(normalizeFunnelStage('NEW')).toBe('CONTACTED');
     expect(normalizeFunnelStage('INTEREST')).toBe('IN_CONVERSATION');
     expect(normalizeFunnelStage('UNKNOWN')).toBe('CONTACTED');
     expect(normalizeFunnelStage('')).toBe('CONTACTED');
     const persisted = ['NEW', 'CONTACTED', 'INTEREST', 'IN_CONVERSATION'];
-    expect(persisted.filter((stage) => normalizeFunnelStage(stage) === 'CONTACTED')).toHaveLength(1);
+    expect(persisted.filter((stage) => normalizeFunnelStage(stage) === 'CONTACTED')).toHaveLength(2);
     expect(persisted.filter((stage) => normalizeFunnelStage(stage) === 'IN_CONVERSATION')).toHaveLength(2);
   });
 

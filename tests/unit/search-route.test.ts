@@ -297,10 +297,8 @@ describe('GET /api/search', () => {
   test('omits a prospect dismissed after the first page from the same progressive search', async () => {
     const ownerId = `progressive-dismissed-owner-${crypto.randomUUID()}`;
     mocks.getCurrentUser.mockResolvedValue({ id: ownerId });
-    vi.spyOn(prisma.researchDismissal, 'findMany')
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ osmId: 'overture/queued-dismissal' }] as never)
-      .mockResolvedValueOnce([]);
+    let dismissed: { osmId: string }[] = [];
+    vi.spyOn(prisma.researchDismissal, 'findMany').mockImplementation(() => Promise.resolve(dismissed) as never);
     mocks.planOvertureSearchAreas.mockReturnValue([FIRST_AREA, SECOND_AREA]);
     mocks.searchOvertureArea
       .mockResolvedValueOnce({
@@ -320,6 +318,7 @@ describe('GET /api/search', () => {
       businesses: ExternalBusiness[];
       searchId: string;
     };
+    dismissed = [{ osmId: 'overture/queued-dismissal' }];
     const nextPage = await (await GET(request(`searchId=${initial.searchId}`))).json() as {
       businesses: ExternalBusiness[];
       hasMore: boolean;
@@ -412,7 +411,7 @@ describe('GET /api/search', () => {
     expect(mocks.searchOvertureArea).toHaveBeenCalledWith(FIRST_AREA, expect.objectContaining({
       niche: 'barbearia',
       businessName: 'Barbearia do João'
-    }));
+    }), expect.any(Number));
   });
 
   test('allows a name-only lookup and uses it across unrelated categories', async () => {
@@ -427,7 +426,7 @@ describe('GET /api/search', () => {
     await expect(response.json()).resolves.toMatchObject({ businesses: [{ name: 'Barbearia do João' }] });
     expect(mocks.searchOvertureArea).toHaveBeenCalledWith(FIRST_AREA, expect.objectContaining({
       businessName: 'Barbearia do João'
-    }));
+    }), expect.any(Number));
   });
 
   test('filters unrelated categories from the API response for a custom niche', async () => {

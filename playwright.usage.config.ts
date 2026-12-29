@@ -1,0 +1,60 @@
+import path from 'node:path';
+import { loadEnvConfig } from '@next/env';
+import { defineConfig } from '@playwright/test';
+
+import { baseURL, outputDir, port, usageDatabaseUrl, usageRoot } from './tests/usage/support/env';
+
+loadEnvConfig(process.cwd());
+
+const guard = path.join(usageRoot, 'support', 'network-guard.cjs');
+// Every integration stays off, even when a local .env file holds real keys.
+const blank = Object.fromEntries([
+  'APIFY_API_TOKEN', 'APIFY_PROSPECTING_ENABLED', 'FSQ_PLACES_TOKEN', 'GOOGLE_GENERATIVE_AI_API_KEY',
+  'MESSAGING_PROVIDER_NAME', 'MESSAGING_WEBHOOK_SECRET', 'CRON_SECRET', 'VERCEL', 'VERCEL_OIDC_TOKEN',
+  'AUTH_INTERNAL_EMAIL', 'AUTH_INTERNAL_PASSWORD', 'AUTH_INTERNAL_SECONDARY_EMAIL', 'AUTH_INTERNAL_SECONDARY_PASSWORD'
+].map((name) => [name, '']));
+
+export default defineConfig({
+  testDir: './tests/usage',
+  testMatch: '**/*.uso.ts',
+  globalSetup: './tests/usage/support/setup.ts',
+  globalTeardown: './tests/usage/support/report.ts',
+  outputDir: path.join(outputDir, 'failures'),
+  workers: 1,
+  // The dev server compiles each screen on the first visit, and the machine may be busy.
+  timeout: 240_000,
+  expect: { timeout: 60_000 },
+  reporter: 'list',
+  use: {
+    baseURL,
+    browserName: 'chromium',
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    contextOptions: { reducedMotion: 'reduce' },
+    launchOptions: {
+      executablePath: process.env.CHROMIUM_PATH || undefined,
+      // 3D drawn in software overloads the machine, and captures do not need it.
+      args: ['--disable-webgl', '--disable-3d-apis']
+    }
+  },
+  projects: [
+    { name: 'pc', use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'cel', use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } }
+  ],
+  webServer: {
+    command: `node scripts/copy-pdfjs-assets.mjs && ./node_modules/.bin/next dev --hostname 127.0.0.1 --port ${port}`,
+    url: `${baseURL}/login`,
+    timeout: 180_000,
+    reuseExistingServer: false,
+    env: {
+      ...(process.env as Record<string, string>),
+      ...blank,
+      DATABASE_URL: usageDatabaseUrl(),
+      AUTH_SECRET: 'local-usage-tests-only',
+      // Already ignored by git and listed in tsconfig.json.
+      NEXT_DIST_DIR: '.next-e2e',
+      NEXT_TELEMETRY_DISABLED: '1',
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(guard)}`.trim()
+    }
+  }
+});

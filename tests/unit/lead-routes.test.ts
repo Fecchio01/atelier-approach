@@ -168,7 +168,7 @@ describe('lead routes', () => {
     await expect(response.json()).resolves.toEqual({ error: 'Lead não encontrado.' });
   });
 
-  test('rejects a duplicate OSM record with a link to its existing CRM record', async () => {
+  test('records a new contact on the existing lead when the OSM record is already in the CRM', async () => {
     const lead = await prisma.lead.create({ data: { osmId: 'node/duplicate' } });
 
     const response = await POST(
@@ -182,12 +182,10 @@ describe('lead routes', () => {
       })
     );
 
-    expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual({
-      error: 'Esta empresa já está no CRM.',
-      leadId: lead.id,
-      href: `/crm?lead=${lead.id}`
-    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ alreadyInCrm: true, lead: { id: lead.id } });
+    expect(await prisma.lead.count({ where: { osmId: 'node/duplicate' } })).toBe(1);
+    await expect(prisma.activity.findMany({ where: { leadId: lead.id } })).resolves.toMatchObject([{ type: 'CONTACT', channel: 'PHONE', note: 'Contato' }]);
   });
 
   test('rejects negative monetary values when moving a lead', async () => {

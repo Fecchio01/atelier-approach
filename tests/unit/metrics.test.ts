@@ -4,15 +4,15 @@ import * as React from 'react';
 
 vi.mock('../../lib/auth', () => ({ getCurrentUser: vi.fn(async () => ({ id: 'ana', name: 'Ana' })) }));
 vi.mock('../../lib/member-profile', () => ({ getMemberProfiles: vi.fn(async () => [{ id: 'ana', name: 'Ana' }]) }));
+// The page refreshes itself through the router, which only exists inside Next.
+vi.mock('../../components/dashboard-shared-sync', () => ({ DashboardSharedSync: () => null }));
 vi.mock('../../lib/daily-reports', () => ({ getDailyReportForDate: vi.fn(async () => null) }));
 vi.mock('../../components/daily-close-control', () => ({ DailyCloseControl: () => null }));
 vi.mock('../../components/team-goal-progress', () => ({ TeamGoalProgress: () => null }));
-vi.mock('@phosphor-icons/react/dist/ssr', () => {
-  const Icon = () => null;
-  return { ArrowRightIcon: Icon, ArrowSquareOutIcon: Icon, CalendarCheckIcon: Icon, ChartBarIcon: Icon,
-    CheckCircleIcon: Icon, CurrencyDollarIcon: Icon, FunnelIcon: Icon, MagnifyingGlassIcon: Icon,
-    PaperPlaneTiltIcon: Icon, TargetIcon: Icon, UserIcon: Icon, UsersThreeIcon: Icon };
-});
+// Every icon renders nothing, whichever ones the dashboard and its charts use.
+vi.mock('@phosphor-icons/react/dist/ssr', async (importOriginal) => Object.fromEntries(
+  Object.keys(await importOriginal<Record<string, unknown>>()).map((name) => [name, () => null])
+));
 
 import { getDashboardMetrics, getTeamGoalActualsByPeriod, upsertTeamGoal } from '../../lib/metrics';
 import { prisma } from '../../lib/db';
@@ -71,7 +71,8 @@ describe('dashboard follow-up query and presentation', () => {
     } finally {
       await prisma.lead.deleteMany({ where: { id: { in: ids } } });
     }
-  });
+  // Loading the whole dashboard page for the first time can pass the default five seconds.
+  }, 30_000);
 
   test('loads five future pending reminders independently of all period completions', async () => {
     vi.stubGlobal('React', React);
@@ -91,7 +92,8 @@ describe('dashboard follow-up query and presentation', () => {
       .mockResolvedValueOnce([{
         id: 'upcoming', leadId: 'lead', ownerId: 'ana', state: 'PENDING',
         dueDate: new Date('2026-09-13T03:00:00Z'), completedAt: null, lead: { id: 'lead', name: 'Oficina Futura' }
-      }] as never);
+      }] as never)
+      .mockResolvedValue([]);
     const { default: Home } = await import('../../app/(app)/page');
     const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ period: 'week' }) }));
     expect(saleEventQuery.mock.calls[0][0]).toMatchObject({ where: { reversedAt: null } });
