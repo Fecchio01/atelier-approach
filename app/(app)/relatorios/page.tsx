@@ -14,6 +14,7 @@ import { getMemberProfiles } from '@/lib/member-profile';
 import { normalizeFunnelStage, stageLabels } from '@/lib/funnel';
 import { getTeamGoalProgress, getTeamGoalTargets } from '@/lib/metrics';
 import { prisma } from '@/lib/db';
+import { formatPercent } from '@/lib/dashboard-charts';
 import { getGoalPeriodWindow, selectGoalPeriod, type GoalPeriodWindow } from '@/lib/goal-periods';
 import { buildRecommendations, buildReport } from '@/lib/reports';
 
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 
 type Period = 'week' | 'month';
 const teamOwnerId = '__team__';
-const percent = (value: number) => `${Math.round(value * 100)}%`;
+const percent = (value: number) => formatPercent(value * 100);
 const percentPrecise = (value: number) => `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value)}%`;
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 
@@ -139,7 +140,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <Metric label="Interesses" value={String(report.goalActuals.interests)} detail="Leads que chegaram a Qualificado" />
       <Metric label="Reuniões" value={String(report.goalActuals.meetings)} detail="Avanços para reunião" />
       <Metric label="Ganhos" value={String(report.conversion.wins)} detail="Eventos WON no período" />
-      <Metric label="Conversão" value={report.conversion.approaches || report.conversion.rateSource === 'reported' ? report.conversion.reportedRate !== undefined ? percentPrecise(report.conversion.reportedRate) : percent(report.conversion.rate) : '—'} detail={report.conversion.rateSource === 'reported' ? 'Informada no PDF de resultados' : 'Ganhos ÷ abordagens'} />
+      <Metric label="Conversão" value={report.conversion.approaches || report.conversion.rateSource === 'reported' ? report.conversion.reportedRate !== undefined ? percentPrecise(report.conversion.reportedRate) : formatPercent(report.goalActuals.conversionRate) : '—'} detail={report.conversion.rateSource === 'reported' ? 'Informada no PDF de resultados' : 'Ganhos ÷ abordagens'} />
       <Metric label="Receita vendida" value={money(report.revenue.sales)} detail="Valores de eventos WON no período" />
       <Metric label="MRR" value={money(report.revenue.mrr)} detail="MRR de eventos WON no período" />
       <Metric label="Follow-ups concluídos" value={String(report.followUps.completed)} detail="Contados pela data de conclusão" />

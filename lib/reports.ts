@@ -4,6 +4,8 @@ import { prisma } from './db';
 import { auxiliaryFunnelStages, isInterestStage, isMeetingStage, mainFunnelStages, normalizeFunnelStage } from './funnel';
 import { getGoalPeriodWindow } from './goal-periods';
 import type { GoalMetricActuals, GoalMetricKey } from './metrics';
+import { getStageEvents } from './approach-events';
+import { loadApproaches } from './approach-loader';
 import { addImportedMetricTotals, getImportedMetricTotalsForExactRange, type ImportedMetricTotals } from './metric-imports';
 import { formatReportNote } from './report-notes';
 
@@ -75,7 +77,18 @@ export type Recommendation = {
 };
 
 const inRange = (date: Date, { from, to }: ReportRange) => date >= from && date < to;
-const rate = (numerator: number, denominator: number) => denominator ? Number((numerator / denominator).toFixed(2)) : 0;
+const rate = (numerator: number, denominator: number, digits = 2) => denominator ? Number((numerator / denominator).toFixed(digits)) : 0;
+
+/** Stage entries of the period, read company by company like the dashboard does. */
+function stageEventsByLead<T extends { leadId: string; actorId: string; toStage: LeadStage }>(
+  activities: { leadId: string; actorId: string; type?: ActivityType; note?: string; createdAt: Date }[],
+  stageHistory: T[]
+) {
+  const leadIds = new Set([...activities, ...stageHistory].map((row) => row.leadId));
+  return [...leadIds].flatMap((id) => getStageEvents(
+    activities.filter((row) => row.leadId === id), stageHistory.filter((row) => row.leadId === id)
+  ));
+}
 
 export function getRecentReportRange(period: RecentReportPeriod, reference = new Date(), monthlyStartDay = 1): Pick<ReportRange, 'from' | 'to'> {
   const window = getGoalPeriodWindow(period === 'week' ? 'WEEKLY' : 'MONTHLY', reference, monthlyStartDay);
@@ -85,7 +98,7 @@ export function getRecentReportRange(period: RecentReportPeriod, reference = new
 export async function buildDailyReportSnapshot({ from, to, closedAt }: { from: Date; to: Date; closedAt: Date }): Promise<DailyReportSnapshot> {
   const eventRange = { gte: from, lt: to, lte: closedAt };
   return prisma.$transaction(async (tx) => {
-    const [leads, activities, followUps, saleEvents, stageHistory, imported] = await Promise.all([
+    const [leads, activities, followUps, saleEvents, stageHistory, approaches, imported] = await Promise.all([
       tx.lead.findMany({
         where: { stage: 'WON', wonAt: eventRange },
         select: { id: true, saleValue: true, mrr: true, wonAt: true, wonById: true }
@@ -108,8 +121,9 @@ export async function buildDailyReportSnapshot({ from, to, closedAt }: { from: D
       }),
       tx.stageHistory.findMany({
         where: { createdAt: eventRange },
-        select: { actorId: true, toStage: true }
+        select: { leadId: true, actorId: true, toStage: true }
       }),
+      loadApproaches({ from, to, until: closedAt }, tx),
       getImportedMetricTotalsForExactRange(from, to, tx, closedAt)
     ]);
 
@@ -126,10 +140,10 @@ export async function buildDailyReportSnapshot({ from, to, closedAt }: { from: D
       occurredAt: lead.wonAt!
     }));
     const effectiveWins = [...saleEvents, ...legacyWins];
-    const approaches = activities.filter((activity) => activity.type === 'CONTACT' || !activity.type);
-    const interests = stageHistory.filter((event) => isInterestStage(event.toStage)).length;
-    const meetings = stageHistory.filter((event) => isMeetingStage(event.toStage)).length;
-    const proposalsSent = stageHistory.filter((event) => event.toStage === 'PROPOSAL').length;
+    const stageEvents = stageEventsByLead(activities, stageHistory);
+    const interests = stageEvents.filter((event) => isInterestStage(event.toStage)).length;
+    const meetings = stageEvents.filter((event) => isMeetingStage(event.toStage)).length;
+    const proposalsSent = stageEvents.filter((event) => event.toStage === 'PROPOSAL').length;
     const completedFollowUps = followUps.length;
     const winLeadIds = [...new Set(effectiveWins.map((sale) => sale.leadId))];
     const latestWinAt = effectiveWins.reduce<Date | null>((latest, sale) => !latest || sale.occurredAt > latest ? sale.occurredAt : latest, null);
@@ -142,7 +156,7 @@ export async function buildDailyReportSnapshot({ from, to, closedAt }: { from: D
     const channels = Object.values(Channel).map((channel) => {
       const channelApproaches = approaches.filter((activity) => activity.channel === channel);
       const channelWins = winChannels.filter((winChannel) => winChannel === channel).length;
-      return { channel, approaches: channelApproaches.length, wins: channelWins, conversionRate: rate(channelWins, channelApproaches.length) };
+      return { channel, approaches: channelApproaches.length, wins: channelWins, conversionRate: rate(channelWins, channelApproaches.length, 4) };
     }).filter((channel) => channel.approaches > 0 || channel.wins > 0);
 
     const memberResults = new Map<string, { approaches: number; interests: number; meetings: number; wins: number; revenue: number; mrr: number }>();
@@ -154,7 +168,7 @@ export async function buildDailyReportSnapshot({ from, to, closedAt }: { from: D
       return created;
     };
     for (const activity of approaches) member(activity.actorId).approaches += 1;
-    for (const event of stageHistory) {
+    for (const event of stageEvents) {
       if (isInterestStage(event.toStage)) member(event.actorId).interests += 1;
       if (isMeetingStage(event.toStage)) member(event.actorId).meetings += 1;
     }
@@ -225,7 +239,7 @@ export async function buildDailyReportSnapshot({ from, to, closedAt }: { from: D
 }
 
 export async function buildReport(range: ReportRange): Promise<WeeklyMonthlyReport> {
-  const [leads, activities, followUps, wins, stageHistory, imported] = await Promise.all([
+  const [leads, activities, followUps, wins, stageHistory, approaches, imported] = await Promise.all([
     prisma.lead.findMany({ select: { id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true } }),
     prisma.activity.findMany({
       where: { createdAt: { gte: range.from, lt: range.to } },
@@ -242,12 +256,13 @@ export async function buildReport(range: ReportRange): Promise<WeeklyMonthlyRepo
     }),
     prisma.saleEvent.findMany({ where: { occurredAt: { gte: range.from, lt: range.to }, reversedAt: null } }),
     prisma.stageHistory.findMany({ where: { createdAt: { gte: range.from, lt: range.to } } }),
+    loadApproaches(range),
     getImportedMetricTotalsForExactRange(range.from, range.to)
   ]);
-  const approaches = activities.filter((activity) => activity.type === 'CONTACT' || !activity.type);
-  const interests = stageHistory.filter((event) => isInterestStage(event.toStage)).length;
-  const meetings = stageHistory.filter((event) => isMeetingStage(event.toStage)).length;
-  const proposalsSent = stageHistory.filter((event) => event.toStage === 'PROPOSAL').length;
+  const stageEvents = stageEventsByLead(activities, stageHistory);
+  const interests = stageEvents.filter((event) => isInterestStage(event.toStage)).length;
+  const meetings = stageEvents.filter((event) => isMeetingStage(event.toStage)).length;
+  const proposalsSent = stageEvents.filter((event) => event.toStage === 'PROPOSAL').length;
   const legacyCandidates = leads.filter((lead) => lead.stage === 'WON' && lead.wonAt && inRange(lead.wonAt, range));
   const historicalEventLeadIds = legacyCandidates.length ? new Set((await prisma.saleEvent.findMany({
     where: { leadId: { in: legacyCandidates.map((lead) => lead.id) } },
@@ -267,7 +282,7 @@ export async function buildReport(range: ReportRange): Promise<WeeklyMonthlyRepo
   const channels = Object.values(Channel).map((channel) => {
     const channelActivities = approaches.filter((activity) => activity.channel === channel);
     const channelWins = winChannels.filter((winChannel) => winChannel === channel).length;
-    return { channel, approaches: channelActivities.length, wins: channelWins, conversionRate: rate(channelWins, channelActivities.length) };
+    return { channel, approaches: channelActivities.length, wins: channelWins, conversionRate: rate(channelWins, channelActivities.length, 4) };
   }).filter((channel) => channel.approaches > 0 || channel.wins > 0);
   const now = range.now ?? new Date();
   const memberResults = new Map<string, { approaches: number; interests: number; meetings: number; wins: number; sales: number; mrr: number }>();
@@ -283,7 +298,7 @@ export async function buildReport(range: ReportRange): Promise<WeeklyMonthlyRepo
     const result = member(activity.actorId);
     result.approaches += 1;
   }
-  for (const event of stageHistory) {
+  for (const event of stageEvents) {
     if (isInterestStage(event.toStage)) member(event.actorId).interests += 1;
     if (isMeetingStage(event.toStage)) member(event.actorId).meetings += 1;
   }

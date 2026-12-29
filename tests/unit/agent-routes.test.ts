@@ -47,6 +47,23 @@ describe('agent routes', () => {
     expect(await prisma.agentRun.count({ where: { leadId: lead.id } })).toBe(1);
   });
 
+  test('the daily limit of runs turns over at midnight in Brasília, not on the server clock', async () => {
+    const timezone = process.env.TZ;
+    process.env.TZ = 'UTC';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2041-03-06T01:00:00Z')); // 22:00 of 5 March in Brasília.
+    const count = vi.spyOn(prisma.agentRun, 'count');
+    try {
+      const lead = await prisma.lead.create({ data: { osmId: 'agent-route-test:day', name: 'Lead do dia' } });
+      await createRun(new Request('http://localhost/api/agents/runs', { method: 'POST', body: JSON.stringify({ leadId: lead.id }) }));
+      expect(count.mock.calls[0][0]).toMatchObject({ where: { createdAt: { gte: new Date('2041-03-05T03:00:00Z') } } });
+    } finally {
+      count.mockRestore();
+      vi.useRealTimers();
+      if (timezone === undefined) delete process.env.TZ; else process.env.TZ = timezone;
+    }
+  });
+
   test('double approval creates exactly one CRM task and increments the lead version once', async () => {
     const lead = await prisma.lead.create({ data: { osmId: 'agent-route-test:approval', name: 'Lead aprovado' } });
     const run = await prisma.agentRun.create({ data: {

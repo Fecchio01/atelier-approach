@@ -1,7 +1,7 @@
-import type { DashboardRange, MetricLead, MetricStageEvent } from './metrics';
+import type { DashboardRange, MetricLead } from './metrics';
 import { isInterestStage } from './funnel';
 import { getLocalDayWindow } from './goal-periods';
-import { getApproachEvents } from './approach-events';
+import { getApproachEvents, getStageEvents } from './approach-events';
 
 export type DashboardTrendPeriod = 'day' | 'week' | 'month';
 export type DashboardTrendPoint = { label: string; approaches: number; interests: number };
@@ -24,7 +24,7 @@ function getDayBuckets(range: DashboardRange): Bucket[] {
   const buckets: Bucket[] = [];
   let cursor = range.start;
 
-  while (cursor < range.end && buckets.length < 32) {
+  while (cursor < range.end && buckets.length < 400) {
     const localDay = getLocalDayWindow(cursor);
     const start = cursor > localDay.start ? cursor : localDay.start;
     const end = localDay.end < range.end ? localDay.end : range.end;
@@ -87,16 +87,12 @@ export function getDashboardTrend(leads: MetricLead[], range: DashboardRange, pe
   if (!buckets.length) return [];
 
   for (const lead of leads) {
-    for (const event of getApproachEvents(lead.activities, lead.stageHistory, lead.candidatePromotion)) {
+    for (const event of lead.approaches ?? getApproachEvents(lead.activities, lead.stageHistory, lead.candidatePromotion)) {
       const bucket = bucketFor(buckets, event.createdAt);
       if (bucket) bucket.approaches += 1;
     }
 
-    const history = lead.stageHistory?.length ? lead.stageHistory : (lead.activities ?? []).flatMap((activity) => {
-      if (activity.type && activity.type !== 'STAGE_CHANGE') return [];
-      const match = activity.note?.match(/^Etapa alterada para (INTEREST|IN_CONVERSATION|QUALIFIED|MEETING|FOLLOW_UP)\.$/);
-      return match ? [{ actorId: activity.actorId, toStage: match[1] as MetricStageEvent['toStage'], createdAt: activity.createdAt }] : [];
-    });
+    const history = getStageEvents(lead.activities ?? [], lead.stageHistory);
 
     for (const event of history) {
       if (!isInterestStage(event.toStage)) continue;

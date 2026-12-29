@@ -425,7 +425,7 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
     wins: report.conversion.wins,
     conversionPercent: report.conversion.rateSource === 'reported'
       ? report.conversion.reportedRate ?? null
-      : Number((report.conversion.rate * 100).toFixed(1)),
+      : Number(report.goalActuals.conversionRate.toFixed(1)),
     interests: report.goalActuals.interests,
     meetings: report.goalActuals.meetings,
     proposalsSent: report.goalActuals.proposalsSent,

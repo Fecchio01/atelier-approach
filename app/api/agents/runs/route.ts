@@ -6,6 +6,7 @@ import { canAnalyzeLead, automationPolicy } from '@/lib/agents/policy';
 import { createAgentRunSchema } from '@/lib/agents/contracts';
 import { startCommercialLeadAnalysis } from '@/lib/agents/runtime';
 import { deliverAgentOutbox } from '@/lib/agents/outbox';
+import { getLocalDayWindow } from '@/lib/goal-periods';
 
 export const runtime = 'nodejs';
 
@@ -36,8 +37,7 @@ export async function POST(request: Request) {
   if (!canAnalyzeLead(lead)) return Response.json({ error: 'Essa empresa não está disponível para análise.' }, { status: 409 });
 
   const now = new Date();
-  const dayStart = new Date(now);
-  dayStart.setHours(0, 0, 0, 0);
+  const dayStart = getLocalDayWindow(now).start;
   const [dailyCount, pendingCount] = await Promise.all([
     prisma.agentRun.count({ where: { createdById: user.id, createdAt: { gte: dayStart } } }),
     prisma.agentRun.count({ where: { createdById: user.id, status: { in: ['QUEUED', 'RUNNING', 'NEEDS_APPROVAL'] } } })
