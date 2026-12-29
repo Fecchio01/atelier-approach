@@ -10,6 +10,7 @@ import { parseMeetingAt } from '../../../../lib/meeting-scheduling';
 import { priceInCents, summarizeServiceItems } from '../../../../lib/service-sales';
 import { createHumanCrmActor } from '../../../../lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '../../../../lib/crm/commands';
+import { signStageUndo, stageUndoLifetimeMs, type StageUndo } from '../../../../lib/crm/stage-undo';
 
 type FollowUpAction = 'COMPLETE' | 'CANCEL' | 'RESCHEDULE';
 
@@ -205,7 +206,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const { id } = await params;
+  // Only a plain stage change can be taken back; a sale or anything typed along with it cannot.
+  const onlyStage = !followUpAction && !body.activity && !hasFinancials && !hasMeetingAt && !hasServiceIds && !hasServiceItems;
+  let undo: StageUndo | undefined;
   const updatedLead = await executeCrmCommand(prisma, actor, async (tx, actor) => {
+    const activityIds: string[] = [];
+    const createdFollowUpIds: string[] = [];
     // Serialize changes to this lead so repeated wins and legacy backfills cannot
     // create two sale events from the same persisted state.
     await tx.$queryRaw`
@@ -265,6 +271,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         leadData.wonAt = null;
         leadData.wonById = null;
       }
+      const undoable = onlyStage && stage !== 'WON' && lead.stage !== 'WON';
       const transition = await tx.lead.updateMany({
         where: { id, stage: expectedStage, stageEnteredAt: expectedStageEnteredAt, version: lead.version }, data: leadData
       });
@@ -283,7 +290,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           await tx.saleEvent.update({ where: { id: activeSale.id }, data: { reversedAt: now, reversedById: user.id } });
         }
       }
-      await tx.stageHistory.create({ data: { leadId: id, actorId: actor.id, fromStage: lead.stage, toStage: stage } });
+      const history = await tx.stageHistory.create({ data: { leadId: id, actorId: actor.id, fromStage: lead.stage, toStage: stage } });
 
       if (lead.stage === 'FOLLOW_UP' && stage !== 'FOLLOW_UP') {
         await tx.followUp.updateMany({
@@ -325,20 +332,34 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           : lead.stage === 'WON'
             ? `Lead reaberto para ${stage}.`
             : `Etapa alterada para ${stage}.`;
-      await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type, note }) });
+      activityIds.push((await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type, note }) }))?.id);
       // A mudança para “Abordado” representa uma abordagem no funil. Quando
       // o usuário já registrou canal e nota nesta mesma atualização, esse
       // CONTACT detalhado abaixo é suficiente e evita contar duas vezes.
       if (stage === 'CONTACTED' && lead.stage !== 'CONTACTED' && !(activityNote && activityChannel)) {
-        await tx.activity.create({ data: withCrmActivityActor(actor, {
+        activityIds.push((await tx.activity.create({ data: withCrmActivityActor(actor, {
           leadId: id,
           type: 'CONTACT',
           channel: Channel.OTHER,
           note: 'Abordagem registrada ao mover a empresa para Abordado.'
-        }) });
+        }) }))?.id);
       }
       if (lead.stage === 'WON' && stage !== 'WON') {
         await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'SALE_REVERSED', note: `Negócio reaberto para ${stage}; venda revertida.` }) });
+      }
+
+      if (undoable && history?.id) {
+        undo = {
+          leadId: id, actorId: actor.id, version: 0, expiresAt: now.getTime() + stageUndoLifetimeMs,
+          previous: {
+            stage: lead.stage,
+            stageEnteredAt: lead.stageEnteredAt.toISOString(),
+            meetingAt: lead.meetingAt?.toISOString() ?? null,
+            postFollowUpAt: lead.postFollowUpAt?.toISOString() ?? null,
+            discardedAt: lead.discardedAt?.toISOString() ?? null
+          },
+          historyId: history.id, activityIds, createdFollowUpIds, cancelledFollowUpIds: []
+        };
       }
 
     }
@@ -374,8 +395,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         where: { leadId: id, state: 'PENDING' },
         data: { state: 'CANCELLED', cancelledAt: now, cancelledById: actor.id }
       });
-      await tx.followUp.create({ data: { leadId: id, dueDate: scheduledDueDate, ownerId: actor.id, returnStage: lead.stage, note: 'Retorno agendado pelo CRM.' } });
-      await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_SCHEDULED', note: 'Follow-up agendado.' }) });
+      createdFollowUpIds.push((await tx.followUp.create({ data: { leadId: id, dueDate: scheduledDueDate, ownerId: actor.id, returnStage: lead.stage, note: 'Retorno agendado pelo CRM.' } }))?.id);
+      activityIds.push((await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_SCHEDULED', note: 'Follow-up agendado.' }) }))?.id);
     }
 
     if (followUpAction && followUpId) {
@@ -423,6 +444,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       });
       await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'CONTACT', channel: activityChannel, note: activityNote }) });
     }
+    if (undo) {
+      // Only the returns this move cancelled are brought back: they carry its own timestamp.
+      undo.cancelledFollowUpIds = (await tx.followUp.findMany({
+        where: { leadId: id, state: 'CANCELLED', cancelledAt: new Date(undo.expiresAt - stageUndoLifetimeMs), cancelledById: actor.id },
+        select: { id: true }
+      })).map((followUp) => followUp.id);
+      undo.version = updated.version;
+    }
     return updated;
   }).catch((error: unknown) => {
     if (error instanceof StageConflictError) return error;
@@ -449,7 +478,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (updatedLead === 'MEETING_DATE_REQUIRES_MEETING_STAGE') return Response.json({ error: 'A data da reunião só pode ser informada quando o lead estiver na etapa Reunião.' }, { status: 409 });
   if (updatedLead === null) return Response.json({ error: 'Follow-up não encontrado para este lead.' }, { status: 404 });
   if (updatedLead === false) return Response.json({ error: 'Este follow-up já foi encerrado.' }, { status: 409 });
-  return Response.json({ lead: updatedLead });
+  return Response.json({ lead: updatedLead, ...(undo ? { undo: signStageUndo(undo) } : {}) });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {

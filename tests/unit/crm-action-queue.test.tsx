@@ -49,6 +49,6 @@ describe('CRM action queue presentation', () => {
     expect(html).toContain('Vencimento');
     expect(html).toContain('datetime-local');
     expect(html).toContain('America/Sao_Paulo');
-    expect(html).toContain('min-h-11');
+    expect(html).toContain('min-h-tap');
   });
 });

@@ -23,8 +23,10 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const teamMembers = !members.some(({ id }) => id === user.id)
     ? [...members, { id: user.id, name: user.name || user.email || 'Membro atual' }].sort((a, b) => a.name.localeCompare(b.name))
     : members;
-  const serializedLeads: CrmLead[] = leads.map((lead) => ({
+  const serializedLeads: CrmLead[] = leads.map(({ proposals, crmTasks, ...lead }) => ({
     ...lead,
+    nextAction: lead.nextAction ? { ...lead.nextAction, at: lead.nextAction.at.toISOString() } : null,
+    cardValue: lead.cardValue ? { saleValue: lead.cardValue.saleValue?.toString() ?? null, mrr: lead.cardValue.mrr?.toString() ?? null } : null,
     saleValue: lead.saleValue?.toString() ?? null,
     mrr: lead.mrr?.toString() ?? null,
     wonAt: lead.wonAt?.toISOString() ?? null,
@@ -41,10 +43,10 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   }));
 
   return (
-    <section className="mx-auto max-w-[1840px] px-5 py-7 md:px-8 md:py-9">
-      <PageHeading eyebrow="CRM compartilhado" title="Seu funil, mais resultados." description="Acompanhe cada abordagem em uma visão única. Clique em uma empresa para abrir contatos, histórico e próxima ação." />
-      {notice === 'duplicate' ? <p role="alert" className="mt-4 rounded-lg border border-[var(--atelier-green)]/50 bg-[var(--atelier-green)]/10 px-4 py-3 text-sm text-white">Esta empresa já está no CRM.</p> : null}
-      <div className="mt-8"><KanbanBoard leads={serializedLeads} focusedLeadId={focusedLeadId} services={services.map(({ id, name, price, billingType }) => ({ id, name, price: price.toString(), billingType }))} followUpDelayDays={followUpDelayDays} boardVersion={boardVersion} members={teamMembers} currentMemberId={user.id} canDelete={canManage(user)} expectedClients={organization?.existingClients ?? 0} /></div>
+    <section className="mx-auto max-w-[1840px] space-y-5 p-page pt-6 md:pt-10">
+      <PageHeading eyebrow="CRM compartilhado" title="Funil" description="Arraste para mudar de etapa. Toque para abrir a ficha." />
+      {notice === 'duplicate' ? <p role="alert" className="rounded-card bg-brand-soft px-4 py-3 text-body text-ink">Esta empresa já está no CRM.</p> : null}
+      <KanbanBoard leads={serializedLeads} focusedLeadId={focusedLeadId} services={services.map(({ id, name, price, billingType }) => ({ id, name, price: price.toString(), billingType }))} followUpDelayDays={followUpDelayDays} boardVersion={boardVersion} members={teamMembers} currentMemberId={user.id} canDelete={canManage(user)} expectedClients={organization?.existingClients ?? 0} />
     </section>
   );
 }

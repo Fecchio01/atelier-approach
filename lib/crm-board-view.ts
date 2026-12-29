@@ -7,6 +7,7 @@ type SortableLead = {
   nextActionAt?: string | Date | null;
   stageEnteredAt?: string | Date | null;
   saleValue: string | number | null;
+  cardValue?: { saleValue: string | null } | null;
 };
 
 function timestamp(value: string | Date | null | undefined): number | null {
@@ -37,8 +38,10 @@ export function sortCrmBoardLeads<T extends SortableLead>(leads: T[], order: Crm
     } else if (order === 'oldest-stage') {
       comparison = compareNullableNumber(timestamp(left.stageEnteredAt), timestamp(right.stageEnteredAt));
     } else if (order === 'sale-value') {
-      const leftValue = left.saleValue === null ? null : Number(left.saleValue);
-      const rightValue = right.saleValue === null ? null : Number(right.saleValue);
+      // The value written on the card: the sale, or the latest proposal before it.
+      const amount = (lead: T) => lead.cardValue?.saleValue ?? lead.saleValue;
+      const leftValue = amount(left) === null ? null : Number(amount(left));
+      const rightValue = amount(right) === null ? null : Number(amount(right));
       comparison = compareNullableNumber(Number.isFinite(leftValue) ? leftValue : null, Number.isFinite(rightValue) ? rightValue : null, 'desc');
     } else if (order === 'name') {
       comparison = compareNames(left.name, right.name);
