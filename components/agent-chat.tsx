@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ChatCircleDotsIcon, CircleNotchIcon, CopyIcon, PaperPlaneTiltIcon, XIcon } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
+import { DarwinAvatar } from './darwin-avatar';
 import { DarwinCompanion } from './darwin-companion';
 import { useDarwinPresence } from './darwin-presence';
 
@@ -30,7 +31,11 @@ const quickQuestions = [
   'Me dê uma dica de abordagem.'
 ];
 
-export function AgentChat() {
+/**
+ * `compact` is for screens on the new design: no floating 3D, so nothing gets covered.
+ * The phone layout then opens the chat from its header (`atelier:open-darwin`).
+ */
+export function AgentChat({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -81,8 +86,13 @@ export function AgentChat() {
       setError('');
       setOpen(true);
     }
+    const openPlain = () => setOpen(true);
     window.addEventListener('darwin:open-chat', handleOpenContext);
-    return () => window.removeEventListener('darwin:open-chat', handleOpenContext);
+    window.addEventListener('atelier:open-darwin', openPlain);
+    return () => {
+      window.removeEventListener('darwin:open-chat', handleOpenContext);
+      window.removeEventListener('atelier:open-darwin', openPlain);
+    };
   }, []);
 
   useEffect(() => {
@@ -148,7 +158,18 @@ export function AgentChat() {
   }
 
   return <>
-    <motion.button
+    {compact ? <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label={`Abrir conversa com Darwin. ${companionStatus}`}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls="agent-chat-dialog"
+      className="material-bar fixed bottom-6 right-6 z-40 hidden size-12 items-center justify-center rounded-full border border-line text-brand-ink shadow-float md:flex"
+    >
+      <DarwinAvatar size={26} />
+      {companionMode !== 'idle' ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2.5 rounded-full ${companionMode === 'attention' ? 'bg-warning' : 'bg-brand'}`} /> : null}
+    </button> : <motion.button
       type="button"
       onClick={() => setOpen(true)}
       aria-label={`Abrir conversa com Darwin. ${companionStatus}`}
@@ -169,11 +190,12 @@ export function AgentChat() {
           <ChatCircleDotsIcon size={14} weight="fill" className="sm:size-4" />
         </span>
       </span>
-    </motion.button>
+    </motion.button>}
 
     <dialog
       ref={dialogRef}
       id="agent-chat-dialog"
+      data-theme-legacy
       aria-labelledby="agent-chat-title"
       onCancel={(event) => { event.preventDefault(); closeChat(); }}
       onClose={() => { if (open) closeChat(); }}

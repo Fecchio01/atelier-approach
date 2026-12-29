@@ -1,0 +1,124 @@
+# Base visual do Arvello Approach
+
+Preto como base, claro por escolha da pessoa, uma ação principal por tela e espaço no lugar de borda.
+Os valores ficam em `app/globals.css`. A tela de referência é `app/(app)/equipe`.
+
+## Cores
+
+Use sempre o nome, nunca o valor (`bg-surface-1`, não `bg-[#161618]` nem `text-white/55`).
+Funcionam com `bg-`, `text-`, `border-`, `divide-` e com opacidade (`bg-danger/10`).
+
+| Nome | Para quê |
+|---|---|
+| `canvas` | fundo da página |
+| `surface-1` | cartão, grupo, menu lateral |
+| `surface-2` | campo, trilho do seletor, hover |
+| `surface-3` | botão secundário, item ativo |
+| `ink` | texto principal |
+| `ink-2` | texto de apoio forte |
+| `ink-3` | descrição, legenda |
+| `ink-4` | o menos importante (ainda passa em contraste 4,5) |
+| `line` | separador fino |
+| `brand` / `on-brand` | preenchimento da marca e o texto sobre ele |
+| `brand-ink` | a marca usada como texto ou ícone (legível no preto e no claro) |
+| `brand-soft` | fundo suave da marca |
+| `danger` / `on-danger` | erro e ação destrutiva |
+| `warning`, `success`, `info` | atenção, sucesso, informação (não mudam com a marca) |
+
+`brand` nunca é cor de texto no claro: use `brand-ink`.
+
+### Cores por empresa (tarefa 09)
+
+Só quatro variáveis mudam, definidas no `<html>`:
+
+```css
+--brand-primary      /* a cor escolhida */
+--brand-on-primary   /* preto ou branco, o que for legível sobre ela */
+--brand-text-dark    /* a marca como texto no preto (padrão: a própria cor) */
+--brand-text-light   /* a marca como texto no claro (padrão: escurecida) */
+```
+
+## Tema
+
+`Automático`, `Preto` ou `Claro`, em Configurações, guardado no cookie `arvello_theme` (padrão `dark`).
+O servidor escreve `data-theme` no `<html>`, por isso a tela não pisca. Código em `lib/theme.ts`.
+Mudou uma cor do claro? Mude nos dois blocos (`theme:light` e `theme:auto-light`); um teste cobra.
+
+## Texto, espaço, forma
+
+- Tamanhos: `text-caption` (13, o mínimo), `text-body` (15), `text-headline` (17), `text-title` (22), `text-largetitle` (34). Não use `text-xs`, `text-[10px]` nem `text-[11px]`.
+- Peso `font-semibold` para destaque; `font-bold` só no título da página.
+- Espaços: a escala do Tailwind, mais `p-page` (margem da tela), `space-y-section` (entre grupos) e `min-h-tap` (44 px, alvo de toque).
+- Raios, só três: `rounded-control`, `rounded-card`, `rounded-sheet` (e `rounded-full` para círculos).
+- Sombras: `shadow-raised` (cartão no claro) e `shadow-float` (o que flutua).
+- Translúcido só no que flutua: `material-bar` (barras) e `material-sheet` (menu, folha, aviso). Ficam opacos com transparência reduzida ou contraste maior.
+
+## Componentes
+
+Em `components/ui/`.
+
+```tsx
+import { Button, buttonClass, Card, EmptyState, Field, Group, PageHeading, Row, Skeleton, Spinner } from '@/components/ui';
+import { Menu } from '@/components/ui/menu';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Sheet } from '@/components/ui/sheet';
+import { useToast } from '@/components/ui/toast';
+
+<Button variant="primary">Salvar</Button>   // primary (um por tela), secondary (padrão), quiet, danger
+<Button type="submit">Enviar</Button>       // o padrão é type="button"
+<a className={buttonClass('quiet')}>…</a>   // link com cara de botão
+
+<Field label="Nome" name="name" hint="Como aparece na proposta" error={erro} />
+
+<Group title="Pessoas" footer="Explicação curta.">
+  <Row>…</Row>
+</Group>
+
+<Card className="p-4">…</Card>              // só o que fica sozinho
+
+<SegmentedControl label="Período" value={periodo} onChange={setPeriodo}
+  options={[{ value: 'week', label: 'Semana' }, { value: 'month', label: 'Mês' }]} />
+
+<Menu label={`Opções de ${nome}`} items={[
+  { label: 'Editar', onSelect: editar },
+  { label: 'Excluir', danger: true, onSelect: pedirConfirmacao }
+]} />
+
+<Sheet open={aberta} onClose={fechar} title="Excluir proposta?" description="Não dá para desfazer.">…</Sheet>
+
+const notify = useToast();
+notify({ message: 'Empresa movida.', onUndo: desfazer });
+
+<EmptyState title="Nada por aqui" description="…" action={<Button variant="primary">Pesquisar</Button>} />
+<Spinner label="Salvando…" />   <Skeleton className="h-9 w-full" />
+```
+
+- Desfazer no lugar de confirmar. Folha de confirmação só para o que não volta.
+- Movimento: `springs.ui` (`components/motion-primitives.tsx`), sem quique e interrompível. O `MotionConfig` do app já respeita movimento reduzido. Animação em CSS usa `transition`, não `@keyframes`, e precisa de versão com `prefers-reduced-motion`.
+- O toque responde ao pressionar (regra global em `:active`); não precisa repetir por componente.
+
+## Não fazer
+
+- Brilho verde ou degradê decorativo no fundo.
+- Cartão dentro de cartão. Use um `Group` com linhas.
+- Contorno em tudo. Separe com espaço e superfície.
+- Rótulo em maiúsculas com letras espaçadas.
+- Cor fixa (`text-white`, `#111719`, `bg-black`) em tela convertida.
+- Cortar nome ou e-mail com `truncate`; deixe quebrar (`[overflow-wrap:anywhere]`).
+- Regra CSS global sem `@layer`: ela vence as classes do Tailwind.
+
+## Tirar uma tela do escopo antigo
+
+Tela não convertida fica preta mesmo com o tema claro: a estrutura a envolve em `data-theme-legacy`.
+
+1. Troque as cores fixas e `--atelier-*` pelos nomes acima (`grep -n "atelier-\|white\|#" arquivo`), inclusive nos componentes, janelas e no `loading` da tela.
+2. Troque textos abaixo de 13 px e os componentes repetidos pelos de `components/ui`.
+3. Acrescente a rota em `convertedScreens` (`lib/theme.ts`). Vale para as sub-rotas.
+4. Cubra a tela em `tests/usage` nos dois modos, com `capture(..., { strict: true })`, e olhe as capturas.
+
+Ao entrar na lista, a tela também passa a usar o Darwin compacto (botão no canto; no celular, no cabeçalho).
+Componente usado em telas convertidas e não convertidas pode usar os nomes novos: dentro do escopo antigo eles valem preto.
+
+Fora da estrutura (entrada, cadastro, convite, primeira configuração) o `data-theme-legacy` está no próprio `<main>`: retire o atributo ao converter. A conversa do Darwin (`agent-chat.tsx`) também o tem.
+
+Quando a última tela for convertida: apague `convertedScreens`, `followsTheme`, o seletor `[data-theme-legacy]` e o bloco "Old names" do CSS.

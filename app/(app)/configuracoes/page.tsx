@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
 
 import { getCurrentUser, signOut } from '@/lib/auth';
@@ -15,6 +16,8 @@ import { AutonomousProspectingSettings } from '@/components/autonomous-prospecti
 import { CompanyForm } from '@/components/company-form';
 import { getCompanyFormValues } from '@/lib/company-values';
 import { canManage } from '@/lib/roles';
+import { AppearanceSettings } from '@/components/appearance-settings';
+import { parseTheme, themeCookie } from '@/lib/theme';
 
 async function changePassword(formData: FormData) {
   'use server';
@@ -52,6 +55,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } })
   ]);
   const initialTab = getSettingsInitialTab(params.password);
+  const theme = parseTheme((await cookies()).get(themeCookie)?.value);
   const company = canManage(user) ? await getCompanyFormValues() : null;
 
   return <section className="mx-auto max-w-6xl px-5 pb-20 pt-9 md:px-8 md:pt-12">
@@ -70,7 +74,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       followUpDelayDays={followUpDelayDays}
       prospectingEnabled={automationSettings?.prospectingEnabled ?? true}
       prospectingDailyLimit={automationSettings?.prospectingDailyLimit ?? 10}
-      accountPanel={<ProfileForm name={user.name ?? ''} avatarUrl={user.image ?? ''} email={user.email ?? ''} />}
+      accountPanel={<div className="grid gap-5"><ProfileForm name={user.name ?? ''} avatarUrl={user.image ?? ''} email={user.email ?? ''} /><AppearanceSettings initial={theme} /></div>}
       securityPanel={<PasswordSettingsPanel initiallyExpanded={Boolean(params.password && passwordErrors[params.password])} error={params.password ? passwordErrors[params.password] : undefined}>
         <form action={changePassword} className="grid gap-4">
           <label className="grid gap-2 text-sm font-medium">Senha atual<input name="currentPassword" type="password" autoComplete="current-password" required className="min-h-11 min-w-0 rounded-lg border border-white/15 bg-[var(--atelier-surface-raised)] px-4 text-base outline-none sm:text-sm focus:border-[var(--atelier-green)]" /></label>
