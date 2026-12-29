@@ -10,7 +10,7 @@ export async function GET(_request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
 
-  const [tasks, followUps, members] = await Promise.all([
+  const [tasks, followUps, members, meetings] = await Promise.all([
     prisma.crmTask.findMany({
       where: { state: 'PENDING' },
       include: { lead: { select: { id: true, name: true } } },
@@ -21,7 +21,8 @@ export async function GET(_request: Request) {
       include: { lead: { select: { id: true, name: true } } },
       orderBy: [{ dueDate: 'asc' }, { id: 'asc' }]
     }),
-    prisma.memberProfile.findMany({ select: { id: true, name: true, removedAt: true }, orderBy: { name: 'asc' } })
+    prisma.memberProfile.findMany({ select: { id: true, name: true, removedAt: true }, orderBy: { name: 'asc' } }),
+    prisma.lead.findMany({ where: { stage: 'MEETING', meetingAt: { not: null } }, select: { id: true, name: true, meetingAt: true } })
   ]);
   // Old tasks keep the name of who left; only the current team can receive new ones.
   const publicMembers = members.filter(({ removedAt }) => !removedAt).map(({ id, name }) => ({ id, name }));
@@ -53,6 +54,19 @@ export async function GET(_request: Request) {
       assigneeName: names.get(followUp.ownerId) ?? 'Membro removido',
       state: 'PENDING' as const,
       returnStage: followUp.returnStage
+    })),
+    // A meeting belongs to the whole team: it has no owner and is closed from the company.
+    ...meetings.map((lead) => ({
+      kind: 'MEETING' as const,
+      id: lead.id,
+      leadId: lead.id,
+      leadName: lead.name?.trim() || 'Empresa sem nome',
+      title: 'Reunião',
+      priority: 'NORMAL' as const,
+      dueDate: lead.meetingAt!,
+      assigneeId: '',
+      assigneeName: 'Equipe',
+      state: 'PENDING' as const
     }))
   ];
   const sorted = filterAndSortCrmQueue(items, { period: 'ALL' });

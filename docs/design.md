@@ -115,6 +115,7 @@ notify({ message: 'Empresa movida.', onUndo: desfazer });
 ```
 
 - Desfazer no lugar de confirmar. Folha de confirmação só para o que não volta.
+- Janela grande com conteúdo que rola (a ficha): reserve `<div data-toast-slot />` abaixo do conteúdo; o aviso entra ali e não cobre botões.
 - Movimento: `springs.ui` (`components/motion-primitives.tsx`), sem quique e interrompível. O `MotionConfig` do app já respeita movimento reduzido. Animação em CSS usa `transition`, não `@keyframes`, e precisa de versão com `prefers-reduced-motion`.
 - O toque responde ao pressionar (regra global em `:active`); não precisa repetir por componente.
 

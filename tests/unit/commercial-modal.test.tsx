@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@phosphor-icons/react', () => ({
   ArrowSquareOutIcon: () => null, GlobeIcon: () => null, InstagramLogoIcon: () => null,
   MapPinIcon: () => null, PhoneIcon: () => null, StorefrontIcon: () => null,
-  TrashIcon: () => null, WhatsappLogoIcon: () => null
+  TrashIcon: () => null, WhatsappLogoIcon: () => null, XIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, CircleNotchIcon: () => null
 }));
 
 import { LeadDetailModal } from '../../components/lead-detail-modal';
@@ -90,6 +90,26 @@ describe('commercial lead controls', () => {
     expect(html).not.toContain('699,90');
     expect(html).not.toContain('199,90');
     expect(html).not.toContain('>Fechar negócio</button>');
+  });
+
+  it('shows stage, contacts and next action above the sections', () => {
+    const html = render({ whatsapp: '+55 11 99999-8888', nextAction: { label: 'Enviar material', at: '2027-01-12T15:00:00.000Z', ownerId: null } });
+    const sections = html.indexOf('aria-label="Seções do lead"');
+    for (const top of ['aria-label="Mover para etapa"', 'href="https://wa.me/', 'Enviar material', '12/01 às 12h']) {
+      expect(html.indexOf(top)).toBeGreaterThan(-1);
+      expect(html.indexOf(top)).toBeLessThan(sections);
+    }
+  });
+
+  it('keeps erasing the history inside a menu that only owners and managers get', () => {
+    expect(render()).toContain('aria-label="Mais opções"');
+    expect(render()).not.toContain('Devolver para pesquisa');
+    vi.stubGlobal('React', React);
+    const seller = renderToStaticMarkup(React.createElement(LeadDetailModal, {
+      lead, canDelete: false, services: [], followUpDelayDays: 3, onClose: () => {}, onUpdated: () => {}, onDeleted: () => {}
+    }));
+    expect(seller).not.toContain('Mais opções');
+    expect(seller).toContain('Descartar empresa');
   });
 
   it('labels the company category as its niche and translates Overture category codes', () => {

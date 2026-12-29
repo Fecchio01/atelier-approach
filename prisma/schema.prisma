@@ -234,6 +234,9 @@ model Activity {
   origin    ActivityOrigin @default(HUMAN)
   channel   Channel?
   note      String
+  /// Only on DISCARDED lines. Values in lib/discard-reasons.ts.
+  discardReason String?
+  discardNote   String?
   effectKey String?        @unique
   createdAt DateTime       @default(now())
   lead      Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)

@@ -10,6 +10,7 @@ import { parseMeetingAt } from '../../../../lib/meeting-scheduling';
 import { priceInCents, summarizeServiceItems } from '../../../../lib/service-sales';
 import { createHumanCrmActor } from '../../../../lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '../../../../lib/crm/commands';
+import { discardNoteLimit, isDiscardReason } from '../../../../lib/discard-reasons';
 import { signStageUndo, stageUndoLifetimeMs, type StageUndo } from '../../../../lib/crm/stage-undo';
 
 type FollowUpAction = 'COMPLETE' | 'CANCEL' | 'RESCHEDULE';
@@ -28,6 +29,8 @@ type CrmUpdate = {
   serviceIds?: unknown;
   serviceItems?: unknown;
   activity?: { channel?: unknown; note?: unknown };
+  discardReason?: unknown;
+  discardNote?: unknown;
 };
 
 class StageConflictError extends Error {
@@ -205,6 +208,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return Response.json({ error: 'Informe uma atualização para o lead.' }, { status: 400 });
   }
 
+  const discardNote = optionalText(body.discardNote);
+  const discardReason = isDiscardReason(body.discardReason) ? body.discardReason : null;
+  if (body.discardReason !== undefined && (!discardReason || stage !== 'DISCARDED' || (discardNote?.length ?? 0) > discardNoteLimit)) {
+    return Response.json({ error: 'Motivo do descarte inválido.' }, { status: 400 });
+  }
+
   const { id } = await params;
   // Only a plain stage change can be taken back; a sale or anything typed along with it cannot.
   const onlyStage = !followUpAction && !body.activity && !hasFinancials && !hasMeetingAt && !hasServiceIds && !hasServiceItems;
@@ -332,7 +341,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           : lead.stage === 'WON'
             ? `Lead reaberto para ${stage}.`
             : `Etapa alterada para ${stage}.`;
-      activityIds.push((await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type, note }) }))?.id);
+      activityIds.push((await tx.activity.create({ data: { ...withCrmActivityActor(actor, { leadId: id, type, note }), ...(discardReason ? { discardReason, discardNote } : {}) } }))?.id);
       // A mudança para “Abordado” representa uma abordagem no funil. Quando
       // o usuário já registrou canal e nota nesta mesma atualização, esse
       // CONTACT detalhado abaixo é suficiente e evita contar duas vezes.

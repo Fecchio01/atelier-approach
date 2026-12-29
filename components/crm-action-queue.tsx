@@ -3,7 +3,7 @@
 import { plural } from '@/lib/labels';
 import { contactSavedEvent } from '@/lib/contact-outcome';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRightIcon, CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, ClockIcon, ListBulletsIcon, PencilSimpleIcon, PlusIcon, XCircleIcon } from '@phosphor-icons/react';
 import { formatCrmCalendarDayKey, getCrmCalendarDayKey, getCrmCalendarWeek, shiftCrmCalendarDayKey, type CrmCalendarDayKey } from '@/lib/crm-calendar';
 import { filterAndSortCrmQueue, type CrmQueueItem, type CrmQueuePeriod, type CrmTaskPriority } from '@/lib/crm-task-queue';
@@ -15,7 +15,9 @@ type SelectedTaskVersion = { id: string; updatedAt: string };
 const maxBulkTasks = 100;
 type TaskItem = CrmQueueItem & { kind: 'TASK'; taskType: NonNullable<CrmQueueItem['taskType']>; updatedAt: string };
 type FollowUpItem = CrmQueueItem & { kind: 'FOLLOW_UP'; returnStage?: string | null };
-type QueueItem = TaskItem | FollowUpItem;
+type MeetingItem = CrmQueueItem & { kind: 'MEETING' };
+type QueueItem = TaskItem | FollowUpItem | MeetingItem;
+const kindLabel = (item: QueueItem) => item.kind === 'TASK' ? typeLabels[item.taskType] : item.kind === 'MEETING' ? 'Reunião' : 'Follow-up';
 type PeriodOption = { value: CrmQueuePeriod; label: string };
 
 const periodOptions: PeriodOption[] = [
@@ -55,10 +57,10 @@ function CalendarEvent({ item, compact, onOpenLead, onEditTask, onMutateTask, bu
 }) {
   const isFollowUp = item.kind === 'FOLLOW_UP';
   const busy = busyId === item.id;
-  return <article className={`grid min-w-0 gap-1.5 rounded-control border p-2 ${isFollowUp ? 'border-info/30 bg-info/10' : 'border-brand-ink/20 bg-brand-soft'}`}>
+  return <article className={`grid min-w-0 gap-1.5 rounded-control border p-2 ${isFollowUp ? 'border-info/30 bg-info/10' : item.kind === 'MEETING' ? 'border-warning/30 bg-warning/10' : 'border-brand-ink/20 bg-brand-soft'}`}>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-caption">
       <time className="whitespace-nowrap font-semibold tabular-nums text-ink-2" dateTime={new Date(item.dueDate).toISOString()}>{timeLabel(item.dueDate)}</time>
-      <span className={`min-w-0 max-w-full break-words rounded-full px-1.5 py-0.5 text-right text-caption leading-tight font-medium ${isFollowUp ? 'bg-info/10 text-info' : 'bg-brand-soft text-brand-ink'}`}>{isFollowUp ? 'Follow-up' : typeLabels[item.taskType]}</span>
+      <span className={`min-w-0 max-w-full break-words rounded-full px-1.5 py-0.5 text-right text-caption leading-tight font-medium ${isFollowUp ? 'bg-info/10 text-info' : item.kind === 'MEETING' ? 'bg-warning/10 text-warning' : 'bg-brand-soft text-brand-ink'}`}>{kindLabel(item)}</span>
     </div>
     <Link href={`/crm?lead=${encodeURIComponent(item.leadId)}`} onClick={onOpenLead ? (event) => { event.preventDefault(); onOpenLead(item.leadId); } : undefined} className="group flex min-h-tap min-w-0 items-center gap-1 text-caption md:min-h-9 font-semibold leading-snug text-ink-2 hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand-ink">
       <span className="min-w-0 flex-1 break-words">{item.leadName}</span><ArrowRightIcon className="shrink-0 text-ink-4 transition-colors group-hover:text-ink" size={13} aria-hidden="true" />
@@ -73,12 +75,14 @@ function CalendarEvent({ item, compact, onOpenLead, onEditTask, onMutateTask, bu
   </article>;
 }
 
-export function CrmActionQueue({ leads, members: initialMembers = [], currentMemberId, initialItems, onOpenLead }: {
+export function CrmActionQueue({ leads, members: initialMembers = [], currentMemberId, initialItems, onOpenLead, revision }: {
   leads: CrmTaskFormLead[];
   members?: CrmTaskFormMember[];
   currentMemberId?: string | null;
   initialItems?: QueueItem[];
   onOpenLead?: (leadId: string) => void;
+  /** Changes whenever a company or its next action does: the list is read again. */
+  revision?: string;
 }) {
   const [items, setItems] = useState<QueueItem[]>(initialItems ?? []);
   const [members, setMembers] = useState<CrmTaskFormMember[]>(initialMembers);
@@ -133,6 +137,13 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
       document.removeEventListener('visibilitychange', poll);
     };
   }, [refresh]);
+
+  const seenRevision = useRef(revision);
+  useEffect(() => {
+    if (seenRevision.current === revision) return;
+    seenRevision.current = revision;
+    void refresh(true);
+  }, [revision, refresh]);
 
   const visibleItems = useMemo(() => filterAndSortCrmQueue(items, {
     assigneeId: assignment === 'MINE' ? currentMemberId : null,
@@ -410,7 +421,7 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
           {selectedDayItems.length ? <ul className="grid min-w-0 gap-2">{selectedDayItems.map((item) => <li key={`${item.kind}:${item.id}`}><CalendarEvent item={item} onOpenLead={onOpenLead} onEditTask={editTask} onMutateTask={(task, action) => void mutateTask(task, action)} busyId={busyId} /></li>)}</ul> : <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-body text-ink-3">Nenhuma ação para este dia.</p>}
         </div>
       </>}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-ink-3"><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" />Tarefas</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-info" />Follow-ups</span></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-ink-3"><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" />Tarefas</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-info" />Follow-ups</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-warning" />Reuniões</span></div>
     </section> : <div aria-live="polite" className="grid min-w-0 gap-2">
       {loading ? <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-body text-ink-3">Carregando ações da equipe…</p> : visibleItems.length ? <ul className="grid gap-2">
         {visibleItems.map((item) => <li key={`${item.kind}:${item.id}`} className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4">
@@ -418,8 +429,8 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
             {item.kind === 'TASK' ? <label className="mt-2 grid size-tap shrink-0 cursor-pointer place-items-center rounded-control md:size-9 focus-within:outline-2 focus-within:outline-brand-ink">
               <input type="checkbox" checked={selectedTaskIds.includes(item.id)} onChange={() => toggleTaskSelection(item.id, item.updatedAt)} disabled={bulkBusy || busyId !== null || (!selectedTaskIds.includes(item.id) && selectedTaskIds.length >= maxBulkTasks)} aria-label={`Selecionar tarefa: ${item.title}`} className="size-4 accent-brand disabled:cursor-not-allowed disabled:opacity-40" />
             </label> : null}
-            <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-control ${item.kind === 'FOLLOW_UP' ? 'bg-info/10 text-info' : 'bg-brand-soft text-brand-ink'}`} aria-hidden="true">
-              {item.kind === 'FOLLOW_UP' ? <ClockIcon size={18} /> : <CheckCircleIcon size={18} />}
+            <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-control ${item.kind === 'FOLLOW_UP' ? 'bg-info/10 text-info' : item.kind === 'MEETING' ? 'bg-warning/10 text-warning' : 'bg-brand-soft text-brand-ink'}`} aria-hidden="true">
+              {item.kind === 'FOLLOW_UP' ? <ClockIcon size={18} /> : item.kind === 'MEETING' ? <CalendarBlankIcon size={18} /> : <CheckCircleIcon size={18} />}
             </span>
             <div className="min-w-0 flex-1">
               <Link href={`/crm?lead=${encodeURIComponent(item.leadId)}`} onClick={onOpenLead ? (event) => { event.preventDefault(); onOpenLead(item.leadId); } : undefined} className="group inline-flex min-h-tap md:min-h-9 max-w-full items-center gap-1.5 text-body font-semibold text-ink-2 hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand-ink">
@@ -427,7 +438,7 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
               </Link>
               <p className="break-words text-body text-ink-2">{item.title}</p>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-3">
-                <span>{item.kind === 'FOLLOW_UP' ? 'Follow-up' : typeLabels[item.taskType]}</span>
+                <span>{kindLabel(item)}</span>
                 <span>Responsável: {item.assigneeName}</span>
                 <time dateTime={new Date(item.dueDate).toISOString()}>{dateLabel(item.dueDate)}</time>
                 {item.kind === 'TASK' ? <span>Prioridade {priorityLabels[item.priority]}</span> : null}
