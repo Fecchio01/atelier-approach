@@ -11,7 +11,7 @@ import { prisma } from '@/lib/db';
 import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, AUTONOMOUS_PROSPECTING_NICHE_SUGGESTIONS, chooseDailyProspectingTarget, getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { dailyKeyPrefix, formatNicheEntry, preferredCity } from '@/lib/research/daily-plan';
 import { MAX_UNDO_STEPS, parsePreferences, type HistoryEntry, type SettingsSnapshot } from '@/lib/research/preferences';
-import { resolveProspectSearchPlan } from '@/lib/research/search-service';
+import { planCampaignAreas } from '@/lib/research/campaign-plan';
 
 const MAX_NICHES = 5;
 const MAX_PLANNED_PER_DAY = 40;
@@ -274,8 +274,7 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
     const asked = item.city && item.state ? { city: item.city, region: `${item.city}, ${item.state.toUpperCase()}` } : preferredCity(date, current.cities);
     const { city, region } = asked ?? fallback;
     try {
-      const plan = await resolveProspectSearchPlan({ region, city, maxAreas: 8 });
-      if (!plan.areas.length) throw new Error('empty plan');
+      const plan = await planCampaignAreas({ niche: item.niche, region, city, maxAreas: 8 });
       const campaign = await prisma.researchCampaign.create({
         data: {
           ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID,

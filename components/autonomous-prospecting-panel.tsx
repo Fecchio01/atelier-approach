@@ -63,6 +63,9 @@ export type AutonomousCampaign = {
   completedAreas: number;
   maxAreas: number;
   error: string | null;
+  /** Why a finished list is short. */
+  shortfall?: 'SOURCE_DOWN' | 'EXHAUSTED' | 'PARTIAL' | null;
+  updatedAt?: string;
   createdAt: string;
   candidates: Array<{ candidate: AutonomousCandidate; firstSeenAt: string }>;
 };
@@ -70,6 +73,10 @@ export type AutonomousCampaign = {
 const statusLabels: Record<AutonomousCampaign['status'], string> = {
   QUEUED: 'Na fila', RUNNING: 'Pesquisando e analisando', COMPLETED: 'Concluída', FAILED: 'Interrompida', CANCELLED: 'Cancelada'
 };
+
+const shortfallLabels = { SOURCE_DOWN: 'Fonte fora do ar', EXHAUSTED: 'Empresas esgotadas', PARTIAL: 'Lista incompleta' };
+// Same wait as lib/research/campaign-recovery, which cannot be loaded in the browser.
+const STALLED_AFTER_MS = 30 * 60_000;
 
 export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabled, paused }: {
   initialCampaigns: AutonomousCampaign[];
@@ -123,8 +130,18 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
   }, [campaigns, refresh]);
 
   useEffect(() => {
-    if (paused || !enabled) return;
-    const incomplete = campaigns.find((campaign) => campaign.status === 'COMPLETED'
+    if (paused) return;
+    const stalled = campaigns.find((campaign) => campaign.status === 'RUNNING' && campaign.updatedAt
+      && Date.now() - Date.parse(campaign.updatedAt) >= STALLED_AFTER_MS);
+    if (stalled?.updatedAt && !resumeAttempted.current.has(stalled.updatedAt)) {
+      resumeAttempted.current.add(stalled.updatedAt);
+      void fetch('/api/agents/campaigns/resume-today', { method: 'POST' })
+        .then(() => refresh())
+        .catch(() => { /* the hourly job starts it again if this request fails */ });
+      return;
+    }
+    // A list that already says why it is short is left to the hourly job.
+    const incomplete = campaigns.find((campaign) => campaign.status === 'COMPLETED' && !campaign.shortfall
       && campaign.candidateCount < campaign.maxCandidates
       && campaign.nationalSearchVersion !== AUTONOMOUS_NATIONAL_SEARCH_VERSION);
     if (!incomplete || resumeAttempted.current.has(incomplete.id)) return;
@@ -139,7 +156,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
     void fetch('/api/agents/campaigns/resume-today', { method: 'POST' })
       .then(() => refresh())
       .catch(() => { /* scheduled automation will retry if this request fails */ });
-  }, [campaigns, enabled, paused, refresh]);
+  }, [campaigns, paused, refresh]);
 
   const latest = campaigns[0];
   const todayLimit = campaigns.length ? campaigns.reduce((total, campaign) => total + campaign.maxCandidates, 0) : dailyLimit;
@@ -227,10 +244,10 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
     }
   }
 
-  const discardedCount = campaigns.reduce((count, campaign) => campaign.status === 'COMPLETED' && !campaign.error
+  const discardedCount = campaigns.reduce((count, campaign) => campaign.status === 'COMPLETED'
     ? count + campaign.candidates.filter(({ candidate }) => candidate.discardedAt && !candidate.leadId).length
     : count, 0);
-  const activeCount = campaigns.reduce((count, campaign) => campaign.status === 'COMPLETED' && !campaign.error
+  const activeCount = campaigns.reduce((count, campaign) => campaign.status === 'COMPLETED'
     ? count + campaign.candidates.filter(({ candidate }) => !candidate.discardedAt && candidate.status !== 'REJECTED').length
     : count, 0);
 
@@ -266,8 +283,10 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
         const activeCandidates = campaign.candidates.filter(({ candidate }) => !candidate.discardedAt && candidate.status !== 'REJECTED').slice(0, campaignLimit);
         const discardedCandidates = campaign.candidates.filter(({ candidate }) => Boolean(candidate.discardedAt) && !candidate.leadId);
         const legacyPartial = campaign.status === 'COMPLETED' && Boolean(campaign.error) && !campaign.error?.startsWith('O Darwin consultou');
-        const campaignStatusLabel = legacyPartial ? 'Aguardando completar o lote'
-          : campaign.status === 'COMPLETED' && campaign.error ? 'Lote incompleto' : statusLabels[campaign.status];
+        const campaignStatusLabel = campaign.status !== 'COMPLETED' ? statusLabels[campaign.status]
+          : campaign.shortfall && campaign.error ? shortfallLabels[campaign.shortfall]
+            : legacyPartial ? 'Aguardando completar o lote'
+              : campaign.error ? 'Lote incompleto' : statusLabels.COMPLETED;
         const campaignError = legacyPartial
           ? 'A pesquisa parcial não foi liberada. O Darwin vai ampliar a busca na próxima execução automática e só mostrará as empresas quando completar o lote.'
           : campaign.error;
@@ -380,7 +399,7 @@ function CandidateCard({ candidate, promoting, discarding, error, confirmingIden
           <button type="button" disabled={discarding || promoting || !discardReason} onClick={onDiscard} className="inline-flex min-h-11 items-center rounded-lg border border-white/10 px-3 text-xs text-white/45 transition-colors duration-150 hover:border-red-200/30 hover:text-red-100 motion-reduce:transition-none disabled:opacity-50">{discarding ? 'Descartando…' : 'Descartar empresa'}</button>
         </div> : null}
       </div>
-      <p className="mt-3 text-xs text-white/40">{candidate.evidence.length} evidências guardadas · fonte: Overture</p>
+      <p className="mt-3 text-xs text-white/40">{candidate.evidence.length} evidências guardadas · fonte: {candidate.source}</p>
     </div>
     <div className="rounded-lg border border-white/[0.07] bg-white/[0.025] p-3">
       <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">Análise do agente</p><span className="text-xs text-white/55">Aderência textual {analysis?.fitScore ?? 0}%</span></div>

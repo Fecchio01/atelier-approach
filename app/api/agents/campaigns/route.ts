@@ -5,7 +5,8 @@ import { Prisma } from '@prisma/client';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { createResearchCampaignSchema } from '@/lib/research/contracts';
-import { resolveProspectSearchPlan } from '@/lib/research/search-service';
+import { planCampaignAreas } from '@/lib/research/campaign-plan';
+import { readShortfall } from '@/lib/research/campaign-recovery';
 import { startProspectingCampaign } from '@/lib/research/runtime';
 import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import { readSearchTerms } from '@/lib/research/niche-terms';
@@ -85,6 +86,7 @@ export async function GET(request: Request) {
         && typeof (campaign.checkpoint as { nationalSearchVersion?: unknown }).nationalSearchVersion === 'number'
         ? (campaign.checkpoint as { nationalSearchVersion: number }).nationalSearchVersion : undefined,
       candidateCount: availableCandidateCount,
+      shortfall: readShortfall(campaign.checkpoint),
       // Every strong candidate shows as soon as it is saved, so the list does not vanish while the search goes on.
       candidates: bestCandidatesFirst(campaign.candidates
       .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria))), campaign.niche, readSearchTerms(campaign.criteria))
@@ -137,11 +139,10 @@ export async function POST(request: Request) {
 
     let plan;
     try {
-      plan = await resolveProspectSearchPlan({ region: input.region, city: input.city, maxAreas: input.maxAreas });
+      plan = await planCampaignAreas({ niche: input.niche, region: input.region, city: input.city, maxAreas: input.maxAreas });
     } catch {
       return Response.json({ error: 'Não foi possível preparar a pesquisa para esta região agora.' }, { status: 503 });
     }
-    if (!plan.areas.length) return Response.json({ error: 'Nenhuma área de pesquisa válida foi encontrada.' }, { status: 422 });
 
     try {
       campaign = await prisma.researchCampaign.create({
