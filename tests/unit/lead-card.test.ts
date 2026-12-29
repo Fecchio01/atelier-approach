@@ -172,6 +172,6 @@ test('keeps the secondary discard action above the final primary approach action
 
   expect(discardButton).toBeGreaterThan(-1);
   expect(approachButton).toBeGreaterThan(discardButton);
-  expect(html.slice(discardButton - 300, discardButton)).toContain('border-white');
+  expect(html.slice(discardButton - 300, discardButton)).toContain('text-ink-3');
   expect(html.lastIndexOf('<button')).toBeLessThan(approachButton);
 });

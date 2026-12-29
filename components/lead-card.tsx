@@ -13,6 +13,7 @@ import { googleMapsSearchUrl } from '@/lib/google-maps-url';
 import { getCompanyBrandImage } from '@/lib/company-branding';
 import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 import { getDashboardCardMotionProps } from './motion-primitives';
+import { Button, buttonClass, fieldClass } from './ui';
 
 type LeadCardProps = {
   business: ExternalBusiness;
@@ -93,85 +94,63 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
     }
   }
 
+  const channelBadge = whatsappHref || phoneAsWhatsAppHref ? 'WhatsApp' : instagramHref ? 'Instagram disponível' : business.website ? 'Site disponível' : publishedPhone ? 'Telefone publicado' : 'Sem canal direto';
+
   return (
-    <motion.article ref={cardRef} style={{ minHeight: savedCardHeight }} {...getDashboardCardMotionProps(prefersReducedMotion)} className="group flex min-h-[39rem] min-w-0 flex-col gap-5 rounded-2xl border border-white/[0.09] bg-[#111411] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.16)]">
-      {/* External image hosts are not fixed; the local SVG keeps cards polished when photos are missing or fail. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={business.imageUrl || fallbackImageUrl}
-        alt={business.imageUrl ? `Foto pública de ${displayName}` : `Identidade visual de ${displayName}`}
-        onError={business.imageUrl ? (event) => {
-          if (event.currentTarget.dataset.fallbackApplied) return;
-          event.currentTarget.dataset.fallbackApplied = 'true';
-          event.currentTarget.alt = `Identidade visual de ${displayName}`;
-          event.currentTarget.src = fallbackImageUrl;
-        } : undefined}
-        className="h-40 w-full rounded-xl object-cover"
-      />
-      <div className="flex items-start justify-between gap-4">
+    <motion.article ref={cardRef} style={{ minHeight: savedCardHeight }} {...getDashboardCardMotionProps(prefersReducedMotion)} className="flex min-w-0 flex-col gap-2.5 rounded-card bg-surface-1 p-4 shadow-raised">
+      <div className="flex items-start gap-3">
+        {/* External image hosts are not fixed; the local SVG keeps cards polished when photos are missing or fail. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={business.imageUrl || fallbackImageUrl}
+          alt={business.imageUrl ? `Foto pública de ${displayName}` : `Identidade visual de ${displayName}`}
+          onError={business.imageUrl ? (event) => {
+            if (event.currentTarget.dataset.fallbackApplied) return;
+            event.currentTarget.dataset.fallbackApplied = 'true';
+            event.currentTarget.alt = `Identidade visual de ${displayName}`;
+            event.currentTarget.src = fallbackImageUrl;
+          } : undefined}
+          className="size-12 shrink-0 rounded-control object-cover"
+        />
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">Prospect</p>
-            {business.source ? <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-white/45">Fonte: {business.source}</span> : null}
-          </div>
-          <h2 className="mt-2 line-clamp-2 break-words text-lg font-semibold leading-snug text-white">{unit ? `${displayName} - ${unit}` : displayName}</h2>
+          <h2 className="text-headline font-semibold text-ink [overflow-wrap:anywhere]">{unit ? `${displayName} - ${unit}` : displayName}</h2>
+          <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{business.address || 'Endereço não informado'}</p>
         </div>
-        <span className="rounded-full border border-[var(--atelier-green)]/60 px-3 py-1 text-xs font-semibold text-[var(--atelier-green)]">
-          {whatsappHref || phoneAsWhatsAppHref ? 'WhatsApp' : instagramHref ? 'Instagram disponível' : business.website ? 'Site disponível' : publishedPhone ? 'Telefone publicado' : 'Sem canal direto'}
-        </span>
+      </div>
+      <p className="text-body text-ink-2"><span className="mr-2 inline-block rounded-full bg-brand-soft px-2 text-caption font-semibold text-ink">{channelBadge}</span>{result.reasons.length ? `Por que oferecer: ${result.reasons.join(', ').toLocaleLowerCase('pt-BR').replace('instagram', 'Instagram')}.` : 'Dados de contato completos.'}</p>
+
+      <div className="flex flex-wrap gap-2">
+        {whatsappHref ? <a href={whatsappHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className={buttonClass('secondary')}>Abrir WhatsApp</a> : null}
+        {phoneAsWhatsAppHref ? <a href={phoneAsWhatsAppHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className={buttonClass('secondary')}>WhatsApp</a> : null}
+        {publishedPhone ? <a href={`tel:${publishedPhone}`} aria-label={`Ligar para ${business.name}`} className={buttonClass('secondary')}>Ligar</a> : null}
+        {instagramHref ? <a href={instagramHref} target="_blank" rel="noreferrer" aria-label={`Abrir Instagram de ${business.name}`} className={buttonClass('secondary')}>Instagram</a> : null}
+        {websiteHref ? <a href={websiteHref} target="_blank" rel="noreferrer" aria-label={`Abrir site de ${business.name}`} className={buttonClass('secondary')}>Site</a> : null}
+        {googleMapsHref ? <a href={googleMapsHref} target="_blank" rel="noreferrer" aria-label={`Abrir ${business.name} no Google Maps`} className={buttonClass('secondary')}>Abrir no Google Maps</a> : null}
       </div>
 
-      {whatsappHref || business.phone || instagramHref || websiteHref || googleMapsHref ? (
-        <div className="flex flex-wrap gap-2">
-          {whatsappHref ? <a href={whatsappHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className="rounded-lg bg-[var(--atelier-green)] px-3 py-2 text-sm font-semibold text-black">Abrir WhatsApp</a> : null}
-          {phoneAsWhatsAppHref ? <a href={phoneAsWhatsAppHref} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${business.name}`} className="rounded-lg border border-[var(--atelier-green)]/60 px-3 py-2 text-sm font-semibold text-[var(--atelier-green)]">WhatsApp</a> : null}
-          {publishedPhone ? <a href={`tel:${publishedPhone}`} aria-label={`Ligar para ${business.name}`} className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold">Ligar</a> : null}
-          {instagramHref ? <a href={instagramHref} target="_blank" rel="noreferrer" aria-label={`Abrir Instagram de ${business.name}`} className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold">Instagram</a> : null}
-          {websiteHref ? <a href={websiteHref} target="_blank" rel="noreferrer" aria-label={`Abrir site de ${business.name}`} className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold">Site</a> : null}
-          {googleMapsHref ? <a href={googleMapsHref} target="_blank" rel="noreferrer" aria-label={`Abrir ${business.name} no Google Maps`} className="rounded-lg border border-[var(--atelier-green)]/60 px-3 py-2 text-sm font-semibold text-[var(--atelier-green)]">Abrir no Google Maps</a> : null}
-        </div>
-      ) : null}
-
-      <details className="rounded-xl border border-white/[0.08] bg-black/15 p-4 text-sm text-white/75">
-        <summary className="cursor-pointer font-medium text-white/70 marker:text-[var(--atelier-green)]">Ver dados e prioridade</summary>
-        <dl className="mt-4 grid gap-3">
-          {business.address ? <div><dt className="text-white/45">Endereço</dt><dd>{business.address}</dd></div> : null}
-          <div><dt className="text-white/45">Telefone</dt><dd>{business.phone ? <>{publishedPhone ? <a href={`tel:${publishedPhone}`} className="underline underline-offset-2 hover:text-white">{business.phone}</a> : business.phone}{business.phoneSource === 'site oficial verificado' ? <span className="ml-2 text-xs text-[var(--atelier-green)]">Publicado no site oficial verificado</span> : null}</> : 'Não informado'}</dd></div>
-          <div><dt className="text-white/45">Site</dt><dd>{websiteHref ? <a href={websiteHref} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{business.website}</a> : 'Não informado'}</dd></div>
-          <div><dt className="text-white/45">Instagram</dt><dd>{instagramHref ? <a href={instagramHref} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{business.instagram}</a> : 'Não informado'}</dd></div>
-          <div><dt className="text-white/45">WhatsApp</dt><dd>{whatsappHref ? <><a href={whatsappHref} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{business.whatsapp}</a>{business.whatsappSourceUrl ? <a href={business.whatsappSourceUrl} target="_blank" rel="noreferrer" className="ml-2 text-xs text-[var(--atelier-green)] underline underline-offset-2 hover:text-white">Ver página fonte</a> : null}</> : business.siteWhatsapps?.length ? <span className="grid gap-1">{business.siteWhatsapps.map(({ label, href }) => <a key={href} href={href} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2 hover:text-white">{label || 'Publicado no site'}: +{new URL(href).pathname.slice(1)}</a>)}</span> : business.phone ? 'Telefone disponível para WhatsApp' : business.whatsapp ? 'Link de WhatsApp indisponível' : 'Não informado'}</dd></div>
-          {business.latitude !== undefined && business.longitude !== undefined && business.latitude !== null && business.longitude !== null ? <div><dt className="text-white/45">Coordenadas</dt><dd>{business.latitude}, {business.longitude}</dd></div> : null}
+      <details className="text-body text-ink-2 [overflow-wrap:anywhere]">
+        <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-ink-3 md:min-h-9">Ver dados e prioridade</summary>
+        <dl className="grid gap-2 pb-2">
+          {business.address ? <div><dt className="text-caption text-ink-3">Endereço</dt><dd>{business.address}</dd></div> : null}
+          <div><dt className="text-caption text-ink-3">Telefone</dt><dd>{business.phone ? <>{publishedPhone ? <a href={`tel:${publishedPhone}`} className={detailLink}>{business.phone}</a> : business.phone}</> : 'Não informado'}{business.phoneSource === 'site oficial verificado' ? <span className="ml-2 text-caption text-brand-ink">Publicado no site oficial verificado</span> : null}</dd></div>
+          <div><dt className="text-caption text-ink-3">Site</dt><dd>{websiteHref ? <a href={websiteHref} target="_blank" rel="noreferrer" className={detailLink}>{business.website}</a> : 'Não informado'}</dd></div>
+          <div><dt className="text-caption text-ink-3">Instagram</dt><dd>{instagramHref ? <a href={instagramHref} target="_blank" rel="noreferrer" className={detailLink}>{business.instagram}</a> : 'Não informado'}</dd></div>
+          <div><dt className="text-caption text-ink-3">WhatsApp</dt><dd>{whatsappHref ? <><a href={whatsappHref} target="_blank" rel="noreferrer" className={detailLink}>{business.whatsapp}</a>{business.whatsappSourceUrl ? <a href={business.whatsappSourceUrl} target="_blank" rel="noreferrer" className={detailLink}>Ver página fonte</a> : null}</> : business.siteWhatsapps?.length ? <span className="grid">{business.siteWhatsapps.map(({ label, href }) => <a key={href} href={href} target="_blank" rel="noreferrer" className={detailLink}>{label || 'Publicado no site'}: +{new URL(href).pathname.slice(1)}</a>)}</span> : business.phone ? 'Telefone disponível para WhatsApp' : business.whatsapp ? 'Link de WhatsApp indisponível' : 'Não informado'}</dd></div>
+          {business.latitude !== undefined && business.longitude !== undefined && business.latitude !== null && business.longitude !== null ? <div><dt className="text-caption text-ink-3">Coordenadas</dt><dd>{business.latitude}, {business.longitude}</dd></div> : null}
+          {business.source ? <div><dt className="sr-only">Origem</dt><dd className="text-caption text-ink-3">Fonte: {business.source}</dd></div> : null}
         </dl>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Por que esta prioridade</p>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {result.reasons.length ? (
-            result.reasons.map((reason) => (
-              <li key={reason} className="rounded-full border border-[var(--atelier-green)]/50 px-2.5 py-1 text-xs text-[var(--atelier-green)]">
-                {reason}
-              </li>
-            ))
-          ) : (
-            <li className="text-sm text-white/60">Dados de contato já cadastrados.</li>
-          )}
-        </ul>
       </details>
 
-      <div className="mt-auto grid gap-3">
-        {onDiscard ? (
-          <>
-            {discardError ? <p role="alert" className="text-sm text-red-200">{discardError}</p> : null}
-            <button type="button" onClick={discardProspect} disabled={isDiscarding} className="min-h-9 justify-self-start rounded-lg border border-white/15 px-3 text-sm font-medium text-white/55 hover:border-red-300/50 hover:text-red-100 disabled:cursor-wait disabled:opacity-60">
-              {isDiscarding ? 'Descartando…' : 'Descartar empresa'}
-            </button>
-          </>
-        ) : null}
+      <div className="mt-auto grid gap-2">
+        {discardError ? <p role="alert" className="text-caption text-danger">{discardError}</p> : null}
+        {onDiscard ? <button type="button" onClick={discardProspect} disabled={isDiscarding} className="min-h-tap justify-self-start rounded-control px-3 text-caption text-ink-3 hover:bg-surface-2 hover:text-danger disabled:opacity-60 md:min-h-9">{isDiscarding ? 'Descartando…' : 'Descartar empresa'}</button> : null}
         {savedCrmHref || (business.alreadyWorked && business.crmHref) ? (
-          <div className="grid gap-3 rounded-xl border border-[var(--atelier-green)]/50 bg-[var(--atelier-green)]/10 p-3"><p role={approachStatus ? 'status' : undefined} className="text-sm font-medium">{approachStatus ?? 'Já trabalhada no funil'}</p><button type="button" onClick={() => router.push(savedCrmHref ?? business.crmHref!)} className="min-h-10 rounded-lg border border-[var(--atelier-green)] px-4 font-semibold text-[var(--atelier-green)]">Abrir no funil</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-brand-soft py-1 pl-3 pr-1"><p role={approachStatus ? 'status' : undefined} className="text-body font-medium text-ink">{approachStatus ?? 'Já trabalhada no funil'}</p><Button variant="quiet" onClick={() => router.push(savedCrmHref ?? business.crmHref!)}>Abrir no funil</Button></div>
         ) : isApproaching ? (
-          <div className="grid gap-3 rounded-xl border border-white/15 bg-black/20 p-3">
-            <label className="grid gap-1 text-sm text-white/80">
+          <div className="grid gap-2">
+            <label className="grid gap-1 text-caption font-semibold text-ink-3">
               Canal
-              <select aria-label="Canal" value={channel} onChange={(event) => setChannel(event.target.value as Channel)} className="min-h-10 rounded-lg border border-white/20 bg-black px-3 text-white">
+              <select aria-label="Canal" value={channel} onChange={(event) => setChannel(event.target.value as Channel)} className={`${fieldClass} font-normal`}>
                 <option value="WHATSAPP">WhatsApp</option>
                 <option value="PHONE">Telefone</option>
                 <option value="EMAIL">E-mail</option>
@@ -180,23 +159,20 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
                 <option value="OTHER">Outro</option>
               </select>
             </label>
-            {error ? <p role="alert" className="text-sm text-red-200">{error}</p> : null}
-            <button type="button" onClick={saveApproach} disabled={isSaving} className="min-h-10 rounded-lg bg-[var(--atelier-green)] px-4 font-semibold text-black disabled:opacity-60">
-              {isSaving ? 'Salvando…' : 'Salvar abordagem'}
-            </button>
-            <button type="button" onClick={() => { setIsApproaching(false); setError(null); }} disabled={isSaving} className="min-h-10 rounded-lg border border-white/20 px-4 font-semibold text-white/75 disabled:opacity-60">
-              Cancelar abordagem
-            </button>
+            {error ? <p role="alert" className="text-caption text-danger">{error}</p> : null}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={saveApproach} disabled={isSaving}>{isSaving ? 'Salvando…' : 'Salvar abordagem'}</Button>
+              <Button onClick={() => { setIsApproaching(false); setError(null); }} disabled={isSaving}>Cancelar abordagem</Button>
+            </div>
           </div>
-        ) : (
-          <button type="button" onClick={() => setIsApproaching(true)} className="min-h-10 rounded-lg border border-[var(--atelier-green)] px-4 font-semibold text-[var(--atelier-green)] hover:bg-[var(--atelier-green)] hover:text-black">
-            Marcar como abordada
-          </button>
-        )}
+        ) : <Button onClick={() => setIsApproaching(true)}>Marcar como abordada</Button>}
       </div>
     </motion.article>
   );
 }
+
+const detailLink = 'flex min-h-tap items-center break-all underline underline-offset-2 hover:text-ink md:min-h-6';
+
 function toInstagramHref(value: string | null | undefined) {
   return normalizeInstagramProfileUrl(value);
 }

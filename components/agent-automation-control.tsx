@@ -1,10 +1,22 @@
 'use client';
 
-import { plural } from '@/lib/labels';
 import { useState } from 'react';
-import { CircleNotchIcon, PauseIcon, PlayIcon } from '@phosphor-icons/react';
+import Link from 'next/link';
+import { plural } from '@/lib/labels';
+import { Button, buttonClass, Group, Row } from './ui';
 
-export function AgentAutomationControl({ initiallyPaused, activeCadences, waitingTasks }: { initiallyPaused: boolean; activeCadences: number; waitingTasks: number }) {
+/** The routine, in the background of the list: what it is set to and the switch that stops it. */
+export function AgentAutomationControl({ initiallyPaused, enabled, time, dailyLimit, niches, lastRun, activeCadences, waitingTasks, manages }: {
+  initiallyPaused: boolean;
+  enabled: boolean;
+  time: string;
+  dailyLimit: number;
+  niches: string[];
+  lastRun: string | null;
+  activeCadences: number;
+  waitingTasks: number;
+  manages: boolean;
+}) {
   const [paused, setPaused] = useState(initiallyPaused);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -14,12 +26,22 @@ export function AgentAutomationControl({ initiallyPaused, activeCadences, waitin
       const response = await fetch('/api/agents/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paused: !paused }) });
       const data = await response.json() as { error?: string; settings?: { paused: boolean } };
       if (!response.ok || !data.settings) throw new Error(data.error ?? 'Não foi possível atualizar a pausa.');
-      setPaused(data.settings.paused); setNotice(data.settings.paused ? 'Automações pausadas. Tarefas humanas já criadas continuam na fila.' : 'Automações retomadas. Nenhum envio externo será iniciado sem provedor configurado.');
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Falha ao alterar pausa.'); }
+      setPaused(data.settings.paused); setNotice(data.settings.paused ? 'Automações pausadas. Tarefas já criadas continuam na fila.' : 'Automações retomadas. Nada é enviado para fora sem provedor configurado.');
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Não foi possível atualizar a pausa.'); }
     finally { setBusy(false); }
   }
-  return <section className="mt-6 grid gap-4 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:flex sm:items-center sm:justify-between sm:p-5">
-    <div><p className="font-semibold">Automações · {paused ? 'pausadas' : 'ativas'}</p><p className="mt-1 text-sm text-white/50">{plural(activeCadences, 'cadência', 'cadências')} · {plural(waitingTasks, 'tarefa', 'tarefas')} na fila.</p>{notice && <p role="status" className="mt-2 text-xs text-white/60">{notice}</p>}</div>
-    <button type="button" disabled={busy} onClick={() => void toggle()} className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50 ${paused ? 'bg-[var(--atelier-green)] text-black' : 'border border-white/15 text-white/75'}`}>{busy ? <CircleNotchIcon size={16} className="animate-spin" /> : paused ? <PlayIcon size={16} /> : <PauseIcon size={16} />}{paused ? 'Retomar automações' : 'Pausar automações'}</button>
-  </section>;
+  const facts = [
+    ['Pesquisa diária', enabled ? `Ligada, às ${time} (Brasília)` : 'Desligada'],
+    ['Empresas por dia', `Até ${dailyLimit}`],
+    ['Nichos', niches.length ? niches.join(', ') : 'Rodízio automático'],
+    ['Última pesquisa de hoje', lastRun ? new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(lastRun)) : 'Ainda não houve']
+  ];
+  return <Group title="Rotina" footer={notice ? <span role="status">{notice}</span> : manages ? 'Vale para toda a equipe.' : 'Só o dono ou um gestor muda a rotina.'}>
+    {facts.map(([label, value]) => <Row key={label} className="flex-wrap justify-between"><span className="text-body text-ink-3">{label}</span><span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">{value}</span></Row>)}
+    <Row className="flex-wrap justify-between">
+      <span className="text-body text-ink">Automações {paused ? 'pausadas' : 'ativas'}<span className="block text-caption text-ink-3">{plural(activeCadences, 'cadência', 'cadências')} · {plural(waitingTasks, 'tarefa', 'tarefas')} na fila</span></span>
+      {manages ? <Button disabled={busy} onClick={() => void toggle()}>{paused ? 'Retomar automações' : 'Pausar automações'}</Button> : null}
+    </Row>
+    {manages ? <Row><Link href="/configuracoes" className={buttonClass('quiet', '-ml-4')}>Mudar nichos e horário</Link></Row> : null}
+  </Group>;
 }

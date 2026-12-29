@@ -30,7 +30,7 @@ test('keeps loaded prospects, filters and scroll position when navigating away a
   await page.getByLabel('Região / estado').selectOption('São Paulo, SP');
   await page.getByLabel('Cidade (opcional)').fill('Campinas');
   await page.getByRole('button', { name: 'Pesquisar' }).click();
-  await expect(page.getByText('45 prospects novos, em ordem de prioridade.')).toBeVisible();
+  await expect(page.getByText('45 empresas novas, em ordem de prioridade.')).toBeVisible();
   await page.getByRole('heading', { name: 'Oficina 40' }).scrollIntoViewIfNeeded();
   const savedScrollY = await page.evaluate(() => window.scrollY);
   expect(savedScrollY).toBeGreaterThan(300);
@@ -39,7 +39,7 @@ test('keeps loaded prospects, filters and scroll position when navigating away a
   await expect(page).toHaveURL(/\/crm$/);
   await page.getByRole('link', { name: 'Pesquisa' }).click();
   await expect(page).toHaveURL(/\/pesquisa$/);
-  await expect(page.getByText('45 prospects novos, em ordem de prioridade.')).toBeVisible();
+  await expect(page.getByText('45 empresas novas, em ordem de prioridade.')).toBeVisible();
   await expect(page.getByLabel('Região / estado')).toHaveValue('São Paulo, SP');
   await expect(page.getByLabel('Cidade (opcional)')).toHaveValue('Campinas');
   expect(searchRequests).toBe(1);
@@ -79,7 +79,7 @@ test('keeps the approached company and its CRM action when returning to the save
   await page.getByRole('link', { name: 'Funil' }).click();
   await expect(page).toHaveURL(/\/crm$/);
   await page.getByRole('link', { name: 'Pesquisa' }).click();
-  await expect(page.getByText('1 prospect novo, em ordem de prioridade.')).toBeVisible();
+  await expect(page.getByText('1 empresa nova, em ordem de prioridade.')).toBeVisible();
   await expect(approachedCard.getByRole('button', { name: 'Abrir no funil' })).toBeVisible();
   await expect(approachedCard.getByRole('button', { name: 'Marcar como abordada' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Oficina Pendente' })).toBeVisible();

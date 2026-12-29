@@ -1,20 +1,22 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
-import { PageHeading } from '@/components/ui';
 import { AgentAutomationControl } from '@/components/agent-automation-control';
 import { AgentNextActions } from '@/components/agent-next-actions';
 import { AutonomousProspectingPanel, type AutonomousCampaign, type ProspectAnalysis } from '@/components/autonomous-prospecting-panel';
 import { automationPolicy } from '@/lib/agents/policy';
 import { prisma } from '@/lib/db';
 import { analyzeCandidate } from '@/lib/research/adherence';
-import { readShortfall } from '@/lib/research/campaign-recovery';
+import { explainShortfall, readShortfall } from '@/lib/research/campaign-recovery';
+import { canManage } from '@/lib/roles';
 import { readSearchTerms } from '@/lib/research/niche-terms';
+import { fillList } from '@/lib/research/daily-list';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { getCategoryCalibration } from '@/lib/research/feedback';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche, readCategoryHierarchy } from '@/lib/research/candidates';
 
 export default async function AgentsPage() {
-  if (!await getCurrentUser()) redirect('/login');
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
   const [settings, activeCadences, waitingTasks, records] = await Promise.all([
     prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } }),
     prisma.cadenceEnrollment.count({ where: { status: { in: ['ACTIVE', 'WAITING_HUMAN'] } } }),
@@ -53,11 +55,11 @@ export default async function AgentsPage() {
     completedAreas: campaign.completedAreas,
     error: campaign.error,
     shortfall: readShortfall(campaign.checkpoint),
+    explanation: explainShortfall(campaign, availableCounts[index] ?? 0, { paused: settings?.paused, routineEnabled: settings?.prospectingEnabled }),
     updatedAt: campaign.updatedAt.toISOString(),
     createdAt: campaign.createdAt.toISOString(),
-    candidates: campaign.candidates
-      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria)))
-      .slice(0, campaign.maxCandidates)
+    candidates: fillList(campaign.candidates
+      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria))), campaign.maxCandidates)
       .map(({ candidate, firstSeenAt }) => ({
       firstSeenAt: firstSeenAt.toISOString(),
       candidate: {
@@ -103,15 +105,23 @@ export default async function AgentsPage() {
     }))
   }));
 
-  return <section className="mx-auto max-w-[1520px] px-5 py-7 md:px-8 md:py-9">
-    <PageHeading eyebrow="Darwin" title="Pesquisa diária de empresas" description="O agente escolhe nichos e regiões, pesquisa empresas e apresenta a análise para a equipe." />
-    <AutonomousProspectingPanel initialCampaigns={campaigns} dailyLimit={settings?.prospectingDailyLimit ?? 10} enabled={settings?.prospectingEnabled ?? true} paused={settings?.paused ?? false} />
+  const manages = canManage(user);
+  const enabled = settings?.prospectingEnabled ?? true;
+  const paused = settings?.paused ?? false;
+  const dailyLimit = settings?.prospectingDailyLimit ?? 10;
+  const time = settings?.prospectingTime ?? '09:00';
+
+  return <div className="mx-auto max-w-3xl space-y-section p-page pt-6 md:pt-10">
+    <AutonomousProspectingPanel initialCampaigns={campaigns} dailyLimit={dailyLimit} time={time} enabled={enabled} paused={paused} manages={manages} />
     <AgentNextActions />
-    <AgentAutomationControl initiallyPaused={settings?.paused ?? false} activeCadences={activeCadences} waitingTasks={waitingTasks} />
-    <details className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 text-sm text-white/55">
-      <summary className="min-h-10 cursor-pointer py-2 font-medium text-white/75">Como o Darwin trabalha</summary>
-      <p className="mt-2">Pesquisa pública diária; sugestões e rascunhos ficam para revisão. O funil e as mensagens só mudam com ação da equipe.</p>
-      <p className="mt-2 text-xs text-white/40">Política {automationPolicy.version} · até {automationPolicy.maxRunsPerMemberPerDay} análises por membro/dia.</p>
+    <AgentAutomationControl
+      initiallyPaused={paused} enabled={enabled} time={time} dailyLimit={dailyLimit} niches={settings?.prospectingNiches ?? []}
+      lastRun={campaigns[0]?.createdAt ?? null} activeCadences={activeCadences} waitingTasks={waitingTasks} manages={manages}
+    />
+    <details className="px-4 text-caption text-ink-3">
+      <summary className="flex min-h-tap cursor-pointer items-center font-semibold md:min-h-9">Como o Darwin trabalha</summary>
+      <p className="mt-1">Pesquisa em dados públicos todos os dias. Sugestões e rascunhos ficam para revisão: o funil e as mensagens só mudam quando alguém da equipe decide. Confira nome e endereço antes de adicionar uma empresa.</p>
+      <p className="mt-2">Política {automationPolicy.version} · até {automationPolicy.maxRunsPerMemberPerDay} análises por pessoa ao dia.</p>
     </details>
-  </section>;
+  </div>;
 }

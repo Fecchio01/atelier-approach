@@ -13,9 +13,9 @@ test.beforeAll(async () => {
     stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
       import React from 'react';
       import { createRoot } from 'react-dom/client';
-      import PesquisaPage from './app/(app)/pesquisa/page';
+      import { ResearchScreen } from './components/research-screen';
       const root = createRoot(document.getElementById('root'));
-      root.render(<PesquisaPage />);
+      root.render(<ResearchScreen userId="teste" suggestions={[]} />);
     ` },
     bundle: true, write: false, platform: 'browser', format: 'iife', jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"' },
@@ -73,15 +73,15 @@ for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 
       expect(before).toBeGreaterThan(300);
       await save.click();
       await expect(page).toHaveURL('http://research.test/pesquisa');
-      await expect(card.getByRole('button', { name: 'Abrir no CRM', exact: true })).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Abrir no funil', exact: true })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Marcar como abordada' })).toHaveCount(0);
       await expect(page.locator('article')).toHaveCount(45);
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(scrollAtSave, 0);
-      await expect(page.getByText('44 prospects novos, em ordem de prioridade.')).toHaveCount(1);
+      await expect(page.getByText('44 empresas novas, em ordem de prioridade.')).toHaveCount(1);
       await expect(page.getByLabel('Nicho', { exact: true })).toHaveValue('oficina');
       await expect(page.getByLabel('Cidade (opcional)')).toHaveValue('Campinas');
       await expect(page.getByRole('button', { name: 'Carregar mais empresas' })).toHaveCount(1);
-      await card.getByRole('button', { name: 'Abrir no CRM', exact: true }).click();
+      await card.getByRole('button', { name: 'Abrir no funil', exact: true }).click();
       await expect(page).toHaveURL('http://research.test/crm?lead=saved-lead');
     });
   }
@@ -94,7 +94,7 @@ test('an already saved company stays in research and offers its existing CRM rec
   await card.getByRole('button', { name: 'Marcar como abordada' }).click();
   await card.getByRole('button', { name: 'Salvar abordagem', exact: true }).click();
   await expect(page).toHaveURL('http://research.test/pesquisa');
-  await expect(card.getByRole('button', { name: 'Abrir no CRM', exact: true })).toBeVisible();
-  await card.getByRole('button', { name: 'Abrir no CRM', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Abrir no funil', exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Abrir no funil', exact: true }).click();
   await expect(page).toHaveURL('http://research.test/crm?lead=existing-lead&notice=duplicate');
 });
