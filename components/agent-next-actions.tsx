@@ -73,7 +73,7 @@ export function AgentNextActions() {
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || 'Não foi possível criar a tarefa.');
-      setNotice(`Tarefa “${suggestion.title}” adicionada à fila do CRM.`);
+      setNotice(`Tarefa “${suggestion.title}” adicionada à fila do funil.`);
       await refresh(true);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Não foi possível criar a tarefa.');
@@ -124,14 +124,14 @@ export function AgentNextActions() {
             <button type="button" onClick={() => openContextualDraft(suggestion.leadId, suggestion.leadName)} className="min-h-11 rounded-lg border border-white/15 px-3 text-sm text-white/70 hover:border-white/30 hover:text-white focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)]">Rascunhar abordagem</button>
             <button type="button" onClick={() => void createTask(suggestion)} disabled={busyLeadId !== null} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--atelier-green)] px-3 text-sm font-semibold text-black hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)] disabled:cursor-wait disabled:opacity-55">
               {busyLeadId === suggestion.leadId ? <CircleNotchIcon size={16} className="animate-spin motion-reduce:animate-none" /> : <CheckIcon size={16} />}
-              Criar tarefa · {taskTypeLabels[suggestion.suggestedTaskType] ?? 'CRM'}
+              Criar tarefa · {taskTypeLabels[suggestion.suggestedTaskType] ?? 'Ação'}
             </button>
           </div>
         </div>
       </li>)}
       </ul>
       {payload.suggestions.length > 3 ? <button type="button" onClick={() => setShowAll((current) => !current)} aria-expanded={showAll} className="mt-2 min-h-11 rounded-lg border border-white/10 px-3 text-sm text-white/65 hover:border-white/25 hover:text-white focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)]">{showAll ? 'Ver menos' : `Ver mais ações (${payload.suggestions.length - 3})`}</button> : null}
-    </> : !loading ? <p className="mt-5 rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-white/50">Nenhuma oportunidade precisa de ação agora. A fila se atualiza com as mudanças do CRM.</p> : null}
+    </> : !loading ? <p className="mt-5 rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-white/50">Nenhuma oportunidade precisa de ação agora. A fila se atualiza com as mudanças do funil.</p> : null}
   </section>;
 }
 

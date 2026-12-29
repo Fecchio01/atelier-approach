@@ -40,7 +40,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="mx-auto w-full max-w-[26rem] lg:flex lg:flex-1 lg:flex-col">
         <BrandLogo className="w-[150px]" priority />
         <div className="mt-6 lg:my-auto lg:py-12">
-          <p className="text-caption font-semibold text-brand-ink">Pesquisa · CRM · Resultados</p>
+          <p className="text-caption font-semibold text-brand-ink">Pesquisa · Funil · Resultados</p>
           <h1 className="mt-2 text-title font-bold lg:max-w-[12ch] lg:text-[3.25rem] lg:leading-[1.08] lg:tracking-[normal]">Seu próximo negócio começa aqui.</h1>
           <p className="mt-2 text-body text-ink-3 lg:mt-4 lg:text-headline lg:font-normal">Da primeira pesquisa ao fechamento, acompanhe cada oportunidade com clareza.</p>
         </div>

@@ -143,7 +143,7 @@ test('contains kanban scrolling and keeps lead actions reachable on mobile', asy
   try {
     await page.goto('/crm');
     await expectNoViewportOverflow(page);
-    const board = page.getByRole('region', { name: 'Funil CRM' });
+    const board = page.getByRole('region', { name: 'Funil' });
     await expect(page.getByText('Deslize para ver todas as etapas')).toBeVisible();
     await expect.poll(() => board.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
     await expectNoViewportOverflow(page);

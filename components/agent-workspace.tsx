@@ -20,7 +20,7 @@ export type AgentWorkspaceRun = {
 const runLabels: Record<string, string> = {
   QUEUED: 'Na fila', RUNNING: 'Analisando', NEEDS_APPROVAL: 'Aguardando sua decisão', COMPLETED: 'Concluído', FAILED: 'Precisa de nova análise'
 };
-const actionLabels: Record<string, string> = { PENDING: 'Pendente', APPLIED: 'Aprovada e criada no CRM', REJECTED: 'Rejeitada', STALE: 'Desatualizada' };
+const actionLabels: Record<string, string> = { PENDING: 'Pendente', APPLIED: 'Aprovada e criada no funil', REJECTED: 'Rejeitada', STALE: 'Desatualizada' };
 const stageLabels: Record<string, string> = { NEW: 'Novo', CONTACTED: 'Abordado', IN_CONVERSATION: 'Em conversa', QUALIFIED: 'Qualificado', PROPOSAL: 'Proposta enviada', MEETING: 'Reunião', INTEREST: 'Com interesse', FOLLOW_UP: 'Follow-up', NO_RESPONSE: 'Sem resposta', WON: 'Ganho', DISCARDED: 'Descartado' };
 
 function formatDate(value: string) {
@@ -74,7 +74,7 @@ export function AgentWorkspace({ initialLeads, initialRuns }: { initialLeads: Le
       });
       const data = await response.json() as { error?: string; status?: string };
       if (!response.ok) throw new Error(data.error || 'Não foi possível registrar sua decisão.');
-      setNotice(decision === 'APPROVE' ? 'Tarefa aprovada e adicionada à fila do CRM.' : 'Sugestão rejeitada.');
+      setNotice(decision === 'APPROVE' ? 'Tarefa aprovada e adicionada à fila do funil.' : 'Sugestão rejeitada.');
       await refresh();
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Falha ao registrar decisão.'); }
     finally { setBusyActionId(null); }

@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return Response.json({ error: 'O conteúdo enviado não é um JSON válido.' }, { status: 400, headers: noStoreHeaders });
     }
     console.error('[agents/chat] Could not answer request', error instanceof Error ? error.message : 'unknown error');
-    return Response.json({ error: 'Não consegui consultar o CRM agora. Tente novamente em instantes.' }, { status: 503, headers: noStoreHeaders });
+    return Response.json({ error: 'Não consegui consultar o funil agora. Tente novamente em instantes.' }, { status: 503, headers: noStoreHeaders });
   }
 }
 

@@ -58,7 +58,7 @@ export function CompanyForm({ values, onlyNumbers = false }: { values: CompanyFo
       <Row><Field label="Tipos de empresa que o Darwin procura" value={form.targets} onChange={set('targets')} placeholder="Até 5, separados por vírgula" className="flex-1" /></Row>
       <Row><TextArea label="Cidades" rows={3} value={form.cities} onChange={set('cities')} placeholder="Niterói - RJ" hint="Uma por linha. Vazio procura no Brasil todo." className="flex-1" /></Row>
     </Group>}
-    <Group title={onlyNumbers ? 'Números da empresa' : 'Números'} footer={onlyNumbers ? 'Informados por você. Não mudam as vendas registradas no CRM.' : undefined}>
+    <Group title={onlyNumbers ? 'Números da empresa' : 'Números'} footer={onlyNumbers ? 'Informados por você. Não mudam as vendas registradas no funil.' : undefined}>
       <Row className={pair}>
         <Field label="Capital inicial (R$)" inputMode="decimal" value={form.capital} onChange={set('capital')} placeholder="Não informado" className="sm:flex-1" />
         <Field label="Lucro mensal (R$)" inputMode="decimal" value={form.profit} onChange={set('profit')} placeholder="Não informado" className="sm:flex-1" />

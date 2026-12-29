@@ -102,13 +102,13 @@ test.describe('isolamento e permissão', () => {
 });
 
 test.describe('primeiro cadastro', () => {
-  test.use({ persona: 'nova.dono' });
+  test.use({ persona: 'estreia.dono' });
 
   test('cores e logo são opcionais e não somam passos', async ({ page, capture, isMobile }) => {
     await page.goto('/configurar-empresa');
-    test.skip(!page.url().includes('configurar-empresa'), 'A empresa nova já foi configurada nesta execução.');
+    test.skip(!page.url().includes('configurar-empresa'), 'A empresa já foi configurada nesta execução.');
     await expect(page.getByText('1 de 5')).toBeVisible();
-    await page.getByLabel('Nome da empresa').fill('Ateliê da Nova');
+    await page.getByLabel('Nome da empresa').fill('Ateliê da Olga');
     await capture('marca-cadastro-fechado');
     await page.getByText('Cores e logo (opcional)').click();
     await page.getByLabel('Cor principal', { exact: true }).fill('#7c3aed');

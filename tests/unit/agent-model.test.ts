@@ -12,7 +12,7 @@ describe('assisted lead analysis', () => {
 
     expect(result.knownFacts).toContain('Há um site salvo no cadastro.');
     expect(result.unknowns).toContain('Telefone/WhatsApp não consta no cadastro.');
-    expect(result.unknowns).toContain('Nenhum dado foi verificado fora do CRM nesta análise.');
+    expect(result.unknowns).toContain('Nenhum dado foi verificado fora do funil nesta análise.');
     expect(result.recommendation.taskType).toBe('OTHER');
     expect(result.dataCoverage).toBe(40);
     expect(result.recommendation.dueDate).toBe('2026-10-28T12:00:00.000Z');

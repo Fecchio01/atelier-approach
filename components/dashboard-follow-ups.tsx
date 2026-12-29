@@ -30,7 +30,7 @@ export function DashboardFollowUps({ followUps, empty, nameFor, overdue = false,
     </>;
 
     return <li key={followUp.id ?? `${followUp.lead?.id}-${followUp.dueDate.toISOString()}`} className="text-sm">
-      {followUp.lead?.id ? <Link href={`/crm?lead=${encodeURIComponent(followUp.lead.id)}`} aria-label={`Abrir ${companyName} no CRM`} className="group flex items-start gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-green)]">
+      {followUp.lead?.id ? <Link href={`/crm?lead=${encodeURIComponent(followUp.lead.id)}`} aria-label={`Abrir ${companyName} no funil`} className="group flex items-start gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-green)]">
         {details}
       </Link> : <div className="flex items-start gap-3 py-3">{details}</div>}
     </li>;
