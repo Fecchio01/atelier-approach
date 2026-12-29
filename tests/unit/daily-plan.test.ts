@@ -19,7 +19,7 @@ vi.mock('@/lib/db', () => {
       findUnique: async ({ where }: Row) => db.campaigns.find((row) => row.id === where.id || row.idempotencyKey === where.idempotencyKey) ?? null,
       aggregate: async ({ where }: Row) => ({ _sum: { maxCandidates: db.campaigns.filter((row) => matches(row, where.idempotencyKey)).reduce((total, row) => total + row.maxCandidates, 0) } }),
       create: async ({ data }: Row) => {
-        const row = { id: `c${db.campaigns.length + 1}`, status: 'QUEUED', workflowRunId: null, checkpointVersion: 0, ...data };
+        const row = { id: `c${db.campaigns.length + 1}`, status: 'QUEUED', workflowRunId: null, checkpointVersion: 0, updatedAt: new Date(), ...data };
         db.campaigns.push(row);
         return row;
       },

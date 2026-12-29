@@ -189,10 +189,14 @@ export function selectDashboardWindow(
   return { start: selectedWindow.start, end: selectedWindow.end };
 }
 
-export function getDashboardDataFetchWindow(reference: Date): { from: Date; to: Date } {
+/** At least 32 days around the reference, widened to cover cycles that are longer. */
+export function getDashboardDataFetchWindow(reference: Date, periods: { start: Date; end: Date }[] = []): { from: Date; to: Date } {
   if (Number.isNaN(reference.getTime())) throw new RangeError('A data de referência é inválida.');
   const padding = 32 * 24 * 60 * 60 * 1000;
-  return { from: new Date(reference.getTime() - padding), to: new Date(reference.getTime() + padding) };
+  return {
+    from: new Date(Math.min(reference.getTime() - padding, ...periods.map(({ start }) => start.getTime()))),
+    to: new Date(Math.max(reference.getTime() + padding, ...periods.map(({ end }) => end.getTime())))
+  };
 }
 
 export function selectGoalPeriod<T extends { periodStart: Date }>(

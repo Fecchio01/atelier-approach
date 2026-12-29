@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
 import { PageHeading } from '@/components/ui';
 import { AgentAutomationControl } from '@/components/agent-automation-control';
 import { AgentNextActions } from '@/components/agent-next-actions';
@@ -5,12 +7,14 @@ import { AutonomousProspectingPanel, type AutonomousCampaign, type ProspectAnaly
 import { automationPolicy } from '@/lib/agents/policy';
 import { prisma } from '@/lib/db';
 import { analyzeCandidate } from '@/lib/research/adherence';
+import { readShortfall } from '@/lib/research/campaign-recovery';
 import { readSearchTerms } from '@/lib/research/niche-terms';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { getCategoryCalibration } from '@/lib/research/feedback';
-import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
+import { countVisibleCampaignCandidates, matchesStoredCandidateNiche, readCategoryHierarchy } from '@/lib/research/candidates';
 
 export default async function AgentsPage() {
+  if (!await getCurrentUser()) redirect('/login');
   const [settings, activeCadences, waitingTasks, records] = await Promise.all([
     prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } }),
     prisma.cadenceEnrollment.count({ where: { status: { in: ['ACTIVE', 'WAITING_HUMAN'] } } }),
@@ -48,6 +52,8 @@ export default async function AgentsPage() {
     maxAreas: campaign.maxAreas,
     completedAreas: campaign.completedAreas,
     error: campaign.error,
+    shortfall: readShortfall(campaign.checkpoint),
+    updatedAt: campaign.updatedAt.toISOString(),
     createdAt: campaign.createdAt.toISOString(),
     candidates: campaign.candidates
       .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria)))
@@ -78,6 +84,7 @@ export default async function AgentsPage() {
             source: candidate.source,
             name: candidate.name,
             category: candidate.category,
+            categoryHierarchy: readCategoryHierarchy(candidate.commercialAnalysis),
             address: candidate.address,
             phone: candidate.phone,
             website: candidate.website,

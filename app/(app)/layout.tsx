@@ -1,6 +1,7 @@
 import { getCurrentOrganization } from '@/lib/organizations';
 import { redirect } from 'next/navigation';
 
+import { SessionGuard } from '@/components/session-guard';
 import { AppShell } from '@/components/app-shell';
 import { getCurrentUser, signOut } from '@/lib/auth';
 
@@ -19,5 +20,5 @@ export default async function AppLayout({ children }: Readonly<{ children: React
     ? `/api/profile/avatar/${user.imageVersion}`
     : user.image;
 
-  return <AppShell user={{ name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell>;
+  return <><SessionGuard /><AppShell user={{ name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell></>;
 }

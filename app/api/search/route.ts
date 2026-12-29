@@ -18,6 +18,7 @@ import {
 } from '../../../lib/overture';
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
+import { PAID_LIMIT_MESSAGE, takePaidSearch } from '../../../lib/paid-search';
 import { isFsqEnabled, fsqRule, searchFsqByName, searchFsqByNiche } from '../../../lib/fsq-places';
 import { addSiteContacts } from '../../../lib/site-contacts';
 import { enrichProspectBatch } from '../../../lib/research/search-service';
@@ -161,6 +162,7 @@ export async function GET(request: Request) {
   // Google Maps drops closed businesses, while the open base keeps their addresses for years, so
   // it is the only source whenever it is configured. Without a state the search covers Brazil.
   if (isApifyGooglePlacesEnabled()) {
+    if (!await takePaidSearch('manual')) return Response.json({ error: PAID_LIMIT_MESSAGE }, { status: 429 });
     const onMaps = await searchOnGoogleMaps(filters, city ?? '', region ?? '', user.id, Math.min(MAPS_NAME_LOOKUP_MS, deadline - Date.now()));
     if (!onMaps) return unavailableResponse('O Google Maps não respondeu agora. Tente de novo em instantes.');
     return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });

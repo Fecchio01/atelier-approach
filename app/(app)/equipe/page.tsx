@@ -1,14 +1,14 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { changeRoleAction, removeMemberAction, renewInviteAction } from './actions';
+import { changeRoleAction, removeMemberAction, renewInviteAction, restoreMemberAction } from './actions';
 import { InviteLink } from '@/components/invite-link';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { PageHeading, Surface } from '@/components/ui';
 import { getCurrentUser } from '@/lib/auth';
 import { getCurrentOrganization } from '@/lib/organizations';
 import { canManage, roleDescriptions, roleLabels, type Role } from '@/lib/roles';
-import { getTeamMembers } from '@/lib/team';
+import { getRemovedMembers, getTeamMembers } from '@/lib/team';
 
 const errors: Record<string, string> = {
   forbidden: 'Só o dono ou um gestor pode mudar a equipe.',
@@ -22,6 +22,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   if (!user) redirect('/login');
   const [{ error }, members, organization, requestHeaders] = await Promise.all([searchParams, getTeamMembers(), getCurrentOrganization(), headers()]);
   const manages = canManage(user);
+  const removedMembers = manages ? await getRemovedMembers() : [];
   const inviteUrl = `${requestHeaders.get('x-forwarded-proto') ?? 'https'}://${requestHeaders.get('host')}/convite/${organization?.inviteToken}`;
 
   return <div className="mx-auto max-w-[980px] space-y-6 p-4 md:p-8">
@@ -57,7 +58,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <summary className="cursor-pointer list-none px-2 py-2 text-sm text-white/45 hover:text-red-300">Remover</summary>
               <form action={removeMemberAction} className="absolute right-0 z-10 mt-1 w-56 rounded-xl border border-white/15 bg-[var(--atelier-surface-raised)] p-3 text-xs">
                 <input type="hidden" name="memberId" value={member.id} />
-                <p className="text-white/70">{member.name} perde o acesso.</p>
+                <p className="text-white/70">{member.name} perde o acesso agora e o link de convite muda.</p>
                 <button className="mt-2 min-h-9 w-full rounded-lg bg-red-500/80 font-semibold text-white">Confirmar remoção</button>
               </form>
             </details>}
@@ -65,6 +66,23 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         </li>)}
       </ul>
     </Surface>
+
+    {removedMembers.length > 0 && <Surface className="p-5">
+      <h2 className="text-base font-semibold">Pessoas removidas</h2>
+      <p className="mt-1 text-sm text-white/50">Quem for reativado volta a entrar com o mesmo e-mail e a mesma senha.</p>
+      <ul className="mt-3 divide-y divide-white/[0.07]">
+        {removedMembers.map((member) => <li key={member.id} className="flex flex-wrap items-center gap-3 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{member.name} <span className="ml-1 text-xs font-normal text-white/40">{roleLabels[member.role]}</span></p>
+            <p className="truncate text-xs text-white/45">{member.email}</p>
+          </div>
+          {(member.role !== 'OWNER' || user.role === 'OWNER') && <form action={restoreMemberAction}>
+            <input type="hidden" name="memberId" value={member.id} />
+            <button aria-label={`Reativar ${member.name}`} className="min-h-10 rounded-lg border border-white/15 px-3 text-sm hover:border-[var(--atelier-green)]">Reativar</button>
+          </form>}
+        </li>)}
+      </ul>
+    </Surface>}
 
     <dl className="grid gap-3 sm:grid-cols-3">
       {(Object.keys(roleLabels) as Role[]).map((role) => <div key={role} className="rounded-xl border border-white/10 p-4"><dt className="text-sm font-semibold text-[var(--atelier-green)]">{roleLabels[role]}</dt><dd className="mt-1 text-xs leading-5 text-white/50">{roleDescriptions[role]}</dd></div>)}

@@ -23,6 +23,11 @@ export function getGoalPace(actual: number, target: number, elapsed: number, day
   return { expected, remaining, perDay: daysLeft > 0 ? Math.ceil(remaining / daysLeft) : remaining, status };
 }
 
+const percentNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+
+/** One decimal, so a small conversion such as 0,4% does not read as 0%. */
+export const formatPercent = (value: number) => `${percentNumber.format(value)}%`;
+
 export type DayCount = { key: string; label: string; count: number };
 
 /** Events per São Paulo calendar day, for `days` days starting `from` days from today. */

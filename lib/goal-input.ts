@@ -1,3 +1,4 @@
+import { parseMoney } from './company-fields';
 import type { GoalMetricKey, TeamGoalTargets } from './metrics';
 
 export type GoalTargetFormValues = Partial<Record<GoalMetricKey, string | null | undefined>>;
@@ -12,7 +13,7 @@ export function parseGoalTargets(values: GoalTargetFormValues): GoalTargetParseR
     const raw = values[key]?.trim() ?? '';
     if (!raw) return [key, null];
 
-    const value = Number(raw);
+    const value = moneyTargets.includes(key) ? parseMoney(raw) ?? Number.NaN : Number(raw);
     if (!Number.isFinite(value)) return [key, Number.NaN];
     if (countTargets.includes(key) && (!Number.isInteger(value) || value <= 0)) return [key, Number.NaN];
     if (moneyTargets.includes(key) && value <= 0) return [key, Number.NaN];

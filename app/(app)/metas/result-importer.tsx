@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FilePdfIcon, TrashIcon } from '@phosphor-icons/react';
 
+import { isMoneyEntry, parseMoney } from '@/lib/company-fields';
 import type { CustomGoalMetric } from '@/lib/custom-goals';
 import type { GoalMetricKey } from '@/lib/metrics';
 import { getLocalDayWindow } from '@/lib/goal-periods';
@@ -23,6 +24,8 @@ const metricOptions: Array<{ key: GoalMetricKey; label: string }> = [
   { key: 'revenue', label: 'Receita' }, { key: 'mrr', label: 'MRR' },
   { key: 'followUpsCompleted', label: 'Follow-ups concluídos' }, { key: 'conversionRate', label: 'Taxa de conversão' }
 ];
+
+const typedValue = (row: DraftRow) => isMoneyEntry(row.metricKey, row.unit) ? parseMoney(row.value) ?? Number.NaN : Number(row.value.replace(',', '.'));
 
 function dateRange(start: string, inclusiveEnd: string) {
   const date = (value: string) => new Date(`${value}T12:00:00.000Z`);
@@ -101,7 +104,7 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
   async function save() {
     if (busy || !fileName) return;
     if (!periodStart || !periodEnd || periodStart > periodEnd) { setError('Informe um período válido antes de salvar.'); return; }
-    if (rows.length === 0 || rows.some((row) => !row.label.trim() || !row.value.trim() || !Number.isFinite(Number(row.value.replace(',', '.'))) || Number(row.value.replace(',', '.')) < 0 || (!row.metricKey && !row.customGoalId))) {
+    if (rows.length === 0 || rows.some((row) => !row.label.trim() || !row.value.trim() || !Number.isFinite(typedValue(row)) || typedValue(row) < 0 || (!row.metricKey && !row.customGoalId))) {
       setError('Revise os indicadores, valores e vínculos personalizados antes de salvar.'); return;
     }
     setBusy(true); onActivityChange?.(true); setError(''); setNotice('Salvando os resultados…');
@@ -111,7 +114,7 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           fileName, ...range, confirmAdditional,
-          rows: rows.map((row) => ({ metricKey: row.metricKey, customGoalId: row.customGoalId, label: row.label.trim(), unit: row.unit, value: Number(row.value.replace(',', '.')) }))
+          rows: rows.map((row) => ({ metricKey: row.metricKey, customGoalId: row.customGoalId, label: row.label.trim(), unit: row.unit, value: typedValue(row) }))
         })
       });
       const result = await response.json() as { error?: string; duplicate?: boolean; batch?: { periodStart: string } };
@@ -163,7 +166,7 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
               updateRow(row.id, { metricKey: null, customGoalId: custom?.id ?? null, unit: custom?.unit ?? null });
             } else updateRow(row.id, { metricKey: (value || null) as GoalMetricKey | null, customGoalId: null, unit: value === 'revenue' || value === 'mrr' ? 'R$' : value === 'conversionRate' ? '%' : null });
           }} className="h-9 rounded-md border border-white/[0.09] bg-[#171e22] px-2 text-xs text-white"><option value="">Selecione…</option>{metricOptions.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}{customGoals.map((goal) => <option key={goal.id} value={`custom:${goal.id}`}>Personalizado: {goal.name}</option>)}</select></label>
-          <label className="grid gap-1 text-[10px] text-white/45">Realizado{row.unit && <span>Unidade: {row.unit}</span>}<input aria-label={`Valor realizado ${index + 1}`} type="number" min="0" step="any" value={row.value} onChange={(event) => updateRow(row.id, { value: event.target.value })} className="h-9 rounded-md border border-white/[0.09] bg-[#171e22] px-2 text-sm text-white" /></label>
+          <label className="grid gap-1 text-[10px] text-white/45">Realizado{row.unit && <span>Unidade: {row.unit}</span>}<input aria-label={`Valor realizado ${index + 1}`} type={isMoneyEntry(row.metricKey, row.unit) ? 'text' : 'number'} inputMode="decimal" min="0" step="any" value={row.value} onChange={(event) => updateRow(row.id, { value: event.target.value })} className="h-9 rounded-md border border-white/[0.09] bg-[#171e22] px-2 text-sm text-white" /></label>
           <button type="button" aria-label={`Remover linha importada ${index + 1}`} onClick={() => { setRows((current) => current.filter((item) => item.id !== row.id)); setConfirmAdditional(false); }} className="inline-flex size-9 items-center justify-center rounded-lg text-white/45 hover:bg-red-400/10 hover:text-red-300"><TrashIcon size={16} /></button>
         </div>)}
       </div>

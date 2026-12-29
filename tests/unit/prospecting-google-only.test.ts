@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ campaign: { current: {} as Record<string, unknown> }, overture: vi.fn(), start: vi.fn(), update: vi.fn() }));
+vi.mock('../../lib/paid-search', () => ({ takePaidSearch: async () => true }));
 vi.mock('workflow', () => ({ sleep: async () => {} }));
 vi.mock('../../lib/organization-of', () => ({ organizationOfCampaign: async () => 'other' }));
 vi.mock('../../lib/tenant', () => ({ runAsOrganization: (_id: string, work: () => unknown) => work() }));

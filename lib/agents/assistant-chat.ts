@@ -1,3 +1,5 @@
+import { plural } from '@/lib/labels';
+import { parseMoney } from '@/lib/company-fields';
 import { forbiddenMessage } from '@/lib/roles';
 import { getCurrentOrganization } from '@/lib/organizations';
 import { isPrimaryOrganization } from '@/lib/tenant';
@@ -242,9 +244,7 @@ function resolveNearbyGoalPeriod(message: string, index: number, end: number): G
 }
 
 function parseGoalNumber(raw: string) {
-  if (raw.includes(',')) return Number(raw.replaceAll('.', '').replace(',', '.'));
-  if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) return Number(raw.replaceAll('.', ''));
-  return Number(raw);
+  return parseMoney(raw) ?? Number(raw.replaceAll('.', '').replace(',', '.'));
 }
 
 function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
@@ -294,7 +294,7 @@ function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
     const updateNote = result.status === 'created'
       ? ' Abordagens seguem o limite diário de prospecção.'
       : ' Recalculei os indicadores com os dados disponíveis e apliquei as correções informadas.';
-    return `${name}: ${savedLabel} ${result.metricsSaved} campo(s) na área Metas${targets.length ? ` — ${targets.join(' · ')}` : ''}.${updateNote}${projectionNote}${estimateNote}${custom}${evidenceNote}`;
+    return `${name}: ${savedLabel} ${plural(result.metricsSaved, 'campo', 'campos')} na área Metas${targets.length ? ` — ${targets.join(' · ')}` : ''}.${updateNote}${projectionNote}${estimateNote}${custom}${evidenceNote}`;
   });
   return periods.join(' ');
 }
@@ -425,7 +425,7 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
     wins: report.conversion.wins,
     conversionPercent: report.conversion.rateSource === 'reported'
       ? report.conversion.reportedRate ?? null
-      : Number((report.conversion.rate * 100).toFixed(1)),
+      : Number(report.goalActuals.conversionRate.toFixed(1)),
     interests: report.goalActuals.interests,
     meetings: report.goalActuals.meetings,
     proposalsSent: report.goalActuals.proposalsSent,
@@ -594,7 +594,7 @@ function buildLocalReply(message: string, input: {
   const state = !input.researchAvailable
     ? `Não consegui consultar o status da pesquisa de hoje (${today}); tente novamente em instantes.`
     : input.research
-    ? `A pesquisa de hoje (${today}) está ${researchStatusLabel(input.research.status)} e registrou ${input.research.candidateCount} candidata(s).`
+    ? `A pesquisa de hoje (${today}) está ${researchStatusLabel(input.research.status)} e registrou ${plural(input.research.candidateCount, 'candidata', 'candidatas')}.`
     : input.automation?.paused
       ? 'A automação de pesquisa está pausada para a equipe.'
       : input.automation?.enabled === false

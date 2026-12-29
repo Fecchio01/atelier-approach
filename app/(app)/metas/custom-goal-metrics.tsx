@@ -8,6 +8,8 @@ import {
   getCustomGoalCurrent, getCustomGoalGroup, getCustomGoalIcon, inferCustomGoalGroup,
   type CustomGoalGroup, type CustomGoalIcon, type CustomGoalMetric, type CustomGoalSource
 } from '@/lib/custom-goals';
+import { MoneyInput } from '@/components/money-input';
+import { isMoneyEntry } from '@/lib/company-fields';
 import type { GoalMetricActuals } from '@/lib/metrics';
 
 function formatValue(value: number, unit?: string) {
@@ -42,7 +44,9 @@ export function CustomGoalMetricRow({
   const icon = getCustomGoalIcon(goal);
   const group = getCustomGoalGroup(goal);
   const source = goal.source ?? 'manual';
-  const current = getCustomGoalCurrent(goal, actuals) + importedCurrent;
+  // Team totals already include imported results; only a manual value needs them added.
+  const imported = source === 'manual' ? importedCurrent : 0;
+  const current = getCustomGoalCurrent(goal, actuals) + imported;
   const targetValid = Number.isFinite(goal.target) && goal.target >= 0;
   const currentValid = Number.isFinite(current) && current >= 0;
   const percent = targetValid && currentValid
@@ -86,7 +90,7 @@ export function CustomGoalMetricRow({
           <span className="shrink-0 text-xs font-normal text-white/35">/</span>
           <span className="truncate text-white/65">{formatValue(goal.target, goal.unit)}</span>
         </p>
-        <span className="mt-1 block truncate text-[10px] text-white/45">{importedCurrent > 0 ? 'CRM / progresso · inclui resultado do PDF' : source === 'manual' ? 'Progresso manual' : `CRM · ${customGoalSourceLabels[source]}`}</span>
+        <span className="mt-1 block truncate text-[10px] text-white/45">{imported > 0 ? 'CRM / progresso · inclui resultado do PDF' : source === 'manual' ? 'Progresso manual' : `CRM · ${customGoalSourceLabels[source]}`}</span>
       </div>
 
       <div className="flex min-w-0 items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#1b2328] py-1.5 pl-2.5 pr-1 focus-within:border-[var(--atelier-green)]/50">
@@ -142,11 +146,11 @@ export function CustomGoalMetricRow({
           <div className="grid grid-cols-2 gap-2">
             <label className="grid min-w-0 gap-1 text-[11px] text-white/45">
               Meta
-              <input aria-label={`Meta do indicador ${index + 1}`} disabled={disabled} type="number" inputMode="decimal" min="0" step="any" value={targetValid ? goal.target : ''} onChange={(event) => updateGoal({ target: event.target.value === '' ? Number.NaN : Number(event.target.value) })} className="goal-target-number h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50 disabled:opacity-55" />
+              {isMoneyEntry(null, goal.unit) ? <MoneyInput aria-label={`Meta do indicador ${index + 1}`} disabled={disabled} value={targetValid ? goal.target : Number.NaN} onValue={(target) => updateGoal({ target })} className="goal-target-number h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50 disabled:opacity-55" /> : <input aria-label={`Meta do indicador ${index + 1}`} disabled={disabled} type="number" inputMode="decimal" min="0" step="any" value={targetValid ? goal.target : ''} onChange={(event) => updateGoal({ target: event.target.value === '' ? Number.NaN : Number(event.target.value) })} className="goal-target-number h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50 disabled:opacity-55" />}
             </label>
             <label className="grid min-w-0 gap-1 text-[11px] text-white/45">
               Progresso
-              <input aria-label={`Progresso do indicador ${index + 1}`} type="number" inputMode="decimal" min="0" step="any" disabled={disabled || source !== 'manual'} value={currentValid ? current : ''} onChange={(event) => updateGoal({ current: event.target.value === '' ? Number.NaN : Number(event.target.value) })} className="goal-target-number h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50 disabled:text-white/45" />
+              {isMoneyEntry(null, goal.unit) ? <MoneyInput aria-label={`Progresso do indicador ${index + 1}`} disabled={disabled || source !== 'manual'} value={currentValid ? current : Number.NaN} onValue={(value) => updateGoal({ current: value })} className="goal-target-number h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50 disabled:text-white/45" /> : <input aria-label={`Progresso do indicador ${index + 1}`} type="number" inputMode="decimal" min="0" step="any" disabled={disabled || source !== 'manual'} value={currentValid ? current : ''} onChange={(event) => updateGoal({ current: event.target.value === '' ? Number.NaN : Number(event.target.value) })} className="goal-target-number h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50 disabled:text-white/45" />}
             </label>
           </div>
         </div>

@@ -41,6 +41,9 @@ import { GET } from '../../app/api/search/route';
 import { prisma } from '../../lib/db';
 import type { ExternalBusiness } from '../../lib/osm';
 
+// Pages are served by the stubbed fetch; the address rules have their own tests in safe-fetch.
+vi.mock('../../lib/safe-fetch', () => ({ safeFetch: (url: string) => fetch(url, { redirect: 'manual' }) }));
+
 const DEFAULT_BOUNDS = { west: -44.2, south: -22.6, east: -44, north: -22.4 };
 const FIRST_AREA = { ...DEFAULT_BOUNDS, depth: 0 };
 const SECOND_AREA = { west: -44.4, south: -22.8, east: -44.2, north: -22.6, depth: 0 };

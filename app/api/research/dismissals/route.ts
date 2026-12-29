@@ -5,9 +5,10 @@ import { prisma } from '@/lib/db';
 // clients typed in by hand.
 const RESULT_ID = /^(?:(?:overture|fsq|apify)\/\S.{0,199}|(?:node|way|relation)\/\d{1,200}|manual:[0-9a-f-]{36})$/;
 
-type DismissalBody = {
-  osmId?: unknown;
-};
+type DismissalBody = Partial<Record<'osmId' | 'name' | 'phone' | 'address', unknown>>;
+
+// Kept so the same company is recognised when another source lists it.
+const IDENTITY_FIELDS = [['name', 180], ['phone', 64], ['address', 500]] as const;
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -25,10 +26,14 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Identificador da empresa inválido.' }, { status: 400 });
   }
 
+  const identity = Object.fromEntries(IDENTITY_FIELDS.flatMap(([field, length]) => {
+    const value = body[field];
+    return typeof value === 'string' && value.trim() ? [[field, value.trim().slice(0, length)]] : [];
+  }));
   await prisma.researchDismissal.upsert({
     where: { ownerId_osmId: { ownerId: user.id, osmId } },
-    create: { ownerId: user.id, osmId },
-    update: {}
+    create: { ownerId: user.id, osmId, ...identity },
+    update: identity
   });
 
   return new Response(null, { status: 204 });

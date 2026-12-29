@@ -51,7 +51,7 @@ export type CrmLead = {
 /** Won deals are clients, listed in their own tab. */
 const boardStages = mainFunnelStages.filter((stage) => stage !== 'WON');
 
-export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId, expectedClients = 0 }: { leads: CrmLead[]; focusedLeadId?: string; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null; expectedClients?: number }) {
+export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId, canDelete = true, expectedClients = 0 }: { leads: CrmLead[]; focusedLeadId?: string; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; expectedClients?: number }) {
   const router = useRouter();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(focusedLeadId ?? null);
   const [stageOverrides, setStageOverrides] = useState<Record<string, LeadStage>>({});
@@ -282,7 +282,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     <section className="mt-9 border-t border-red-300/[0.12] pt-6" aria-label="Lixeira">
       {trashedLeads.length ? <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-white/45">{trashedLeads.length} {trashedLeads.length === 1 ? 'empresa na lixeira' : 'empresas na lixeira'}</p>
-        <button type="button" onClick={() => { setEmptyTrashError(null); setConfirmingTrash(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-300/35 px-3 text-xs font-semibold text-red-100 hover:bg-red-300/[0.07] active:scale-[0.98]"><TrashIcon size={16} aria-hidden="true" />Esvaziar lixeira</button>
+        {canDelete ? <button type="button" onClick={() => { setEmptyTrashError(null); setConfirmingTrash(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-300/35 px-3 text-xs font-semibold text-red-100 hover:bg-red-300/[0.07] active:scale-[0.98]"><TrashIcon size={16} aria-hidden="true" />Esvaziar lixeira</button> : null}
       </div> : null}
       {emptyTrashNotice ? <p role="status" className="mb-3 text-sm text-white/70">{emptyTrashNotice}</p> : null}
       {renderColumn('DISCARDED', 'Lixeira', 'Empresas descartadas ficam guardadas aqui, com o histórico preservado, sem voltar para a pesquisa.')}
@@ -315,7 +315,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
         setSelectedLeadId(null);
       }
       router.refresh();
-    }} members={members} currentMemberId={currentMemberId} /> : null}</AnimatePresence>
+    }} members={members} currentMemberId={currentMemberId} canDelete={canDelete} /> : null}</AnimatePresence>
   </>;
 }
 

@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -30,9 +31,11 @@ import { DashboardSharedSync } from '@/components/dashboard-shared-sync';
 import { getCurrentOrganization } from '@/lib/organizations';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { canManage } from '@/lib/roles';
 import { getDailyReportForDate } from '@/lib/daily-reports';
 import { getMemberProfiles } from '@/lib/member-profile';
 import { getDashboardTrend } from '@/lib/dashboard-trend';
+import { loadApproaches } from '@/lib/approach-loader';
 import { getDashboardMetrics, getTeamGoalProgress, getTeamGoalTargets, type MetricLead } from '@/lib/metrics';
 import { getDashboardLifecycleWarnings } from '@/lib/dashboard-lifecycle-warnings';
 import { getDashboardPendingActions } from '@/lib/dashboard-pending-actions';
@@ -63,21 +66,20 @@ function Result({ label, value }: { label: string; value: string | number }) {
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
   const params = await searchParams;
   // The original company keeps its name even if this lookup fails.
   const companyName = (await getCurrentOrganization().catch(() => null))?.name ?? 'Arvello';
   const period: Period = params.period === 'day' || params.period === 'month' ? params.period : 'week';
   const now = new Date();
   const today = getLocalDayWindow(now);
-  const fetchWindow = getDashboardDataFetchWindow(now);
   const pendingActionsCutoff = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   const meetingReminderCutoff = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   await processCrmLifecycleForPageRequest(undefined, now);
-  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates, recentFollowUpDates] = await Promise.all([
-    getCurrentUser(),
+  // Saved cycles define what has to be read, however long they are.
+  const [settings, goals] = await Promise.all([
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
-    getMemberProfiles(),
-    getDailyReportForDate(now),
     prisma.goal.findMany({
     where: {
       ownerId: teamOwnerId,
@@ -88,16 +90,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     },
     select: {
       periodKind: true, periodStart: true, periodEnd: true,
-      approachesTarget: true, interestsTarget: true, meetingsTarget: true,
+      approachesTarget: true, interestsTarget: true, meetingsTarget: true, proposalsSentTarget: true,
       salesTarget: true, revenueTarget: true, mrrTarget: true,
       followUpsCompletedTarget: true, conversionRateTarget: true
     },
     orderBy: { periodStart: 'desc' }
-    }),
+    })
+  ]);
+  const monthlyStartDay = settings?.monthlyStartDay ?? 1;
+  const weeklyGoal = goals.find((goal) => goal.periodKind === 'WEEKLY' && goal.periodStart <= now && goal.periodEnd > now);
+  const weeklyPeriod: GoalPeriodWindow = weeklyGoal
+    ? { kind: 'WEEKLY', start: weeklyGoal.periodStart, end: weeklyGoal.periodEnd }
+    : getGoalPeriodWindow('WEEKLY', now, monthlyStartDay);
+  const monthlyGoal = goals.find((goal) => goal.periodKind === 'MONTHLY' && goal.periodStart <= now && goal.periodEnd > now);
+  const monthlyPeriod: GoalPeriodWindow = monthlyGoal
+    ? { kind: 'MONTHLY', start: monthlyGoal.periodStart, end: monthlyGoal.periodEnd }
+    : getGoalPeriodWindow('MONTHLY', now, monthlyStartDay);
+  const fetchWindow = getDashboardDataFetchWindow(now, [weeklyPeriod, monthlyPeriod]);
+  const [profiles, dailyReport, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates, recentFollowUpDates] = await Promise.all([
+    getMemberProfiles(),
+    getDailyReportForDate(now),
     prisma.lead.findMany({ select: {
-      id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true, syncedAt: true,
-      _count: { select: { saleEvents: true } },
-      prospectCandidate: { select: { feedback: { select: { outcome: true, updatedById: true, updatedAt: true } } } }
+      id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true,
+      _count: { select: { saleEvents: true } }
     } }),
     prisma.activity.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, type: true, createdAt: true, note: true }, orderBy: { createdAt: 'asc' } }),
     prisma.stageHistory.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, fromStage: true, toStage: true, createdAt: true } }),
@@ -138,15 +153,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     })
   ]);
 
-  const monthlyStartDay = settings?.monthlyStartDay ?? 1;
-  const weeklyGoal = goals.find((goal) => goal.periodKind === 'WEEKLY' && goal.periodStart <= now && goal.periodEnd > now);
-  const weeklyPeriod: GoalPeriodWindow = weeklyGoal
-    ? { kind: 'WEEKLY', start: weeklyGoal.periodStart, end: weeklyGoal.periodEnd }
-    : getGoalPeriodWindow('WEEKLY', now, monthlyStartDay);
-  const monthlyGoal = goals.find((goal) => goal.periodKind === 'MONTHLY' && goal.periodStart <= now && goal.periodEnd > now);
-  const monthlyPeriod: GoalPeriodWindow = monthlyGoal
-    ? { kind: 'MONTHLY', start: monthlyGoal.periodStart, end: monthlyGoal.periodEnd }
-    : getGoalPeriodWindow('MONTHLY', now, monthlyStartDay);
   const rangeOf = (value: Period) => ({ ...selectDashboardWindow(value, now, weeklyPeriod, monthlyPeriod), now });
   const dayRange = rangeOf('day');
   const [dayImports, weeklyImports, monthlyImports] = await Promise.all([
@@ -161,6 +167,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const saleEventsInPeriods = saleEvents.filter(({ occurredAt }) => occurredAt >= dataFrom && occurredAt < dataTo);
   const completedFollowUpsInPeriods = followUps.filter((followUp) => followUp.state !== 'COMPLETED' || Boolean(followUp.completedAt && followUp.completedAt >= dataFrom && followUp.completedAt < dataTo));
 
+  const approaches = await loadApproaches({ from: dataFrom, to: dataTo });
   const byLead = <T extends { leadId: string }>(rows: T[]) => {
     const result = new Map<string, T[]>();
     for (const row of rows) result.set(row.leadId, [...(result.get(row.leadId) ?? []), row]);
@@ -169,16 +176,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const activitiesByLead = byLead(activitiesInPeriods);
   const historyByLead = byLead(stageHistoryInPeriods);
   const salesByLead = byLead(saleEventsInPeriods);
+  const approachesByLead = byLead(approaches);
   const followUpsByLead = byLead([...completedFollowUpsInPeriods, ...upcomingFollowUps]);
   const metricLeads: MetricLead[] = leads.map((lead) => ({
     ...lead,
     hasSaleHistory: lead._count?.saleEvents > 0,
-    candidatePromotion: lead.prospectCandidate?.feedback ? {
-      outcome: lead.prospectCandidate.feedback.outcome,
-      actorId: lead.prospectCandidate.feedback.updatedById,
-      updatedAt: lead.prospectCandidate.feedback.updatedAt,
-      leadSyncedAt: lead.syncedAt
-    } : null,
+    approaches: approachesByLead.get(lead.id) ?? [],
     activities: (activitiesByLead.get(lead.id) ?? []).map(({ actorId, type, createdAt, note }) => ({ actorId, type, createdAt, note })),
     stageHistory: historyByLead.get(lead.id) ?? [],
     saleEvents: salesByLead.get(lead.id) ?? [],
@@ -194,7 +197,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const weeklyProgress = getTeamGoalProgress(weeklyMetrics.goalActuals, getTeamGoalTargets(weeklyGoal));
   const monthlyProgress = getTeamGoalProgress(monthlyMetrics.goalActuals, getTeamGoalTargets(monthlyGoal));
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
-  if (user) names.set(user.id, user.name || user.id);
+  names.set(user.id, user.name || user.id);
   const nameFor = (id: string) => names.get(id) ?? id;
   const dashboardActions = getDashboardPendingActions(actionLeads, now);
   const funnelItem = (stage: (typeof mainFunnelStages)[number] | (typeof auxiliaryFunnelStages)[number]) => ({
@@ -247,7 +250,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     </header>
 
     <div className="mt-5">
-      <DailyCloseControl initiallyClosed={Boolean(dailyReport)} reportHref={`/relatorios?period=day&date=${dailyDate}`} />
+      <DailyCloseControl initiallyClosed={Boolean(dailyReport)} reportHref={`/relatorios?period=day&date=${dailyDate}`} canReopen={canManage(user)} />
     </div>
 
     <div className="mt-5">
@@ -367,7 +370,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <DashboardMotionSection className="flex min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
         <div className="flex items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><UserIcon size={19} weight="regular" aria-hidden="true" /></span>
-          <div><h2 className="text-base font-semibold tracking-tight">Meu desempenho</h2><p className="mt-1 text-xs text-white/50">{user?.name ?? 'Membro'} · {byPeriod((view) => view.periodLabel.toLowerCase())}</p></div>
+          <div><h2 className="text-base font-semibold tracking-tight">Meu desempenho</h2><p className="mt-1 text-xs text-white/50">{user.name ?? 'Membro'} · {byPeriod((view) => view.periodLabel.toLowerCase())}</p></div>
         </div>
         {byPeriod((view) => <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 text-left">
           <Result label="Abordagens" value={view.mine.approaches} />

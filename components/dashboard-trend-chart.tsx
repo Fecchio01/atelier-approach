@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/labels';
 import { motion, useReducedMotion } from 'motion/react';
 import { useRef, useState, type PointerEvent } from 'react';
 import { getDashboardTrendPointIndex, getDashboardTrendPointX, type DashboardTrendPoint } from '@/lib/dashboard-trend';
@@ -61,7 +62,7 @@ export function DashboardTrendChart({ data, periodLabel }: DashboardTrendChartPr
         <p className="mt-1 text-xs text-white/50">Abordagens e interesses · {periodLabel.toLowerCase()}.</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs" aria-label="Totais do gráfico">
-        <span className="font-semibold tabular-nums text-[var(--atelier-green)]">{approaches} abordagens</span>
+        <span className="font-semibold tabular-nums text-[var(--atelier-green)]">{plural(approaches, 'abordagem', 'abordagens')}</span>
         <span className="font-semibold tabular-nums text-white/80">{interests} interesses</span>
       </div>
     </div>
@@ -74,7 +75,7 @@ export function DashboardTrendChart({ data, periodLabel }: DashboardTrendChartPr
 
     <p className="mt-2 min-h-4 text-[11px] text-white/45" aria-live="polite">
       {hoveredPointIndex !== null && highlightedPoint
-        ? `${highlightedPoint.label}: ${highlightedPoint.approaches} abordagens · ${highlightedPoint.interests} interesses`
+        ? `${highlightedPoint.label}: ${plural(highlightedPoint.approaches, 'abordagem', 'abordagens')} · ${plural(highlightedPoint.interests, 'interesse', 'interesses')}`
         : 'Passe o cursor pelo gráfico para traçar os resultados.'}
     </p>
 
@@ -98,14 +99,14 @@ export function DashboardTrendChart({ data, periodLabel }: DashboardTrendChartPr
           {interestSegments.map(({ start, end, index }) => <motion.path {...lineMotionProps} key={`interest-segment-${index}`} initial={false} animate={{ pathLength: !prefersReducedMotion && index <= lastRevealedSegment ? 1 : 0 }} transition={lineTransition} d={`M ${start.x} ${start.y} L ${end.x} ${end.y}`} fill="none" stroke="#f4f5f5" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-testid={`dashboard-interests-segment-${index}`} />)}
           {approachSegments.map(({ start, end, index }) => <motion.path {...lineMotionProps} key={`approach-segment-${index}`} initial={false} animate={{ pathLength: !prefersReducedMotion && index <= lastRevealedSegment ? 1 : 0 }} transition={lineTransition} d={`M ${start.x} ${start.y} L ${end.x} ${end.y}`} fill="none" stroke="var(--atelier-green)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-testid={`dashboard-approaches-segment-${index}`} />)}
           {interestPoints.map((point, index) => <motion.circle {...pointMotionProps} animate={{ scale: !prefersReducedMotion && index === hoveredPointIndex ? 1.35 : 1 }} key={`interest-${point.label}`} cx={point.x} cy={point.y} r="4.5" fill="#f4f5f5" stroke="var(--atelier-surface)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" data-testid={`dashboard-interests-point-${index}`}><title>{`${point.label}: ${point.value} interesses`}</title></motion.circle>)}
-          {approachPoints.map((point, index) => <motion.circle {...pointMotionProps} animate={{ scale: !prefersReducedMotion && index === hoveredPointIndex ? 1.7 : 1 }} key={`approach-${point.label}`} cx={point.x} cy={point.y} r="2.5" fill="var(--atelier-green)" stroke="var(--atelier-surface)" strokeWidth="1" vectorEffect="non-scaling-stroke"><title>{`${point.label}: ${point.value} abordagens`}</title></motion.circle>)}
+          {approachPoints.map((point, index) => <motion.circle {...pointMotionProps} animate={{ scale: !prefersReducedMotion && index === hoveredPointIndex ? 1.7 : 1 }} key={`approach-${point.label}`} cx={point.x} cy={point.y} r="2.5" fill="var(--atelier-green)" stroke="var(--atelier-surface)" strokeWidth="1" vectorEffect="non-scaling-stroke"><title>{`${point.label}: ${plural(point.value, 'abordagem', 'abordagens')}`}</title></motion.circle>)}
         </svg>
       </div>
       <div className="ml-9 mt-2 grid gap-1 text-center text-[10px] text-white/50 sm:ml-11 sm:text-xs" style={{ gridTemplateColumns: `repeat(${Math.max(data.length, 1)}, minmax(0, 1fr))` }} aria-hidden="true">
         {data.map((point) => <span className="truncate" key={point.label}>{point.label}</span>)}
       </div>
       <ul className="sr-only" aria-label="Dados do gráfico">
-        {data.map((point) => <li key={point.label}>{point.label}: {point.approaches} abordagens e {point.interests} interesses</li>)}
+        {data.map((point) => <li key={point.label}>{point.label}: {plural(point.approaches, 'abordagem', 'abordagens')} e {plural(point.interests, 'interesse', 'interesses')}</li>)}
       </ul>
       {approaches + interests === 0 ? <figcaption className="mt-3 text-center text-xs text-white/40">Nenhuma movimentação registrada neste período.</figcaption> : null}
     </figure>

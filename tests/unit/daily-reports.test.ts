@@ -136,12 +136,14 @@ describe('daily report snapshots', () => {
     expect(builder).toBeTypeOf('function');
     if (!builder) return;
 
-    const lead = await prisma.lead.create({ data: { osmId: 'daily-boundary', name: 'Oficina Horizonte' } });
+    // One company per contact: only a company's first contact is an approach.
+    const company = (suffix: string) => prisma.lead.create({ data: { osmId: `daily-boundary${suffix}`, name: 'Oficina Horizonte' } });
+    const [lead, atStart, atClose, afterClose] = await Promise.all(['', '-start', '-close', '-after'].map(company));
     await prisma.activity.createMany({ data: [
       { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'WHATSAPP', note: 'Antes da abertura local.', createdAt: new Date('2026-09-29T02:59:59.999Z') },
-      { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'WHATSAPP', note: 'No início do dia local.', createdAt: new Date('2026-09-29T03:00:00.000Z') },
-      { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'PHONE', note: 'No instante de fechar.', createdAt: new Date('2026-09-29T13:00:00.000Z') },
-      { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'EMAIL', note: 'Depois do fechamento.', createdAt: new Date('2026-09-29T13:00:00.001Z') }
+      { leadId: atStart.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'WHATSAPP', note: 'No início do dia local.', createdAt: new Date('2026-09-29T03:00:00.000Z') },
+      { leadId: atClose.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'PHONE', note: 'No instante de fechar.', createdAt: new Date('2026-09-29T13:00:00.000Z') },
+      { leadId: afterClose.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'EMAIL', note: 'Depois do fechamento.', createdAt: new Date('2026-09-29T13:00:00.001Z') }
     ] });
     await prisma.stageHistory.create({
       data: { leadId: lead.id, actorId: 'daily-report-member', toStage: 'QUALIFIED', createdAt: new Date('2026-09-29T12:00:00.000Z') }

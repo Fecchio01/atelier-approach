@@ -1,13 +1,16 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 
+import { requestOrigin } from '@/lib/attempt-limit';
 import { signIn } from '@/lib/auth';
 import { registerMember, type SignupError } from '@/lib/signup';
 
 const messages: Record<SignupError, string> = {
   invalid: 'Preencha nome, e-mail válido e uma senha com pelo menos 8 caracteres.',
   email: 'Esse e-mail já tem uma conta. Entre com ele ou use outro.',
-  invite: 'Este link de convite não vale mais. Peça um novo.'
+  invite: 'Este link de convite não vale mais. Peça um novo.',
+  limit: 'Muitos cadastros em pouco tempo. Aguarde uma hora e tente de novo.'
 };
 
 const field = 'mt-2 block min-h-12 w-full rounded-xl border border-white/15 bg-[var(--atelier-surface-raised)] px-4 text-base text-white outline-none placeholder:text-white/25 focus:border-[var(--atelier-green)]';
@@ -15,7 +18,7 @@ const field = 'mt-2 block min-h-12 w-full rounded-xl border border-white/15 bg-[
 export function SignupForm({ inviteToken, error, submitLabel }: { inviteToken?: string; error?: string; submitLabel: string }) {
   async function register(formData: FormData) {
     'use server';
-    const result = await registerMember(Object.fromEntries(formData), inviteToken);
+    const result = await registerMember(Object.fromEntries(formData), inviteToken, requestOrigin(await headers()));
     if (result.error) redirect(`${inviteToken ? `/convite/${encodeURIComponent(inviteToken)}` : '/cadastro'}?error=${result.error}`);
     await signIn('credentials', { email: result.email, password: result.password, redirectTo: '/' });
   }

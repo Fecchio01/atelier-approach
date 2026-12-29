@@ -1,3 +1,4 @@
+import { plural } from '@/lib/labels';
 import { createGoogle } from '@ai-sdk/google';
 import type { Prisma } from '@prisma/client';
 import { generateText, Output } from 'ai';
@@ -10,7 +11,7 @@ import { prisma } from '@/lib/db';
 import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, AUTONOMOUS_PROSPECTING_NICHE_SUGGESTIONS, chooseDailyProspectingTarget, getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { dailyKeyPrefix, formatNicheEntry, preferredCity } from '@/lib/research/daily-plan';
 import { MAX_UNDO_STEPS, parsePreferences, type HistoryEntry, type SettingsSnapshot } from '@/lib/research/preferences';
-import { resolveProspectSearchPlan } from '@/lib/research/search-service';
+import { planCampaignAreas } from '@/lib/research/campaign-plan';
 
 const MAX_NICHES = 5;
 const MAX_PLANNED_PER_DAY = 40;
@@ -124,7 +125,7 @@ function describeSettings(settings: SettingsSnapshot) {
     `Nichos: ${niches}. Limite por dia: ${settings.prospectingDailyLimit}.`,
     `Cidades: ${settings.cities.length ? settings.cities.map(({ city, state }) => `${city}/${state}`).join(', ') : 'todo o Brasil'}.`,
     `Exigências: ${settings.require.length ? settings.require.map((item) => requirementLabels[item]).join(', ') : 'nenhuma além do filtro de qualidade'}.`,
-    `Fechamento do dia: ${settings.dailyCloseTime ?? 'meia-noite'}. Follow-up: ${settings.followUpDelayDays} dia(s).`
+    `Fechamento do dia: ${settings.dailyCloseTime ?? 'meia-noite'}. Follow-up: ${plural(settings.followUpDelayDays, 'dia', 'dias')}.`
   ].join(' ');
 }
 
@@ -187,7 +188,7 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
       replies.push(action.enabled ? 'Pausei toda a automação.' : 'Reativei a automação.');
     } else if (action.type === 'SET_DAILY_LIMIT' && action.limit !== undefined) {
       next.prospectingDailyLimit = action.limit;
-      replies.push(`A pesquisa automática passa a buscar ${action.limit} empresas por dia.`);
+      replies.push(`A pesquisa automática passa a buscar ${plural(action.limit, 'empresa', 'empresas')} por dia.`);
     } else if (action.type === 'SET_ROUTINE_NICHES' && action.items) {
       next.prospectingNiches = action.items.map((item) => formatNicheEntry(item.niche, item.count));
       replies.push(action.items.length
@@ -201,12 +202,12 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
       replies.push(action.require.length ? `Só vou trazer empresas com ${action.require.map((item) => requirementLabels[item]).join(' e ')}.` : 'Removi as exigências de contato.');
     } else if (action.type === 'SET_FOLLOW_UP_DAYS' && action.days !== undefined) {
       next.followUpDelayDays = action.days;
-      replies.push(`O follow-up passa a ser em ${action.days} dia(s).`);
+      replies.push(`O follow-up passa a ser em ${plural(action.days, 'dia', 'dias')}.`);
     } else if (action.type === 'PLAN_RESEARCH' && action.items?.length) {
       plans.push(action);
     } else if (action.type === 'CANCEL_PLANNED') {
       const count = await cancelPlanned(action.date ? { idempotencyKey: { startsWith: `${dailyKeyPrefix(action.date)}:plan-` } } : { idempotencyKey: { startsWith: 'autonomous:' } }, now);
-      replies.push(count ? `Cancelei ${count} pesquisa(s) pedida(s) no chat.` : 'Não há pesquisa pedida no chat para cancelar.');
+      replies.push(count ? `Cancelei ${plural(count, 'pesquisa pedida', 'pesquisas pedidas')} no chat.` : 'Não há pesquisa pedida no chat para cancelar.');
     } else if (action.type === 'UNDO') {
       const last = history.at(-1);
       if (!last) {
@@ -219,7 +220,7 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
       const count = last.plannedIds.length ? await cancelPlanned({ id: { in: last.plannedIds } }, now) : 0;
       restored = true;
       show = true;
-      replies.push(`Desfiz a última mudança${count ? ` e cancelei ${count} pesquisa(s)` : ''}.`);
+      replies.push(`Desfiz a última mudança${count ? ` e cancelei ${plural(count, 'pesquisa', 'pesquisas')}` : ''}.`);
     } else if (action.type === 'SHOW_SETTINGS') {
       show = true;
     } else if (action.type === 'UNSUPPORTED') {
@@ -273,8 +274,7 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
     const asked = item.city && item.state ? { city: item.city, region: `${item.city}, ${item.state.toUpperCase()}` } : preferredCity(date, current.cities);
     const { city, region } = asked ?? fallback;
     try {
-      const plan = await resolveProspectSearchPlan({ region, city, maxAreas: 8 });
-      if (!plan.areas.length) throw new Error('empty plan');
+      const plan = await planCampaignAreas({ niche: item.niche, region, city, maxAreas: 8 });
       const campaign = await prisma.researchCampaign.create({
         data: {
           ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID,

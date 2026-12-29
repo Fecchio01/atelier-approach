@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { saveCompanyAction } from '@/app/(app)/configuracoes/actions';
-import { formatMoneyField, parseCities, parseList, parseMoney } from '@/lib/company-fields';
+import { formatMoneyField, isUnreadableMoney, parseCities, parseList, parseMoney } from '@/lib/company-fields';
 import type { CompanyFormValues } from '@/lib/company-values';
 
 const field = 'mt-2 block min-h-11 w-full min-w-0 rounded-lg border border-white/15 bg-[var(--atelier-surface-raised)] px-4 text-base text-white outline-none placeholder:text-white/25 focus:border-[var(--atelier-green)] sm:text-sm';
@@ -35,6 +35,7 @@ export function CompanyForm({ values, onlyNumbers = false }: { values: CompanyFo
       existingClients: form.clients.trim() ? Math.round(Number(form.clients)) : null
     };
     const cities = parseCities(form.cities);
+    if (isUnreadableMoney(form.capital) || isUnreadableMoney(form.profit)) return setResult({ ok: false, message: 'Não entendi o valor. Escreva assim: 1.500,50.' });
     if (!onlyNumbers && cities.includes(null)) return setResult({ ok: false, message: 'Use uma cidade por linha, assim: Niterói - RJ.' });
     setSaving(true);
     const response = await saveCompanyAction(onlyNumbers ? numbers : {

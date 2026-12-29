@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   campaign: { current: {} as Record<string, any> }, saved: [] as Array<Record<string, any>>,
   fsq: vi.fn(), apifyStart: vi.fn(), apifyGet: vi.fn(), apifyEnabled: { current: true }
 }));
+vi.mock('../../lib/paid-search', () => ({ takePaidSearch: async () => true }));
 vi.mock('workflow', () => ({ sleep: async () => {} }));
 vi.mock('../../lib/organization-of', () => ({ organizationOfCampaign: async () => 'other' }));
 vi.mock('../../lib/db', () => {

@@ -62,6 +62,16 @@ describe('research dismissal route', () => {
     });
   });
 
+  test('keeps what identifies the company in another source', async () => {
+    const identity = { name: 'Barbearia do Porto', phone: '(21) 98000-1000', address: 'Rua das Flores, 100' };
+    await POST(request(JSON.stringify({ osmId: 'fsq/abc', ...identity, category: 'x' })));
+    expect(mocks.upsert).toHaveBeenCalledWith({
+      where: { ownerId_osmId: { ownerId: 'member-1', osmId: 'fsq/abc' } },
+      create: { ownerId: 'member-1', osmId: 'fsq/abc', ...identity },
+      update: identity
+    });
+  });
+
   test('uses the authenticated owner and ignores an owner supplied in JSON', async () => {
     const response = await POST(request(JSON.stringify({ osmId: 'overture/abc', ownerId: 'attacker' })));
 

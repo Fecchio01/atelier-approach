@@ -630,13 +630,19 @@ model ResearchSearchSession {
 }
 
 model ResearchDismissal {
+  organizationId String @default("arvello")
   id        String   @id @default(cuid())
   ownerId   String
   osmId     String
+  /// What identifies the same company when another source lists it.
+  name      String?
+  phone     String?
+  address   String?
   createdAt DateTime @default(now())
 
   @@unique([ownerId, osmId])
   @@index([ownerId])
+  @@index([organizationId])
 }
 
 model ResearchCampaign {
@@ -835,4 +841,23 @@ model Organization {
   onboardedAt     DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+}
+
+/// Attempts at something guessable (password, sign-up). The key is a keyed hash: no e-mail or address is stored.
+model AttemptLimit {
+  key       String   @id
+  attempts  Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// Paid lookups a company made on a day.
+model PaidSearchUsage {
+  organizationId String @default("arvello")
+  day            String
+  bucket         String
+  count          Int    @default(0)
+
+  @@id([organizationId, day, bucket])
 }

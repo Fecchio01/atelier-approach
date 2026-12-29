@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 
 import type { CommercialServiceOption } from '@/lib/commercial-ui';
+import { toPlainMoney } from '@/lib/company-fields';
 import { parseServiceData } from '@/lib/service-sales';
 import { isValidFollowUpDelay, MAX_FOLLOW_UP_DELAY_DAYS } from '@/lib/follow-up-scheduling';
 
@@ -55,7 +56,7 @@ export function CommercialSettingsForm({ services: initialServices, followUpDela
 
   async function saveService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = parseServiceData({ name, price, billingType, scope, deliverables, restrictions });
+    const data = parseServiceData({ name, price: toPlainMoney(price), billingType, scope, deliverables, restrictions });
     if (!data) {
       setMessage(null);
       setError('Informe nome, preço não negativo com até duas casas decimais e tipo de cobrança válido.');
@@ -142,7 +143,7 @@ export function CommercialSettingsForm({ services: initialServices, followUpDela
             <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1.25fr)_minmax(8rem,.8fr)_minmax(9rem,1fr)]">
             <legend className="sr-only">{editingId ? 'Editar serviço' : 'Novo serviço'}</legend>
               <label className="grid min-w-0 gap-2 text-xs text-white/75">Nome<input ref={nameRef} required value={name} onChange={(event) => setName(event.target.value)} className={inputClass} /></label>
-              <label className="grid min-w-0 gap-2 text-xs text-white/75">Preço<input aria-label="Preço" aria-describedby="service-price-hint" type="number" required min="0" max="9999999999.99" step="0.01" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className={inputClass} /><span id="service-price-hint" className="sr-only">Em reais (R$). Para mensal, informe o valor por mês.</span></label>
+              <label className="grid min-w-0 gap-2 text-xs text-white/75">Preço<input aria-label="Preço" aria-describedby="service-price-hint" type="text" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className={inputClass} /><span id="service-price-hint" className="sr-only">Em reais (R$). Para mensal, informe o valor por mês.</span></label>
               <label className="grid min-w-0 gap-2 text-xs text-white/75">Cobrança<select value={billingType} onChange={(event) => setBillingType(event.target.value as CommercialServiceOption['billingType'])} className={inputClass}><option value="ONE_TIME">Cobrança única</option><option value="MONTHLY">Mensal</option></select></label>
             </fieldset>
             <fieldset disabled={busy} className="grid min-w-0 gap-3 md:grid-cols-3">
