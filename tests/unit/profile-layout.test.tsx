@@ -17,8 +17,11 @@ vi.mock('@/lib/db', () => ({ prisma: {
     { id: 'monthly', name: 'Plano mensal', price: '199.90', billingType: 'MONTHLY', isActive: true },
     { id: 'archived', name: 'Implantação antiga', price: '500.00', billingType: 'ONE_TIME', isActive: false }
   ]) },
-  crmSettings: { findUnique: vi.fn(async () => ({ followUpDelayDays: 3 })) }
+  crmSettings: { findUnique: vi.fn(async () => ({ followUpDelayDays: 3 })) },
+  agentAutomationSettings: { findUnique: vi.fn(async () => null) }
 } }));
+
+vi.mock('@/lib/company-values', () => ({ getCompanyFormValues: vi.fn(async () => null) }));
 
 import SettingsPage from '../../app/(app)/configuracoes/page';
 

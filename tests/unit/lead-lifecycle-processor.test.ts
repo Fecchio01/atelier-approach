@@ -198,16 +198,16 @@ describe('lead lifecycle processor without database', () => {
     expect(fixture.followUps).toHaveLength(0);
   });
 
-  test('preserves null/young discarded dates and purges only at seven days', async () => {
+  test('keeps every discarded lead, however old, so it can still be recovered', async () => {
     const fixture = makeDatabase({ leads: [
       { id: 'legacy-null', stage: 'DISCARDED', stageEnteredAt: at('2020-01-01T00:00:00Z'), postFollowUpAt: null, discardedAt: null },
       { id: 'young', stage: 'DISCARDED', stageEnteredAt: at('2026-09-04T10:00:01Z'), postFollowUpAt: null, discardedAt: at('2026-09-04T10:00:01Z') },
       { id: 'eligible', stage: 'DISCARDED', stageEnteredAt: at('2026-09-03T10:00:00Z'), postFollowUpAt: null, discardedAt: at('2026-09-03T10:00:00Z') }
     ] });
 
-    await expect(processLeadLifecycle(fixture.db, now)).resolves.toEqual({ movedToFollowUp: 0, discardedForInactivity: 0, permanentlyDeleted: 1 });
-    expect(fixture.deleted).toEqual(['eligible']);
-    expect(fixture.leads.map(({ id }) => id)).toEqual(['legacy-null', 'young']);
+    await expect(processLeadLifecycle(fixture.db, now)).resolves.toEqual({ movedToFollowUp: 0, discardedForInactivity: 0, permanentlyDeleted: 0 });
+    expect(fixture.deleted).toEqual([]);
+    expect(fixture.leads.map(({ id }) => id)).toEqual(['legacy-null', 'young', 'eligible']);
   });
 
   test('a manual stage move between selection and guarded write prevents stale processing', async () => {

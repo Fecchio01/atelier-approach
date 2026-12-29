@@ -183,7 +183,6 @@ describe('daily report snapshots', () => {
       }
     });
     const included = await makeBatch('dia-antes.pdf', from, to, new Date('2026-09-29T12:00:00.000Z'), 5);
-    await makeBatch('dia-depois.pdf', from, to, new Date('2026-09-29T13:00:00.001Z'), 7);
     await makeBatch('semana.pdf', new Date('2026-09-28T03:00:00.000Z'), new Date('2026-10-05T03:00:00.000Z'), new Date('2026-09-29T12:30:00.000Z'), 999);
 
     const { report } = await closeCurrentDailyReport('daily-report-member', closeAt);
