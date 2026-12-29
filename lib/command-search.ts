@@ -15,7 +15,7 @@ const actions: Action[] = [
   { id: 'research', label: 'Pesquisar empresas novas', keywords: 'pesquisa prospecção encontrar', href: '/pesquisa' },
   { id: 'darwin', label: 'Conversar com o Darwin', keywords: 'perguntar chat ajuda agente' },
   { id: 'invite', label: 'Convidar pessoa para a equipe', keywords: 'convite link vendedor gestor', href: '/equipe', managersOnly: true },
-  { id: 'import', label: 'Importar resultados', keywords: 'pdf planilha metas', href: '/metas', managersOnly: true },
+  { id: 'import', label: 'Importar resultados', keywords: 'pdf planilha metas relatórios', href: '/relatorios#importar', managersOnly: true },
   { id: 'signout', label: 'Sair da conta', keywords: 'encerrar sessão logout' }
 ];
 

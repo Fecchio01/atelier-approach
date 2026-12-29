@@ -43,3 +43,7 @@ describe('search shortcut', () => {
     expect(isSearchShortcut(press({ metaKey: true, target: { isContentEditable: true } as unknown as EventTarget }), true)).toBe(false);
   });
 });
+
+test('importing results opens the screen that has the importer', () => {
+  expect(actionsFor('OWNER').find(({ id }) => id === 'import')?.href).toBe('/relatorios#importar');
+});
