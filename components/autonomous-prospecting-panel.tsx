@@ -10,6 +10,7 @@ import { Menu, type MenuItem } from './ui/menu';
 import { Sheet } from './ui/sheet';
 import { useToast } from './ui/toast';
 import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
+import { getBusinessNicheLabel } from '@/lib/business-category';
 import { plural } from '@/lib/labels';
 import { isCampaignBatchReady } from '@/lib/research/campaign-batch';
 import { splitForApproach, whySuggested } from '@/lib/research/daily-list';
@@ -312,12 +313,12 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
 
   return <section aria-labelledby="darwin-title" className="space-y-section">
     <header data-testid="page-heading" className="flex items-center gap-3">
-      <DarwinCompanion mode={companionMode} size={88} />
+      <DarwinCompanion mode={companionMode} size={80} />
       <div className="min-w-0 flex-1">
         <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)]">Pesquisa diária</p>
         <h1 id="darwin-title" className="text-largetitle font-bold text-ink">Darwin</h1>
         <p className="text-headline font-semibold text-ink">{found} de {requested} empresas hoje</p>
-        <p role="status" className="text-body text-ink-3">{situation}</p>
+        <p role="status" className="text-caption text-ink-3 md:text-body">{situation}</p>
       </div>
       <Menu label="Opções da lista" items={[
         { label: busy ? 'Atualizando…' : 'Atualizar lista', onSelect: () => void refreshNow() },
@@ -337,24 +338,22 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
       </div>;
     })}
 
-    {short.map((campaign) => {
+    {short.length ? <ul className="divide-y divide-line rounded-card bg-surface-1">{short.map((campaign) => {
       const explanation = campaign.explanation!;
-      return <Card key={campaign.id} className="p-4">
-        <div className="flex items-start gap-3">
-          <WarningCircleIcon size={22} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />
-          <div className="min-w-0">
-            <h2 className="text-caption font-semibold text-ink-3">{capitalize(campaign.niche)} em {placeOf(campaign)}: {plural(campaign.maxCandidates, 'pedida', 'pedidas')}, {plural(listed(campaign), 'encontrada', 'encontradas')}</h2>
-            <p className="mt-1 text-body font-semibold text-ink">{explanation.title}</p>
-            {explanation.next ? <p className="text-body text-ink-3">{explanation.next}</p> : null}
+      return <li key={campaign.id} className="flex items-start gap-3 px-4 py-3">
+        <WarningCircleIcon size={20} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />
+        <div className="min-w-0">
+          <h2 className="text-caption font-semibold text-ink-3">{capitalize(campaign.niche)} em {placeOf(campaign)}: {plural(campaign.maxCandidates, 'pedida', 'pedidas')}, {plural(listed(campaign), 'encontrada', 'encontradas')}</h2>
+          <p className="text-body font-semibold text-ink">{explanation.title}</p>
+          {explanation.next ? <p className="text-caption text-ink-3">{explanation.next}</p> : null}
+          <div className="-ml-4 flex flex-wrap items-center">
+            {explanation.canRetry ? <Button variant="quiet" onClick={() => void retry()} disabled={retrying}>{retrying ? 'Tentando…' : 'Tentar de novo'}</Button> : null}
+            <Link href={`/pesquisa?nicho=${encodeURIComponent(campaign.niche)}`} className={buttonClass('quiet')}>Outra cidade</Link>
+            {manages ? <Link href="/configuracoes" className={buttonClass('quiet')}>Mudar nichos</Link> : null}
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {explanation.canRetry ? <Button onClick={() => void retry()} disabled={retrying}>{retrying ? 'Tentando…' : 'Tentar de novo'}</Button> : null}
-          <Link href={`/pesquisa?nicho=${encodeURIComponent(campaign.niche)}`} className={buttonClass('quiet')}>Pesquisar em outra cidade</Link>
-          {manages ? <Link href="/configuracoes" className={buttonClass('quiet')}>Mudar nichos</Link> : null}
-        </div>
-      </Card>;
-    })}
+      </li>;
+    })}</ul> : null}
 
     <CompanyList title="Para abordar" companies={ready} render={row} />
     <CompanyList title="Só telefone e endereço" companies={onlyPhone} render={row} />
@@ -409,14 +408,14 @@ function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDisca
     whatsapp ? { label: published ? 'Abrir WhatsApp' : 'WhatsApp', href: whatsapp, name: `WhatsApp de ${company.name}` } : null,
     phone ? { label: 'Ligar', href: `tel:${phone}`, name: `Ligar para ${company.name}` } : null,
     instagram ? { label: 'Instagram', href: instagram, name: `Instagram de ${company.name}` } : null,
-    website ? { label: 'Site', href: website, name: `Site de ${company.name}` } : null,
-    { label: 'Mapa', href: maps, name: `${company.name} no Google Maps` }
+    website ? { label: 'Site', href: website, name: `Site de ${company.name}` } : null
   ].filter((contact) => contact !== null);
   const discarded = Boolean(company.discardedAt) || company.status === 'REJECTED';
   const menu: MenuItem[] = [
+    { label: 'Abrir no Google Maps', onSelect: () => window.open(maps, '_blank', 'noopener,noreferrer') },
     { label: 'Ver análise', onSelect: onDetails },
     ...(company.leadId || discarded ? [] : Object.entries(feedbackReasonLabels).map(([reason, label]) => (
-      { label: `Descartar: ${label.toLocaleLowerCase('pt-BR')}`, danger: reason === 'DUPLICATE', onSelect: () => onDiscard(reason as FeedbackReason) })))
+      { label: `Descartar: ${label.toLocaleLowerCase('pt-BR')}`, onSelect: () => onDiscard(reason as FeedbackReason) })))
   ];
 
   return <li className="px-4 py-3">
@@ -424,7 +423,7 @@ function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDisca
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 pt-1">
           <h3 className="text-headline font-semibold text-ink [overflow-wrap:anywhere]">{company.name}</h3>
-          <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{[company.category, company.address].filter(Boolean).join(' · ') || 'Sem categoria nem endereço'}</p>
+          <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{[company.category ? getBusinessNicheLabel(company.category) : null, company.address].filter(Boolean).join(' · ') || 'Sem categoria nem endereço'}</p>
         </div>
         <Menu label={`Opções de ${company.name}`} items={menu} />
       </div>
@@ -432,7 +431,7 @@ function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDisca
       {company.status === 'REVIEW_IDENTITY' ? <p className="text-caption font-semibold text-warning">Conferir identidade antes de abordar.</p> : null}
       {discarded ? <p className="text-caption text-ink-3">Descartada{company.feedbackReason ? `: ${feedbackReasonLabels[company.feedbackReason].toLocaleLowerCase('pt-BR')}` : ''}.</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {contacts.map((contact, index) => <a key={contact.label} href={contact.href} aria-label={contact.name} {...(contact.href.startsWith('tel:') ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass(lead && index === 0 && contacts.length > 1 ? 'primary' : 'secondary')}>{contact.label}</a>)}
+        {contacts.map((contact, index) => <a key={contact.label} href={contact.href} aria-label={contact.name} {...(contact.href.startsWith('tel:') ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass(lead && index === 0 ? 'primary' : 'secondary')}>{contact.label}</a>)}
         {company.leadId ? <Link href={`/crm?lead=${encodeURIComponent(company.leadId)}`} className={buttonClass('quiet')}>{company.leadIsDiscarded ? 'Na lixeira do funil' : 'Abrir no funil'}</Link>
           : discarded ? company.discardedAt ? <Button variant="quiet" onClick={onRestore}>Restaurar</Button> : null
             : <Button variant="quiet" onClick={onAdd} disabled={promoting}>{promoting ? 'Adicionando…' : 'Adicionar ao funil'}</Button>}

@@ -141,13 +141,13 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
         </dl>
       </details>
 
-      <div className="mt-auto grid gap-2">
-        {discardError ? <p role="alert" className="text-caption text-danger">{discardError}</p> : null}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        {discardError ? <p role="alert" className="w-full text-caption text-danger">{discardError}</p> : null}
         {onDiscard ? <button type="button" onClick={discardProspect} disabled={isDiscarding} className="min-h-tap justify-self-start rounded-control px-3 text-caption text-ink-3 hover:bg-surface-2 hover:text-danger disabled:opacity-60 md:min-h-9">{isDiscarding ? 'Descartando…' : 'Descartar empresa'}</button> : null}
         {savedCrmHref || (business.alreadyWorked && business.crmHref) ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-brand-soft py-1 pl-3 pr-1"><p role={approachStatus ? 'status' : undefined} className="text-body font-medium text-ink">{approachStatus ?? 'Já trabalhada no funil'}</p><Button variant="quiet" onClick={() => router.push(savedCrmHref ?? business.crmHref!)}>Abrir no funil</Button></div>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-control bg-brand-soft py-1 pl-3 pr-1"><p role={approachStatus ? 'status' : undefined} className="text-body font-medium text-ink">{approachStatus ?? 'Já trabalhada no funil'}</p><Button variant="quiet" onClick={() => router.push(savedCrmHref ?? business.crmHref!)}>Abrir no funil</Button></div>
         ) : isApproaching ? (
-          <div className="grid gap-2">
+          <div className="grid w-full gap-2">
             <label className="grid gap-1 text-caption font-semibold text-ink-3">
               Canal
               <select aria-label="Canal" value={channel} onChange={(event) => setChannel(event.target.value as Channel)} className={`${fieldClass} font-normal`}>

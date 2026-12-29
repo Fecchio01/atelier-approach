@@ -90,7 +90,7 @@ export function AgentNextActions() {
   return <section aria-labelledby="darwin-next-actions-title">
     <div className="flex items-center justify-between gap-3 pl-4 pb-1">
       <h2 id="darwin-next-actions-title" className="text-caption font-semibold text-ink-3">Próximas ações no funil</h2>
-      <Button variant="quiet" onClick={() => void refresh(true)} disabled={loading || refreshing} aria-label="Atualizar fila de próximas ações">{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>
+      <Button variant="quiet" onClick={() => void refresh(true)} disabled={refreshing} aria-label="Atualizar fila de próximas ações">{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>
     </div>
 
     {notice && <p role="status" className="mb-2 rounded-card bg-surface-1 px-4 py-3 text-body text-ink">{notice}</p>}
