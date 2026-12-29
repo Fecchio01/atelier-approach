@@ -204,7 +204,7 @@ describe('daily report snapshots', () => {
     const response = await reportRouteModule.GET(new Request('http://localhost/api/reports?format=pdf&period=day&date=2026-09-29'));
     expect(response.status).toBe(200);
     expect(createPdf.mock.calls.at(-1)?.[0].sections).toEqual(expect.arrayContaining([
-      expect.objectContaining({ title: 'Resultados importados', lines: expect.arrayContaining([expect.stringContaining(included.id)]) })
+      expect.objectContaining({ title: 'Resultados importados', lines: expect.arrayContaining([expect.stringContaining('1 lote considerado')]) })
     ]));
   });
 

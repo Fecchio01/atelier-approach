@@ -18,13 +18,13 @@ test.describe('visitante', () => {
     await capture('convite');
   });
 
-  test('cada papel entra com e-mail e senha', async ({ page }) => {
-    for (const persona of ['aurora.gestor', 'horizonte.vendedor'] as const) {
-      await page.context().clearCookies();
+  // One visitor each: the page of a previous session may still be redirecting.
+  for (const persona of ['aurora.gestor', 'horizonte.vendedor'] as const) {
+    test(`entra com e-mail e senha (${persona})`, async ({ page }) => {
       await signIn(page, persona);
       await expect(page.getByText(account(persona).name.split(' ')[0]).first()).toBeAttached();
-    }
-  });
+    });
+  }
 });
 
 test.describe('empresa que ainda não terminou o cadastro', () => {
