@@ -1,53 +1,19 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import type { MouseEvent } from 'react';
 import { AppNavigationLink } from './app-navigation-link';
-import {
-  BuildingsIcon,
-  ChartBarIcon,
-  ChartLineUpIcon,
-  ChatCircleDotsIcon,
-  DotsThreeIcon,
-  FunnelIcon,
-  SignOutIcon,
-  SquaresFourIcon,
-  TargetIcon,
-  UsersThreeIcon,
-  XIcon
-} from '@phosphor-icons/react';
+import { DotsThreeIcon, MagnifyingGlassIcon, SignOutIcon, XIcon } from '@phosphor-icons/react';
 import { ProfileAvatar } from './profile-avatar';
-import { DarwinAvatar } from './darwin-avatar';
-import { followsTheme } from '@/lib/theme';
+import { DarwinButton } from './darwin-button';
+import { destinations, isActive as routeIsActive } from './destinations';
+import { openSearch } from './search-trigger';
 
-export const appRoutes = [
-  { href: '/', label: 'Painel', Icon: SquaresFourIcon },
-  { href: '/financeiro', label: 'Financeiro', Icon: ChartLineUpIcon },
-  { href: '/crm', label: 'Funil', Icon: FunnelIcon },
-  { href: '/agentes', label: 'Darwin', Icon: DarwinAvatar },
-  { href: '/pesquisa', label: 'Empresas', Icon: BuildingsIcon },
-  { href: '/metas', label: 'Metas', Icon: TargetIcon },
-  { href: '/relatorios', label: 'Relatórios', Icon: ChartBarIcon },
-  { href: '/equipe', label: 'Equipe', Icon: UsersThreeIcon }
-];
-
-const primaryMobileRoutes = [
-  { href: '/', label: 'Painel', Icon: SquaresFourIcon },
-  { href: '/pesquisa', label: 'Pesquisar', Icon: BuildingsIcon },
-  { href: '/crm', label: 'CRM', Icon: FunnelIcon },
-  { href: '/agentes', label: 'Darwin', Icon: DarwinAvatar }
-];
-
-const secondaryMobileRoutes = appRoutes.filter((route) =>
-  !primaryMobileRoutes.some((primaryRoute) => primaryRoute.href === route.href)
-);
+const primaryMobileRoutes = destinations.filter((route) => route.bar);
+const secondaryMobileRoutes = destinations.filter((route) => !route.bar && route.group !== 'account');
 
 const tabClass = (active: boolean) =>
   `flex min-h-tap flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 text-caption leading-tight focus-visible:outline-offset-[-2px] ${active ? 'bg-surface-3 font-semibold text-brand-ink' : 'text-ink-3'}`;
-
-function routeIsActive(pathname: string, href: string) {
-  return href === '/' ? pathname === '/' : pathname.startsWith(href);
-}
 
 export function MobileNavigation({
   pathname,
@@ -90,10 +56,8 @@ export function MobileNavigation({
           {brandLogo}
         </AppNavigationLink>
         <span className="flex shrink-0 items-center gap-1">
-          {followsTheme(pathname) ? <button type="button" aria-label="Abrir conversa com Darwin" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('atelier:open-darwin'))} className="flex size-tap items-center justify-center rounded-full text-brand-ink">
-            <ChatCircleDotsIcon size={24} aria-hidden="true" />
-          </button> : null}
-          <AppNavigationLink href="/configuracoes" label="Meu perfil" onNavigationStart={onNavigationStart} aria-label="Meu perfil" className="flex size-tap items-center justify-center rounded-full">
+          <DarwinButton />
+          <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={onNavigationStart} aria-label="Configurações" className="flex size-tap items-center justify-center rounded-full">
             <ProfileAvatar name={user.name} src={user.image} className="size-9" />
           </AppNavigationLink>
         </span>
@@ -102,21 +66,27 @@ export function MobileNavigation({
 
     <nav aria-label="Navegação principal mobile" className="material-bar fixed left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 mx-auto max-w-[31rem] rounded-sheet border border-line p-1 shadow-float md:hidden">
       <div className="mx-auto grid min-h-14 grid-cols-5 items-stretch">
-        {primaryMobileRoutes.map((route) => {
+        {primaryMobileRoutes.map((route, index) => {
           const active = routeIsActive(pathname, route.href);
           const Icon = route.Icon;
-          return <AppNavigationLink
-            key={route.href}
-            href={route.href}
-            label={route.label}
-            onNavigationStart={onNavigationStart}
-            scroll={route.href === '/pesquisa' ? false : undefined}
-            aria-current={active ? 'page' : undefined}
-            className={tabClass(active)}
-          >
-            <Icon size={22} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
-            <span>{route.label}</span>
-          </AppNavigationLink>;
+          return <Fragment key={route.href}>
+            {/* Search sits in the middle, within reach of either thumb. */}
+            {index === 2 ? <button type="button" aria-haspopup="dialog" onClick={(event) => openSearch(event.currentTarget)} className={tabClass(false)}>
+              <MagnifyingGlassIcon size={22} weight="bold" aria-hidden="true" />
+              <span>Buscar</span>
+            </button> : null}
+            <AppNavigationLink
+              href={route.href}
+              label={route.label}
+              onNavigationStart={onNavigationStart}
+              scroll={route.href === '/pesquisa' ? false : undefined}
+              aria-current={active ? 'page' : undefined}
+              className={tabClass(active)}
+            >
+              <Icon size={22} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
+              <span>{route.label}</span>
+            </AppNavigationLink>
+          </Fragment>;
         })}
         <button
           type="button"
@@ -157,11 +127,13 @@ export function MobileNavigation({
           </div>
 
           <nav aria-label="Mais opções" className="mt-4 grid gap-0.5">
-            {secondaryMobileRoutes.map((route) => {
+            {secondaryMobileRoutes.map((route, index) => {
+              const startsGroup = index > 0 && route.group !== secondaryMobileRoutes[index - 1].group;
               const active = routeIsActive(pathname, route.href);
               const Icon = route.Icon;
-              return <AppNavigationLink
-                key={route.href}
+              return <Fragment key={route.href}>
+              {startsGroup ? <div aria-hidden="true" className="mx-3 my-1.5 border-t border-line" /> : null}
+              <AppNavigationLink
                 href={route.href}
                 label={route.label}
                 onNavigationStart={onNavigationStart}
@@ -172,14 +144,15 @@ export function MobileNavigation({
               >
                 <Icon size={21} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
                 <span>{route.label}</span>
-              </AppNavigationLink>;
+              </AppNavigationLink>
+              </Fragment>;
             })}
           </nav>
 
           <div className="mt-auto border-t border-line pt-3">
-            <AppNavigationLink href="/configuracoes" label="Meu perfil" onNavigationStart={onNavigationStart} onClick={closeOnNavigate} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className="flex min-h-14 items-center gap-3 rounded-control px-2 py-2">
+            <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={onNavigationStart} onClick={closeOnNavigate} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className="flex min-h-14 items-center gap-3 rounded-control px-2 py-2">
               <ProfileAvatar name={user.name} src={user.image} />
-              <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">Meu perfil · {user.email}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">Configurações · {user.email}</span></span>
             </AppNavigationLink>
             <form action={onSignOut}>
               <button type="submit" className="mt-1 flex min-h-tap w-full items-center gap-3 rounded-control px-3 text-left text-body text-ink-3">

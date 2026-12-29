@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="mt-16 max-w-xl lg:my-auto lg:py-14">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[var(--atelier-green)]">Pesquisa · CRM · Resultados</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[var(--atelier-green)]">Pesquisa · Funil · Resultados</p>
         <h1 className="mt-6 max-w-[12ch] text-balance text-[clamp(3.2rem,5.8vw,6.6rem)] font-semibold leading-[0.98] tracking-[-0.075em]">Seu próximo negócio começa aqui.</h1>
         <p className="mt-7 max-w-[48ch] text-base leading-7 text-white/60">Da primeira pesquisa ao fechamento, acompanhe cada oportunidade com clareza.</p>
       </div>
@@ -54,7 +54,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="mb-6 flex items-center lg:hidden"><BrandLogo className="w-[150px]" priority /></div>
 
         <div className="mb-6 lg:hidden">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[var(--atelier-green)]">Pesquisa · CRM · Resultados</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[var(--atelier-green)]">Pesquisa · Funil · Resultados</p>
           <h1 className="mt-3 max-w-[15ch] text-balance text-[clamp(1.85rem,8vw,2.35rem)] font-semibold leading-[1.04] tracking-[-0.065em]">Seu próximo negócio começa aqui.</h1>
           <p className="mt-2 max-w-[42ch] text-sm leading-5 text-white/55">Da primeira pesquisa ao fechamento, acompanhe cada oportunidade com clareza.</p>
           <div className="mt-4 grid grid-cols-3 gap-2">

@@ -84,7 +84,7 @@ export async function POST(request: Request) {
     prisma.lead.findUnique({ where: { id: parsed.value.leadId }, select: { id: true } }),
     prisma.memberProfile.findUnique({ where: { id: parsed.value.assigneeId, removedAt: null }, select: { id: true } })
   ]);
-  if (!lead) return Response.json({ error: 'Empresa não encontrada no CRM.' }, { status: 404 });
+  if (!lead) return Response.json({ error: 'Empresa não encontrada no funil.' }, { status: 404 });
   if (!assignee) return Response.json({ error: 'Responsável não encontrado na equipe.' }, { status: 404 });
 
   try {
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     } }, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-      return Response.json({ error: 'A empresa não está mais disponível no CRM.' }, { status: 404 });
+      return Response.json({ error: 'A empresa não está mais disponível no funil.' }, { status: 404 });
     }
     throw error;
   }

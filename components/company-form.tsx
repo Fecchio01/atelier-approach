@@ -49,7 +49,7 @@ export function CompanyForm({ values, onlyNumbers = false }: { values: CompanyFo
 
   return <section className="rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-6" aria-labelledby="company-form-title">
     <h2 id="company-form-title" className="text-lg font-semibold">{onlyNumbers ? 'Números da empresa' : 'Dados da empresa'}</h2>
-    <p className="mt-1 text-sm text-white/50">{onlyNumbers ? 'Informados por você. Não mudam as vendas registradas no CRM.' : 'O Darwin usa essas informações para pesquisar e escrever abordagens.'}</p>
+    <p className="mt-1 text-sm text-white/50">{onlyNumbers ? 'Informados por você. Não mudam as vendas registradas no funil.' : 'O Darwin usa essas informações para pesquisar e escrever abordagens.'}</p>
     <form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-4">
       {!onlyNumbers && <>
         <div className="grid gap-4 sm:grid-cols-2">

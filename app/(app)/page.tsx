@@ -239,7 +239,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">{companyName}</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] text-white md:text-[2.1rem]">Visão operacional</h1>
-        {byPeriod((view) => <p className="mt-2 max-w-[60ch] text-sm text-white/55">Indicadores do CRM para {view.periodLabel.toLowerCase()}{view.imports.batchCount > 0 ? ` · inclui ${view.imports.batchCount} lote${view.imports.batchCount === 1 ? '' : 's'} importado${view.imports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>)}
+        {byPeriod((view) => <p className="mt-2 max-w-[60ch] text-sm text-white/55">Indicadores do funil para {view.periodLabel.toLowerCase()}{view.imports.batchCount > 0 ? ` · inclui ${view.imports.batchCount} lote${view.imports.batchCount === 1 ? '' : 's'} importado${view.imports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>)}
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <DashboardPeriodSelector />
@@ -383,7 +383,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     </div>
 
     <footer className="mt-8 flex flex-col gap-1 border-t border-white/[0.07] pt-4 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between">
-      <span><span className="font-medium text-white/65">{companyName}</span> · CRM para prospecção</span>
+      <span><span className="font-medium text-white/65">{companyName}</span> · Prospecção e funil</span>
     </footer>
   </section></DashboardPeriodProvider>;
 }

@@ -20,5 +20,5 @@ export default async function AppLayout({ children }: Readonly<{ children: React
     ? `/api/profile/avatar/${user.imageVersion}`
     : user.image;
 
-  return <><SessionGuard /><AppShell user={{ name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell></>;
+  return <><SessionGuard /><AppShell user={{ id: user.id, role: user.role, name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell></>;
 }

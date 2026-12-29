@@ -90,7 +90,7 @@ export function CustomGoalMetricRow({
           <span className="shrink-0 text-xs font-normal text-white/35">/</span>
           <span className="truncate text-white/65">{formatValue(goal.target, goal.unit)}</span>
         </p>
-        <span className="mt-1 block truncate text-[10px] text-white/45">{imported > 0 ? 'CRM / progresso · inclui resultado do PDF' : source === 'manual' ? 'Progresso manual' : `CRM · ${customGoalSourceLabels[source]}`}</span>
+        <span className="mt-1 block truncate text-[10px] text-white/45">{imported > 0 ? 'Funil / progresso · inclui resultado do PDF' : source === 'manual' ? 'Progresso manual' : `Funil · ${customGoalSourceLabels[source]}`}</span>
       </div>
 
       <div className="flex min-w-0 items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#1b2328] py-1.5 pl-2.5 pr-1 focus-within:border-[var(--atelier-green)]/50">
@@ -140,7 +140,7 @@ export function CustomGoalMetricRow({
           <label className="grid min-w-0 gap-1 text-[11px] text-white/45">
             Origem do progresso
             <select aria-label={`Origem do indicador ${index + 1}`} disabled={disabled} value={source} onChange={(event) => updateGoal({ source: event.target.value as CustomGoalSource })} className="h-9 w-full min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2 text-xs text-white outline-none focus:border-[var(--atelier-green)]/50 disabled:opacity-55">
-              {Object.entries(customGoalSourceLabels).map(([key, label]) => <option key={key} value={key}>{key === 'manual' ? label : `CRM · ${label}`}</option>)}
+              {Object.entries(customGoalSourceLabels).map(([key, label]) => <option key={key} value={key}>{key === 'manual' ? label : `Funil · ${label}`}</option>)}
             </select>
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -155,7 +155,7 @@ export function CustomGoalMetricRow({
           </div>
         </div>
       </div>
-      {source !== 'manual' && <p className="mt-3 text-xs leading-5 text-white/45">Atualizado pelo CRM neste ciclo. Seu progresso manual fica guardado ao trocar a origem.</p>}
+      {source !== 'manual' && <p className="mt-3 text-xs leading-5 text-white/45">Atualizado pelo funil neste ciclo. Seu progresso manual fica guardado ao trocar a origem.</p>}
     </div>}
   </div>;
 }

@@ -74,6 +74,17 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
   useEffect(() => { boardVersionRef.current = boardVersion; }, [boardVersion]);
   useEffect(() => { setSelectedLeadId(focusedLeadId ?? null); }, [focusedLeadId]);
   useEffect(() => {
+    // The search window asks for a record without leaving this screen.
+    const openCompany = (event: Event) => {
+      const { id } = (event as CustomEvent<{ id: string }>).detail;
+      if (!leads.some((lead) => lead.id === id)) return;
+      event.preventDefault();
+      setSelectedLeadId(id);
+    };
+    window.addEventListener('atelier:open-company', openCompany);
+    return () => window.removeEventListener('atelier:open-company', openCompany);
+  }, [leads]);
+  useEffect(() => {
     let stopped = false;
     async function checkForSharedChanges() {
       if (document.visibilityState !== 'visible') return;
@@ -206,7 +217,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
   }
 
   return <>
-    <div role="tablist" aria-label="Visões do CRM" className="mb-4 flex w-fit max-w-full gap-1 rounded-xl border border-white/[0.09] bg-[#0d1216]/70 p-1">
+    <div role="tablist" aria-label="Visões do funil" className="mb-4 flex w-fit max-w-full gap-1 rounded-xl border border-white/[0.09] bg-[#0d1216]/70 p-1">
       <button id="crm-funnel-tab" type="button" role="tab" aria-selected={activeView === 'FUNNEL'} aria-controls="crm-funnel-panel" onClick={() => setActiveView('FUNNEL')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'FUNNEL' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Funil</button>
       <button id="crm-actions-tab" type="button" role="tab" aria-selected={activeView === 'ACTIONS'} aria-controls="crm-actions-panel" onClick={() => setActiveView('ACTIONS')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'ACTIONS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Ações</button>
       <button id="crm-clients-tab" type="button" role="tab" aria-selected={activeView === 'CLIENTS'} aria-controls="crm-clients-panel" onClick={() => { setClientNotice(''); setActiveView('CLIENTS'); }} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'CLIENTS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Clientes ativos <span className="tabular-nums text-[var(--atelier-green)]">{expectedClients > activeClients.length ? `${activeClients.length}/${expectedClients}` : activeClients.length}</span></button>
@@ -222,7 +233,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
         Buscar empresas
         <input
           type="search"
-          aria-label="Buscar empresas no CRM"
+          aria-label="Buscar empresas no funil"
           placeholder="Nome, telefone, WhatsApp, site ou endereço"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
@@ -264,7 +275,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
         </div>
       </div>
       <section data-testid="crm-main-funnel-scrollport" role="region" aria-label="Etapas principais do funil" tabIndex={0} className="atelier-scrollbar h-auto max-h-none overflow-y-visible overscroll-y-contain rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)] md:h-auto md:max-h-[min(68dvh,42rem)] md:overflow-y-auto">
-        <div ref={funnelScrollRef} role="region" aria-label="Funil CRM" tabIndex={0} onScroll={(event) => synchronizeHorizontalScroll(event.currentTarget, topScrollRef.current)} onWheel={(event) => {
+        <div ref={funnelScrollRef} role="region" aria-label="Funil" tabIndex={0} onScroll={(event) => synchronizeHorizontalScroll(event.currentTarget, topScrollRef.current)} onWheel={(event) => {
           if (!event.deltaY) return;
           const verticalScrollport = event.currentTarget.closest<HTMLElement>('[data-testid="crm-main-funnel-scrollport"]');
           if (!verticalScrollport || verticalScrollport.scrollHeight <= verticalScrollport.clientHeight) return;
