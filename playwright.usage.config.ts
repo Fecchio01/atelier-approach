@@ -21,15 +21,16 @@ export default defineConfig({
   globalTeardown: './tests/usage/support/report.ts',
   outputDir: path.join(outputDir, 'failures'),
   workers: 1,
-  timeout: 90_000,
-  expect: { timeout: 20_000 },
+  // The dev server compiles each screen on the first visit, and the machine may be busy.
+  timeout: 240_000,
+  expect: { timeout: 60_000 },
   reporter: 'list',
   use: {
     baseURL,
     browserName: 'chromium',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
-    reducedMotion: 'reduce',
+    contextOptions: { reducedMotion: 'reduce' },
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH || undefined,
       // 3D drawn in software overloads the machine, and captures do not need it.

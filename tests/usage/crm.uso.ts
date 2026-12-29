@@ -35,7 +35,7 @@ test('ficha da empresa, aba por aba, e mudança de etapa', async ({ page, captur
   await card.getByRole('button', { name: 'Contato', exact: true }).click();
   await card.getByLabel('Mover para etapa').selectOption('IN_CONVERSATION');
   const saved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes('/api/leads/'));
-  await card.getByRole('button', { name: /etapa/i }).last().click();
+  await card.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
   expect((await saved).status()).toBe(200);
   await card.getByRole('button', { name: 'Fechar detalhes' }).click();
   await expect(card).toBeHidden();

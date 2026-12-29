@@ -37,6 +37,8 @@ export const test = base.extend<{ persona: Persona | null; errors: string[]; cap
     await use(file);
   },
 
+  // Playwright requires the fixtures argument to be a destructuring pattern.
+  // eslint-disable-next-line no-empty-pattern
   errors: async ({}, use) => { await use([]); },
 
   context: async ({ context, errors }, use) => {
@@ -85,5 +87,5 @@ export { expect };
 export async function open(page: Page, url: string) {
   const response = await page.goto(url);
   expect(response?.status(), url).toBeLessThan(400);
-  await expect(page.locator('h1').first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 }

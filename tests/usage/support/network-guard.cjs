@@ -1,4 +1,5 @@
 // Loaded into the app server during usage tests: nothing may leave this machine.
+/* global console, process */
 const net = require('node:net');
 
 const local = new Set(['127.0.0.1', 'localhost', '::1', '0.0.0.0', '::']);
