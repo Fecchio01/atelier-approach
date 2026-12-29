@@ -45,9 +45,9 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
 async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
   try {
     const settings = await prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } });
-    if (settings?.paused || settings?.prospectingEnabled === false) {
-      return Response.json({ skipped: true, reason: settings?.paused ? 'automation_paused' : 'research_disabled' });
-    }
+    if (settings?.paused) return Response.json({ skipped: true, reason: 'automation_paused' });
+    // Turning the routine off does not drop the searches asked for in the chat.
+    const routineOff = settings?.prospectingEnabled === false;
 
     let configuredTime: string | null = null;
     let currentHour: number | null = null;
@@ -59,10 +59,12 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
     }
 
     const dateKey = getSaoPauloDateKey();
-    const existing = await prisma.researchCampaign.findMany({
+    const stored = await prisma.researchCampaign.findMany({
       where: { ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID, idempotencyKey: { startsWith: dailyKeyPrefix(dateKey) } },
       orderBy: { createdAt: 'asc' }
     });
+    const existing = routineOff ? stored.filter((campaign) => !isRoutineKey(campaign.idempotencyKey)) : stored;
+    if (routineOff && !existing.length) return Response.json({ skipped: true, reason: 'research_disabled' });
     const configuredHour = Number((configuredTime ?? '09:00').slice(0, 2));
     let campaigns = existing;
     if (expectedHour !== undefined && currentHour !== expectedHour) {
@@ -78,7 +80,7 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
       const replaced = existing.some((campaign) => toCheckpointRecord(campaign.criteria).replacesRoutine === true);
       const changedTooLate = expectedHour !== undefined && expectedHour >= configuredHour
         && changedAfterScheduledTime(dateKey, configuredTime ?? '09:00', settings?.prospectingTimeUpdatedAt);
-      if (!hasRoutine && !replaced) {
+      if (!routineOff && !hasRoutine && !replaced) {
         if (changedTooLate && !existing.length) {
           return Response.json({ skipped: true, reason: 'schedule_was_changed_after_its_window' });
         }
