@@ -4,7 +4,8 @@ import { withTimeout } from './with-timeout';
 
 export async function getCurrentOrganization() {
   const id = await currentOrganizationId();
-  return prisma.organization.findUnique({ where: { id } });
+  // The logo is heavy and only the brand needs it (lib/company-brand.ts).
+  return prisma.organization.findUnique({ where: { id }, omit: { logo: true } });
 }
 
 /** Companies that finished setting up, for the scheduled jobs. */

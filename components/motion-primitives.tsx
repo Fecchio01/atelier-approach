@@ -81,7 +81,7 @@ export function getReportsCardMotionProps(reducedMotion: boolean) {
     whileHover: reducedMotion ? undefined : {
       y: -motionTokens.distance.cardLift,
       scale: motionTokens.scale.cardHover,
-      borderColor: 'rgba(167, 216, 26, 0.28)',
+      borderColor: 'var(--atelier-hover-line)',
       boxShadow: '0 14px 30px rgba(0, 0, 0, 0.2)'
     },
     whileTap: reducedMotion ? undefined : { scale: motionTokens.scale.cardPress }
@@ -93,7 +93,7 @@ export function getDashboardCardMotionProps(reducedMotion: boolean) {
     whileHover: reducedMotion ? undefined : {
       y: -motionTokens.distance.cardLift,
       scale: motionTokens.scale.cardHover,
-      borderColor: 'rgba(167, 216, 26, 0.28)',
+      borderColor: 'var(--atelier-hover-line)',
       boxShadow: '0 14px 30px rgba(0, 0, 0, 0.2)'
     },
     whileTap: reducedMotion ? undefined : { scale: motionTokens.scale.cardPress },

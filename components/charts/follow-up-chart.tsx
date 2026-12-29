@@ -19,7 +19,7 @@ export function FollowUpChart({ overdue, today, completed, upcoming }: { overdue
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {[
         { label: 'Em atraso', value: overdue, color: '#fb7185' },
-        { label: 'Para hoje', value: today, color: '#a7d81a' },
+        { label: 'Para hoje', value: today, color: 'var(--atelier-green)' },
         { label: 'Próximos 7 dias', value: upcomingTotal, color: scheduled },
         { label: 'Feitos em 7 dias', value: completedTotal, color: done }
       ].map((item) => <div key={item.label} className="rounded-lg bg-white/[0.025] px-3 py-2">

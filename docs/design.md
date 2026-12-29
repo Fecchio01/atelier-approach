@@ -22,21 +22,42 @@ Funcionam com `bg-`, `text-`, `border-`, `divide-` e com opacidade (`bg-danger/1
 | `brand` / `on-brand` | preenchimento da marca e o texto sobre ele |
 | `brand-ink` | a marca usada como texto ou ícone (legível no preto e no claro) |
 | `brand-soft` | fundo suave da marca |
+| `brand-hover` | botão principal no hover |
+| `accent` | cor secundária da empresa (ver abaixo) |
 | `danger` / `on-danger` | erro e ação destrutiva |
 | `warning`, `success`, `info` | atenção, sucesso, informação (não mudam com a marca) |
 
 `brand` nunca é cor de texto no claro: use `brand-ink`.
 
-### Cores por empresa (tarefa 09)
+### Cores por empresa
 
-Só quatro variáveis mudam, definidas no `<html>`:
+Cada empresa escolhe cor principal, cor secundária (opcional) e logo, no primeiro cadastro ou em
+Configurações > Comercial (dono e gestor). Sem escolha, vale o padrão: preto com o verde Arvello Approach.
+
+`lib/brand-colors.ts` calcula as variantes legíveis (texto com 4,5 nos dois fundos e nos tons suaves;
+texto do botão preto ou branco; botão nunca some no fundo) e o servidor as escreve no `style` do `<html>`.
+Só as entradas mudam; os nomes usados nas telas são os mesmos.
 
 ```css
---brand-primary      /* a cor escolhida */
---brand-on-primary   /* preto ou branco, o que for legível sobre ela */
---brand-text-dark    /* a marca como texto no preto (padrão: a própria cor) */
---brand-text-light   /* a marca como texto no claro (padrão: escurecida) */
+--brand-primary, --brand-primary-light          /* preenchimento no preto e no claro */
+--brand-on-primary, --brand-on-primary-light    /* texto sobre ele */
+--brand-hover-mix, --brand-hover-mix-light      /* para onde o botão vai no hover */
+--brand-text-dark, --brand-text-light           /* a marca como texto */
+--brand-accent-dark, --brand-accent-light       /* secundária (padrão: transparente) */
 ```
+
+**Secundária, com parcimônia.** Só dois lugares no sistema: a marca fina do item atual no menu (lateral,
+barra e gaveta do celular) e o sobretítulo do `PageHeading`. Nunca em botão, texto corrido ou fundo.
+Sem secundária, não há marca e o sobretítulo fica cinza.
+
+**Telas ainda pretas.** `--atelier-green` vale a variante legível no preto, porque ali o mesmo nome é
+texto e preenchimento. Uma cor escura aparece um pouco mais clara nelas.
+
+**Logo.** PNG, JPEG ou WebP conferido pelo conteúdo, até 300 KB, guardada no banco como a foto de perfil
+(SVG não). Logo de um tom só, em fundo transparente, ganha uma plaquinha onde sumiria.
+
+**Fora das telas** (PDF, link da proposta): `getCompanyBrand()` de `lib/company-brand.ts`. Sem sessão,
+chame dentro de `runAsOrganization`.
 
 ## Tema
 

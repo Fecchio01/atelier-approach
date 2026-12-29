@@ -17,6 +17,8 @@ import { CompanyForm } from '@/components/company-form';
 import { getCompanyFormValues } from '@/lib/company-values';
 import { canManage } from '@/lib/roles';
 import { AppearanceSettings } from '@/components/appearance-settings';
+import { BrandForm } from '@/components/brand-form';
+import { getCompanyBrand } from '@/lib/company-brand';
 import { parseTheme, themeCookie } from '@/lib/theme';
 
 async function changePassword(formData: FormData) {
@@ -56,7 +58,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   ]);
   const initialTab = getSettingsInitialTab(params.password);
   const theme = parseTheme((await cookies()).get(themeCookie)?.value);
-  const company = canManage(user) ? await getCompanyFormValues() : null;
+  const [company, brand] = canManage(user) ? await Promise.all([getCompanyFormValues(), getCompanyBrand()]) : [null, null];
 
   return <section className="mx-auto max-w-6xl px-5 pb-20 pt-9 md:px-8 md:pt-12">
     <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/45 hover:text-[var(--atelier-green)]"><ArrowLeftIcon size={16} /> Voltar ao painel</Link>
@@ -84,7 +86,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <button className="min-h-11 w-full min-w-36 rounded-lg bg-[var(--atelier-green)] px-5 font-semibold text-[#101507] transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:bg-[var(--atelier-green-hover)] sm:w-fit">Atualizar senha</button>
         </form>
       </PasswordSettingsPanel>}
-      commercialPanel={<div className="grid gap-5">{company && <CompanyForm values={company} />}<CommercialSettingsForm services={services.map(({ id, name, price, billingType, isActive, scope, deliverables, restrictions }) => ({ id, name, price: price.toString(), billingType, isActive, scope, deliverables, restrictions }))} followUpDelayDays={followUpDelayDays} /></div>}
+      commercialPanel={<div className="grid gap-5">{company && <CompanyForm values={company} />}{brand && <BrandForm primary={brand.primary} secondary={brand.secondary} logo={brand.logo && { url: brand.logo.url, tone: brand.logo.tone }} />}<CommercialSettingsForm services={services.map(({ id, name, price, billingType, isActive, scope, deliverables, restrictions }) => ({ id, name, price: price.toString(), billingType, isActive, scope, deliverables, restrictions }))} followUpDelayDays={followUpDelayDays} /></div>}
       automationPanel={<AutonomousProspectingSettings key={JSON.stringify([automationSettings?.prospectingDailyLimit, automationSettings?.prospectingNiches])} initialEnabled={automationSettings?.prospectingEnabled ?? true} initialDailyLimit={automationSettings?.prospectingDailyLimit ?? 10} initialTime={automationSettings?.prospectingTime ?? '09:00'} initialNiches={automationSettings?.prospectingNiches ?? []} />}
     />
   </section>;

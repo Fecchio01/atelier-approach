@@ -6,7 +6,7 @@ import type { DashboardPendingAction } from '@/lib/dashboard-pending-actions';
 const groups = [
   { kind: 'MEETING_OVERDUE', title: 'Registrar resultado', hint: 'Reunião já passou', color: '#fb7185', Icon: WarningIcon },
   { kind: 'MEETING_UNSCHEDULED', title: 'Agendar reunião', hint: 'Sem data marcada', color: '#fbbf24', Icon: CalendarCheckIcon },
-  { kind: 'STALE_CONVERSATION', title: 'Retomar conversa', hint: 'Conversa parada', color: '#a7d81a', Icon: ChatsCircleIcon },
+  { kind: 'STALE_CONVERSATION', title: 'Retomar conversa', hint: 'Conversa parada', color: 'var(--atelier-green)', Icon: ChatsCircleIcon },
   { kind: 'STALE_QUALIFIED', title: 'Definir próximo passo', hint: 'Proposta ou reunião', color: '#c084fc', Icon: PaperPlaneTiltIcon },
   { kind: 'MEETING_SOON', title: 'Reunião em 24h', hint: 'Preparar o encontro', color: '#38bdf8', Icon: ClockIcon }
 ] as const;

@@ -13,13 +13,14 @@ import { SearchPalette } from './search-palette';
 import { openSearch } from './search-trigger';
 import { ReportPeriodNavigationProvider } from './report-period-navigation-state';
 import { BrandLogo } from './brand-logo';
+import { CompanyLogo, type ShellLogo } from './company-logo';
 import { ProfileAvatar } from './profile-avatar';
 import { AgentChat } from './agent-chat';
 import { DarwinPresenceProvider } from './darwin-presence';
 import { ToastProvider } from './ui/toast';
 import { followsTheme } from '@/lib/theme';
 
-export function AppShell({ children, user, onSignOut }: { children: React.ReactNode; user: { id?: string; role?: string | null; name: string; email: string; image?: string | null }; onSignOut: () => Promise<void> }) {
+export function AppShell({ children, user, logo, onSignOut }: { children: React.ReactNode; logo?: ShellLogo | null; user: { id?: string; role?: string | null; name: string; email: string; image?: string | null }; onSignOut: () => Promise<void> }) {
   const pathname = usePathname();
   const [pendingNavigation, setPendingNavigation] = useState<{ href: string; label: string } | null>(null);
   const pendingNavigationRef = useRef<string | null>(null);
@@ -78,7 +79,7 @@ export function AppShell({ children, user, onSignOut }: { children: React.ReactN
     <main data-atelier-design="apple" aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-ink md:grid md:grid-cols-[188px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)]">
     <aside className="hidden min-h-[100dvh] flex-col border-r border-line bg-surface-1 px-3 py-5 md:sticky md:top-0 md:flex md:h-[100dvh] md:overflow-y-auto">
       <AppNavigationLink href="/" label="Painel" onNavigationStart={rememberSearchPosition} aria-label="Arvello — painel" className="flex min-h-[62px] items-center rounded-control px-2">
-        <BrandLogo className="w-[148px] xl:w-[150px]" priority />
+        {logo ? <CompanyLogo {...logo} className="w-[148px] xl:w-[150px]" /> : <BrandLogo className="w-[148px] xl:w-[150px]" priority />}
       </AppNavigationLink>
       <div className="mt-5 flex items-center gap-1">
         <button type="button" onClick={(event) => openSearch(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" className="flex min-h-tap min-w-0 flex-1 items-center gap-2 rounded-control bg-surface-2 px-2.5 text-body text-ink-3 hover:bg-surface-3 hover:text-ink">
@@ -114,7 +115,7 @@ export function AppShell({ children, user, onSignOut }: { children: React.ReactN
         user={user}
         onSignOut={onSignOut}
         onNavigationStart={rememberSearchPosition}
-        brandLogo={<BrandLogo className="w-[150px]" priority />}
+        brandLogo={logo ? <CompanyLogo {...logo} /> : <BrandLogo className="w-[150px]" priority />}
       />
       <ReportPeriodNavigationProvider>
         {/* Screens not yet on the new colours stay black, whatever the theme. */}
