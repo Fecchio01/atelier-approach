@@ -12,8 +12,10 @@ import { displayCompanyName } from '@/lib/display-name';
 import { getBusinessNicheLabel } from '@/lib/business-category';
 import { MotionPanel } from './motion-primitives';
 import { getSelectedServiceSummary, type CommercialServiceOption } from '@/lib/commercial-ui';
+import { parseMoney, toPlainMoney } from '@/lib/company-fields';
 import { priceInCents } from '@/lib/service-sales';
 import { formatReportNote } from '@/lib/report-notes';
+import { activityLabels, channelLabels } from '@/lib/labels';
 import { formatMeetingDateTimeLocal } from '@/lib/meeting-scheduling';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
 import { LeadProposalsPanel } from './lead-proposals-panel';
@@ -25,15 +27,9 @@ type DetailTab = 'CONTACT' | 'HISTORY' | 'SALE' | 'PROPOSAL' | 'CADENCE';
 const columns = mainFunnelStages.filter((stage) => stage !== 'WON').map((stage) => ({ stage, title: stageLabels[stage] }));
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-const channelLabels: Record<string, string> = {
-  WHATSAPP: 'WhatsApp', PHONE: 'Telefone', EMAIL: 'E-mail', INSTAGRAM: 'Instagram', IN_PERSON: 'Presencial', OTHER: 'Outro'
-};
-
-const activityLabels: Record<string, string> = {
-  CONTACT: 'Contato', STAGE_CHANGE: 'Etapa alterada', FOLLOW_UP_SCHEDULED: 'Follow-up agendado',
-  FOLLOW_UP_COMPLETED: 'Follow-up concluído', FOLLOW_UP_CANCELLED: 'Follow-up cancelado', SALE_WON: 'Negócio ganho',
-  LEAD_REOPENED: 'Lead reaberto', SALE_REVERSED: 'Venda revertida', DISCARDED: 'Lead descartado', SALE_FINANCIALS_UPDATED: 'Valores da venda atualizados',
-  CRM_TASK_CREATED: 'Ação criada', CRM_TASK_UPDATED: 'Ação atualizada', CRM_TASK_COMPLETED: 'Ação concluída', CRM_TASK_CANCELLED: 'Ação cancelada'
+const historyChannels: Record<string, string> = channelLabels;
+const historyLabels: Record<string, string> = {
+  ...activityLabels, CONTACT: 'Contato', STAGE_CHANGE: 'Etapa alterada'
 };
 
 function dateTimeLabel(value: string) {
@@ -143,7 +139,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           setLead(fresh.lead);
           setStageDraft(normalizeFunnelStage(fresh.lead.stage));
         } catch {
-          setError(`${message} Não foi possível carregar os detalhes atuais. Feche e abra o lead novamente.`);
+          setError(`${message} Não foi possível carregar os detalhes atuais. Feche e abra a empresa novamente.`);
         } finally {
           router.refresh();
         }
@@ -227,8 +223,8 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
 
   async function closeLead(id: string) {
     if (saleMode === 'MANUAL') {
-      const saleValue = saleValues[id] ?? '';
-      const mrr = mrrValues[id] ?? '';
+      const saleValue = toPlainMoney(saleValues[id] ?? '');
+      const mrr = toPlainMoney(mrrValues[id] ?? '');
       try { priceInCents(saleValue); priceInCents(mrr); } catch {
         setError('Informe valores válidos para venda e MRR, com até duas casas decimais.');
         return;
@@ -236,7 +232,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
       await updateLead(id, { stage: 'WON', saleValue: Number(saleValue), mrr: Number(mrr) });
       return;
     }
-    await updateLead(id, { stage: 'WON', serviceItems: selectedServiceIds.map((serviceId) => ({ id: serviceId, price: salePrices[serviceId] })) });
+    await updateLead(id, { stage: 'WON', serviceItems: selectedServiceIds.map((serviceId) => ({ id: serviceId, price: toPlainMoney(salePrices[serviceId] ?? '') })) });
   }
 
   async function saveFinancials(id: string) {
@@ -244,9 +240,9 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     const details: Record<string, number> = {};
     for (const [key, value] of [['saleValue', saleValues[id]], ['mrr', mrrValues[id]]] as const) {
       if (value === undefined || !value.trim()) continue;
-      const number = Number(value);
-      if (!Number.isFinite(number) || number < 0) {
-        setError('Valores monetários devem ser não negativos.');
+      const number = parseMoney(value);
+      if (number === null) {
+        setError('Informe valores válidos, como 1.500,50.');
         return;
       }
       details[key] = number;
@@ -291,12 +287,13 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     const pendingFollowUps = lead.followUps.filter((followUp) => followUp.state === 'PENDING');
     const activeFollowUp = pendingFollowUps[0];
     const showFollowUpCard = Boolean(activeFollowUp) || ['IN_CONVERSATION', 'QUALIFIED', 'PROPOSAL', 'MEETING'].includes(normalizeFunnelStage(lead.stage));
-    const selectedSummary = getSelectedServiceSummary(services, selectedServiceIds, salePrices);
+    const plainPrices = Object.fromEntries(Object.entries(salePrices).map(([id, price]) => [id, toPlainMoney(price)]));
+    const selectedSummary = getSelectedServiceSummary(services, selectedServiceIds, plainPrices);
     const invalidSalePrice = selectedServiceIds.some((id) => {
-      try { priceInCents(salePrices[id]); return false; } catch { return true; }
+      try { priceInCents(plainPrices[id]); return false; } catch { return true; }
     });
     const invalidManualValues = saleMode === 'MANUAL' && [saleValues[lead.id], mrrValues[lead.id]].some((value) => {
-      try { priceInCents(value ?? ''); return false; } catch { return true; }
+      try { priceInCents(toPlainMoney(value ?? '')); return false; } catch { return true; }
     });
     const stageChanged = stageDraft !== normalizeFunnelStage(lead.stage);
     const meetingDateChanged = meetingAtInput !== formatMeetingDateTimeLocal(lead.meetingAt);
@@ -364,10 +361,10 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           <p className="text-sm text-white/60">Negócio ganho. Venda: {currency.format(Number(lead.saleValue ?? 0))}. MRR: {currency.format(Number(lead.mrr ?? 0))}. Você pode corrigir os valores manualmente.</p>
           <div className="grid grid-cols-2 gap-3">
             <label className="grid min-w-0 gap-1 text-xs text-white/55">Valor da venda
-              <input aria-label="Valor da venda" inputMode="decimal" type="number" min="0" step="0.01" value={saleValues[lead.id] ?? lead.saleValue ?? ''} onChange={(event) => { setFinancialsSaved(false); setSaleValues({ ...saleValues, [lead.id]: event.target.value }); }} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
+              <input aria-label="Valor da venda" inputMode="decimal" type="text" value={saleValues[lead.id] ?? lead.saleValue ?? ''} onChange={(event) => { setFinancialsSaved(false); setSaleValues({ ...saleValues, [lead.id]: event.target.value }); }} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
             </label>
             <label className="grid min-w-0 gap-1 text-xs text-white/55">MRR
-              <input aria-label="MRR" inputMode="decimal" type="number" min="0" step="0.01" value={mrrValues[lead.id] ?? lead.mrr ?? ''} onChange={(event) => { setFinancialsSaved(false); setMrrValues({ ...mrrValues, [lead.id]: event.target.value }); }} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
+              <input aria-label="MRR" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? lead.mrr ?? ''} onChange={(event) => { setFinancialsSaved(false); setMrrValues({ ...mrrValues, [lead.id]: event.target.value }); }} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
             </label>
           </div>
           <button type="button" disabled={savingId === lead.id} onClick={() => saveFinancials(lead.id)} className="min-h-11 rounded-md bg-[var(--atelier-green)] px-3 text-sm font-semibold text-black disabled:opacity-60">{savingId === lead.id ? 'Salvando valores…' : 'Salvar valores da venda'}</button>
@@ -393,7 +390,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
                     <span className="min-w-0 break-words">{service.name}<span className="mt-1 block text-xs text-white/55">Preço padrão: {currency.format(Number(service.price))} · {service.billingType === 'MONTHLY' ? 'Mensal' : 'Cobrança única'}</span></span>
                   </label>
                   {selected ? <label className="grid gap-1 text-xs text-white/55">Preço nesta venda
-                    <input aria-label={`Preço nesta venda: ${service.name}`} inputMode="decimal" type="number" min="0" step="0.01" value={salePrices[service.id] ?? service.price} onChange={(event) => setSalePrices((previous) => ({ ...previous, [service.id]: event.target.value }))} className="min-h-10 min-w-0 rounded-md border border-white/20 bg-black/40 px-2 text-sm text-white" />
+                    <input aria-label={`Preço nesta venda: ${service.name}`} inputMode="decimal" type="text" value={salePrices[service.id] ?? service.price} onChange={(event) => setSalePrices((previous) => ({ ...previous, [service.id]: event.target.value }))} className="min-h-10 min-w-0 rounded-md border border-white/20 bg-black/40 px-2 text-sm text-white" />
                   </label> : null}
                 </div>;
               }) : <p className="text-sm text-white/60">Nenhum serviço ativo. Cadastre serviços nas Configurações comerciais ou feche sem valores.</p>}
@@ -404,10 +401,10 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
               <p className="text-sm text-white/60">Informe os valores acordados. Esses números serão registrados diretamente na venda.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="grid min-w-0 gap-1 text-xs text-white/55">Valor da venda
-                  <input aria-label="Valor manual da venda" inputMode="decimal" type="number" min="0" step="0.01" value={saleValues[lead.id] ?? ''} onChange={(event) => setSaleValues({ ...saleValues, [lead.id]: event.target.value })} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
+                  <input aria-label="Valor manual da venda" inputMode="decimal" type="text" value={saleValues[lead.id] ?? ''} onChange={(event) => setSaleValues({ ...saleValues, [lead.id]: event.target.value })} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
                 </label>
                 <label className="grid min-w-0 gap-1 text-xs text-white/55">MRR
-                  <input aria-label="MRR manual" inputMode="decimal" type="number" min="0" step="0.01" value={mrrValues[lead.id] ?? ''} onChange={(event) => setMrrValues({ ...mrrValues, [lead.id]: event.target.value })} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
+                  <input aria-label="MRR manual" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? ''} onChange={(event) => setMrrValues({ ...mrrValues, [lead.id]: event.target.value })} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
                 </label>
               </div>
               {invalidManualValues ? <p role="alert" className="text-sm text-red-200">Informe valores válidos, com até duas casas decimais.</p> : null}
@@ -422,7 +419,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
         {activeTab === 'HISTORY' ? <section className="grid gap-4">{lead.activities.length ? (
           <ol className="grid max-h-60 gap-3 overflow-y-auto rounded-xl border border-white/[0.09] bg-black/10 p-4 text-sm text-white/70" aria-label="Histórico de atividades">
             {lead.activities.map((activity) => <li key={activity.id} className="rounded-md border border-white/10 p-2">
-              <div className="flex flex-wrap gap-x-2 text-xs text-white/55"><strong className="text-white/80">{activityLabels[activity.type] ?? activity.type}</strong>{activity.channel ? <span>{channelLabels[activity.channel] ?? activity.channel}</span> : null}<time dateTime={activity.createdAt}>{dateTimeLabel(activity.createdAt)}</time></div>
+              <div className="flex flex-wrap gap-x-2 text-xs text-white/55"><strong className="text-white/80">{historyLabels[activity.type] ?? activity.type}</strong>{activity.channel ? <span>{historyChannels[activity.channel] ?? activity.channel}</span> : null}<time dateTime={activity.createdAt}>{dateTimeLabel(activity.createdAt)}</time></div>
               <p className="mt-1 break-words text-xs text-white/55">{activity.actorName ?? 'Membro da equipe'}</p>
               <p className="mt-1 break-words">{formatReportNote(activity.note)}</p>
             </li>)}

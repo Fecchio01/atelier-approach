@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ArrowDownIcon, FilePdfIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 
+import { isMoneyEntry, parseMoney } from '@/lib/company-fields';
 import { customGoalGroupKeys, customGoalGroups, customGoalIconLabels, customGoalIcons, inferCustomGoalGroup, inferCustomGoalIcon, type CustomGoalIcon, type CustomGoalGroup } from '@/lib/custom-goals';
 import type { GoalMetricKey } from '@/lib/metrics';
 import { parseGoalDocumentText } from '@/lib/goal-pdf';
@@ -114,8 +115,9 @@ export function GoalImporter({ onApply, disabled = false, onActivityChange }: {
   async function apply() {
     if (applying || rows.length === 0) return;
     const hasInvalidRow = rows.some((row) => {
-      const target = Number(row.target.replace(',', '.'));
-      const current = Number(row.current.replace(',', '.'));
+      const read = (value: string) => isMoneyEntry(row.destination, row.unit) ? (value.trim() ? parseMoney(value) ?? Number.NaN : 0) : Number(value.replace(',', '.'));
+      const target = read(row.target);
+      const current = read(row.current);
       return !row.name.trim() || !Number.isFinite(target) || target < 0 || !Number.isFinite(current) || current < 0;
     });
     if (hasInvalidRow) {
@@ -181,10 +183,10 @@ export function GoalImporter({ onApply, disabled = false, onActivityChange }: {
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="grid gap-1 text-[10px] text-white/45">Meta
-                <input aria-label={`Meta sugerida ${index + 1}`} type="number" inputMode="decimal" min="0" step="any" value={row.target} onChange={(event) => updateRow(row.id, { target: event.target.value })} className="h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50" />
+                <input aria-label={`Meta sugerida ${index + 1}`} type={isMoneyEntry(row.destination, row.unit) ? 'text' : 'number'} inputMode="decimal" min="0" step="any" value={row.target} onChange={(event) => updateRow(row.id, { target: event.target.value })} className="h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50" />
               </label>
               <label className="grid gap-1 text-[10px] text-white/45">Progresso inicial
-                <input aria-label={`Progresso sugerido ${index + 1}`} type="number" inputMode="decimal" min="0" step="any" value={row.current} onChange={(event) => updateRow(row.id, { current: event.target.value })} className="h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50" />
+                <input aria-label={`Progresso sugerido ${index + 1}`} type={isMoneyEntry(row.destination, row.unit) ? 'text' : 'number'} inputMode="decimal" min="0" step="any" value={row.current} onChange={(event) => updateRow(row.id, { current: event.target.value })} className="h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2.5 text-sm text-white outline-none focus:border-[var(--atelier-green)]/50" />
               </label>
             </div>
           </div>

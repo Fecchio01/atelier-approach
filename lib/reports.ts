@@ -7,6 +7,7 @@ import type { GoalMetricActuals, GoalMetricKey } from './metrics';
 import { getStageEvents } from './approach-events';
 import { loadApproaches } from './approach-loader';
 import { addImportedMetricTotals, getImportedMetricTotalsForExactRange, type ImportedMetricTotals } from './metric-imports';
+import { plural } from './labels';
 import { formatReportNote } from './report-notes';
 
 export type ReportRange = { from: Date; to: Date; now?: Date };
@@ -362,7 +363,7 @@ export function buildRecommendations(report: WeeklyMonthlyReport): Recommendatio
     recommendations.push({
       metric: 'conversionRate', direction: 'increase',
       message: 'Nenhum ganho foi registrado no período selecionado.',
-      basis: `0 ganhos para ${report.conversion.approaches} abordagens registradas no CRM.`
+      basis: `0 ganhos para ${plural(report.conversion.approaches, 'abordagem registrada', 'abordagens registradas')} no CRM.`
     });
   }
   if (report.notes.total === 0) {
