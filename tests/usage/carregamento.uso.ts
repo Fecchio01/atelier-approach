@@ -12,3 +12,13 @@ test('abrir as telas muitas vezes nunca quebra a montagem', async ({ page, error
   }
   expect(errors).toEqual([]);
 });
+
+test('salvar várias vezes seguidas sempre confirma', async ({ page }) => {
+  for (let round = 0; round < 10; round += 1) {
+    await open(page, '/metas');
+    const weekly = page.getByRole('tabpanel', { name: 'Semanal' });
+    await weekly.getByRole('spinbutton', { name: 'Meta para interesses' }).fill(String(40 + round));
+    await weekly.getByRole('button', { name: 'Salvar metas' }).click();
+    await expect(weekly.getByRole('status').filter({ hasText: /salva/ })).toBeVisible({ timeout: 15_000 });
+  }
+});

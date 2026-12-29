@@ -103,6 +103,8 @@ test('mudar a etapa pela ficha oferece Desfazer sem cobrir botões', async ({ pa
   await capture('ficha-desfazer');
 
   const back = undone(page);
+  // The notice before this one takes a moment to leave.
+  await expect(toast(page).getByRole('button', { name: 'Desfazer' })).toHaveCount(1);
   await toast(page).getByRole('button', { name: 'Desfazer' }).click();
   expect((await back).status()).toBe(200);
   await expect(stage).toHaveValue('IN_CONVERSATION');
@@ -142,6 +144,8 @@ test('descartar em um toque pela ficha, pelo menu e pelo arraste, com motivo e D
   expect((await saved).status()).toBe(200);
   await expect(trash(page)).toContainText('Motivo: Outro: Vai fechar as portas');
   let back = undone(page);
+  // The notice before this one takes a moment to leave.
+  await expect(toast(page).getByRole('button', { name: 'Desfazer' })).toHaveCount(1);
   await toast(page).getByRole('button', { name: 'Desfazer' }).click();
   expect((await back).status()).toBe(200);
   await expect(trash(page).getByRole('button', { name: `Abrir detalhes de ${name}` })).toHaveCount(0);
@@ -160,6 +164,8 @@ test('descartar em um toque pela ficha, pelo menu e pelo arraste, com motivo e D
   expect((await saved).status()).toBe(200);
   await expect(trash(page).getByRole('button', { name: `Abrir detalhes de ${name}` })).toContainText('Motivo: Sem perfil');
   back = undone(page);
+  // The notice before this one takes a moment to leave.
+  await expect(toast(page).getByRole('button', { name: 'Desfazer' })).toHaveCount(1);
   await toast(page).getByRole('button', { name: 'Desfazer' }).click();
   expect((await back).status()).toBe(200);
 });
