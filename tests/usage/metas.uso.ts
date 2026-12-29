@@ -20,6 +20,9 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(page.getByRole('menuitem', { name: 'Encerrar ciclo' })).toHaveCount(role === 'dono' ? 1 : 0);
         await capture(`metas-${role}-menu-${theme}`);
         if (role === 'vendedor') return;
+        // A full page capture resizes the window, which closes the menu: open it again.
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Opções das metas semanais' }).click();
         await page.getByRole('menuitem', { name: 'Importar metas de PDF' }).click();
         await expect(weekly.getByRole('heading', { name: 'Importar metas de PDF' })).toBeVisible();
         await capture(`metas-importar-${theme}`, { strict: true });
@@ -46,6 +49,7 @@ test('salvar uma meta junto dos campos vale no painel', async ({ page }) => {
   await weekly.getByRole('button', { name: 'Salvar metas' }).click();
   await expect(weekly.getByRole('status').filter({ hasText: /salv/i })).toBeVisible();
   await open(page, '/');
+  await page.getByText(/^Ver as outras \d+ metas/).first().click();
   await expect(page.getByText(/\d+ de 11$/).first()).toBeVisible();
 });
 
