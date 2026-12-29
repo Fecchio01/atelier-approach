@@ -103,10 +103,10 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-control bg-surface-2 ${className}`} />;
 }
 
-export function PageHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
+export function PageHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description: string; action?: ReactNode }) {
   return <header data-testid="page-heading" className="flex flex-col gap-4 pb-2 sm:flex-row sm:items-end sm:justify-between">
     <div className="max-w-3xl">
-      <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)]">{eyebrow}</p>
+      {eyebrow ? <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)]">{eyebrow}</p> : null}
       <h1 className="mt-1 text-largetitle font-bold text-ink">{title}</h1>
       <p className="mt-2 text-body text-ink-3">{description}</p>
     </div>
