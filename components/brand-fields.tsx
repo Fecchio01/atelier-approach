@@ -123,10 +123,10 @@ export function BrandFields({ draft, onChange, savedLogo = null }: {
   }
 
   return <div className="grid min-w-0 gap-4">
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid items-start gap-4 sm:grid-cols-2">
       <ColorInput label="Cor principal" value={draft.primary} onChange={(primary) => onChange({ ...draft, primary })} />
       {draft.secondary === null
-        ? <div className="flex items-end"><Button variant="quiet" onClick={() => onChange({ ...draft, secondary: draft.primary })}>Adicionar cor secundária</Button></div>
+        ? <div className="flex self-end"><Button variant="quiet" onClick={() => onChange({ ...draft, secondary: draft.primary })}>Adicionar cor secundária</Button></div>
         : <div className="grid gap-1">
           <ColorInput label="Cor secundária" value={draft.secondary} onChange={(secondary) => onChange({ ...draft, secondary })} />
           <Button variant="quiet" className="justify-self-start" onClick={() => onChange({ ...draft, secondary: null })}>Tirar a secundária</Button>
