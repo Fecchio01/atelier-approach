@@ -140,6 +140,6 @@ Tela não convertida fica preta mesmo com o tema claro: a estrutura a envolve em
 Ao entrar na lista, a tela também passa a usar o Darwin compacto (botão no canto; no celular, no cabeçalho).
 Componente usado em telas convertidas e não convertidas pode usar os nomes novos: dentro do escopo antigo eles valem preto.
 
-Fora da estrutura (entrada, cadastro, convite, primeira configuração) o `data-theme-legacy` está no próprio `<main>`: retire o atributo ao converter. A conversa do Darwin (`agent-chat.tsx`) também o tem.
+Entrada, cadastro, convite e primeira configuração já seguem o tema, sempre nas cores do produto: o `<main>` delas leva `data-default-brand`. A conversa do Darwin (`agent-chat.tsx`) ainda tem `data-theme-legacy`.
 
 Quando a última tela for convertida: apague `convertedScreens`, `followsTheme`, o seletor `[data-theme-legacy]` e o bloco "Old names" do CSS.

@@ -26,7 +26,7 @@ export function themeViewport(theme: Theme) {
  * whatever the person chose. Add a route here once it is converted; delete this
  * list and `followsTheme` when the last one is. See docs/design.md.
  */
-const convertedScreens = ['/equipe'];
+const convertedScreens = ['/equipe', '/configuracoes'];
 
 export function followsTheme(pathname: string) {
   return convertedScreens.some((screen) => pathname === screen || pathname.startsWith(`${screen}/`));

@@ -43,6 +43,23 @@ export function Field({ label, hideLabel = false, hint, error, className = '', .
   </div>;
 }
 
+export function TextArea({ label, hint, className = '', ...props }: ComponentProps<'textarea'> & { label: string; hint?: ReactNode }) {
+  const id = useId();
+  return <div className={`grid min-w-0 gap-1.5 ${className}`}>
+    <label htmlFor={id} className="text-body font-medium text-ink">{label}</label>
+    <textarea id={id} aria-describedby={hint ? `${id}-note` : undefined} className={`${fieldClass} py-2.5`} {...props} />
+    {hint ? <p id={`${id}-note`} className="text-caption text-ink-3">{hint}</p> : null}
+  </div>;
+}
+
+export function Select({ label, className = '', children, ...props }: ComponentProps<'select'> & { label: string }) {
+  const id = useId();
+  return <div className={`grid min-w-0 gap-1.5 ${className}`}>
+    <label htmlFor={id} className="text-body font-medium text-ink">{label}</label>
+    <select id={id} className={fieldClass} {...props}>{children}</select>
+  </div>;
+}
+
 /** An inset grouped list: title above, explanation below, rows split by hairlines. */
 export function Group({ title, footer, children, className = '' }: { title?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string }) {
   const id = useId();

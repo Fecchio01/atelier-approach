@@ -8,19 +8,19 @@ const chosenTheme = async () => parseTheme((await cookies()).get(themeCookie)?.v
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: 'Arvelo Approach',
-    applicationName: 'Arvelo Approach',
-    description: 'Plataforma comercial Arvelo',
+    title: 'Arvello Approach',
+    applicationName: 'Arvello Approach',
+    description: 'Plataforma comercial Arvello Approach',
     icons: {
       icon: [
         { url: '/brand/arvello_approach_sem_nome_fundo_preto.png?v=7', type: 'image/png' }
       ],
-      apple: [{ url: '/icons/arvelo-approach-apple.png?v=7', sizes: '180x180', type: 'image/png' }]
+      apple: [{ url: '/icons/arvello-approach-apple.png?v=8', sizes: '180x180', type: 'image/png' }]
     },
     manifest: null,
     appleWebApp: {
       capable: true,
-      title: 'Arvelo Approach',
+      title: 'Arvello Approach',
       // The translucent status bar writes in white, which only reads on black.
       statusBarStyle: await chosenTheme() === 'dark' ? 'black-translucent' : 'default'
     }

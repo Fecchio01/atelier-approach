@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { saveBrandAction } from '@/app/(app)/configuracoes/brand-actions';
 import type { LogoTone } from '@/lib/company-brand';
 import { BrandFields, defaultBrandDraft, type BrandDraft } from './brand-fields';
-import { Button, Card } from './ui';
+import { Button, Group } from './ui';
 
 export function BrandForm({ primary, secondary, logo }: { primary: string; secondary: string | null; logo: { url: string; tone: LogoTone } | null }) {
   const router = useRouter();
@@ -26,16 +26,16 @@ export function BrandForm({ primary, secondary, logo }: { primary: string; secon
     router.refresh();
   }
 
-  return <Card className="p-4 sm:p-6">
-    <h2 className="text-headline font-semibold text-ink">Cores e logo</h2>
-    <p className="mt-1 text-body text-ink-3">Valem para toda a equipe, no sistema e nas propostas.</p>
-    <form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-4">
-      <BrandFields draft={draft} savedLogo={logo} onChange={(next) => { setResult(null); setDraft(next); }} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Salvando…' : 'Salvar marca'}</Button>
-        <Button variant="quiet" onClick={() => { setResult({ ok: true, message: 'Padrão Arvello Approach na prévia. Salve para aplicar.' }); setDraft(defaultBrandDraft); }}>Voltar ao padrão</Button>
-        {result ? <p role="status" className={`text-caption ${result.ok ? 'text-ink-2' : 'text-danger'}`}>{result.message}</p> : null}
-      </div>
-    </form>
-  </Card>;
+  return <Group title="Cores e logo" footer="Valem para toda a equipe, no sistema e nas propostas.">
+    <li className="p-4">
+      <form onSubmit={(event) => void save(event)} noValidate className="grid gap-4">
+        <BrandFields draft={draft} savedLogo={logo} onChange={(next) => { setResult(null); setDraft(next); }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Salvando…' : 'Salvar marca'}</Button>
+          <Button variant="quiet" onClick={() => { setResult({ ok: true, message: 'Padrão Arvello Approach na prévia. Salve para aplicar.' }); setDraft(defaultBrandDraft); }}>Voltar ao padrão</Button>
+          {result ? <p role="status" className={`text-caption ${result.ok ? 'text-ink-2' : 'text-danger'}`}>{result.message}</p> : null}
+        </div>
+      </form>
+    </li>
+  </Group>;
 }
