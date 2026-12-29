@@ -130,7 +130,7 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
   }
 
   async function remove(batchId: string) {
-    if (!window.confirm('Remover apenas este lote importado? Os registros do CRM e relatórios diários já fechados não serão alterados.')) return;
+    if (!window.confirm('Remover apenas este lote importado? Os registros do funil e relatórios diários já fechados não serão alterados.')) return;
     const response = await fetch(`/api/metric-imports/${encodeURIComponent(batchId)}`, { method: 'DELETE' });
     if (!response.ok) { setError('Não foi possível remover este lote.'); return; }
     router.refresh();

@@ -106,7 +106,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: 'Dados do CRM inválidos.' }, { status: 400 });
+    return Response.json({ error: 'Dados do funil inválidos.' }, { status: 400 });
   }
 
   const hasStage = Object.prototype.hasOwnProperty.call(body, 'stage');
@@ -374,7 +374,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         where: { leadId: id, state: 'PENDING' },
         data: { state: 'CANCELLED', cancelledAt: now, cancelledById: actor.id }
       });
-      await tx.followUp.create({ data: { leadId: id, dueDate: scheduledDueDate, ownerId: actor.id, returnStage: lead.stage, note: 'Retorno agendado pelo CRM.' } });
+      await tx.followUp.create({ data: { leadId: id, dueDate: scheduledDueDate, ownerId: actor.id, returnStage: lead.stage, note: 'Retorno agendado pelo funil.' } });
       await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_SCHEDULED', note: 'Follow-up agendado.' }) });
     }
 
@@ -410,7 +410,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         await tx.followUp.update({ where: { id: followUpId }, data: { state: 'CANCELLED', cancelledAt: now, cancelledById: actor.id } });
         await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_CANCELLED', note: followUpAction === 'RESCHEDULE' ? 'Follow-up reagendado.' : 'Follow-up cancelado.' }) });
         if (followUpAction === 'RESCHEDULE' && dueDate) {
-          await tx.followUp.create({ data: { leadId: id, dueDate, ownerId: actor.id, returnStage: followUp.returnStage, note: 'Retorno reagendado pelo CRM.' } });
+          await tx.followUp.create({ data: { leadId: id, dueDate, ownerId: actor.id, returnStage: followUp.returnStage, note: 'Retorno reagendado pelo funil.' } });
           await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_SCHEDULED', note: 'Novo follow-up agendado.' }) });
         }
       }

@@ -284,7 +284,7 @@ test('takes a duplicate approach to its existing CRM record with a clear notice'
     await route.fulfill({
       status: 409,
       contentType: 'application/json',
-      body: JSON.stringify({ error: 'Esta empresa já está no CRM.', href: '/crm?lead=acceptance-duplicate' })
+      body: JSON.stringify({ error: 'Esta empresa já está no funil.', href: '/crm?lead=acceptance-duplicate' })
     });
   });
 
@@ -297,7 +297,7 @@ test('takes a duplicate approach to its existing CRM record with a clear notice'
   await page.getByRole('button', { name: 'Salvar abordagem' }).click();
 
   await expect(page).toHaveURL(/\/crm\?lead=acceptance-duplicate/);
-  await expect(page.locator('p[role="alert"]')).toHaveText('Esta empresa já está no CRM.');
+  await expect(page.locator('p[role="alert"]')).toHaveText('Esta empresa já está no funil.');
 });
 
 test('keeps the operational dashboard usable on a narrow viewport', async ({ page }) => {
@@ -315,7 +315,7 @@ test('keeps primary navigation available away from the dashboard', async ({ page
   await page.goto('/pesquisa');
 
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Painel' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'CRM' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Funil' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Pesquisa' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Metas' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Relatórios' })).toBeVisible();

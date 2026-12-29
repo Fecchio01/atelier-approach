@@ -29,7 +29,7 @@ const channels: Channel[] = ['WHATSAPP', 'PHONE', 'INSTAGRAM', 'EMAIL'];
 
 /** Company names are unique per company, so a leak between them shows up on screen. */
 export function leadName(company: CompanyKey, index: number) {
-  const suffix = { arvello: '', aurora: ' Aurora', horizonte: ' Horizonte', nova: ' Nova' }[company];
+  const suffix = { arvello: '', aurora: ' Aurora', horizonte: ' Horizonte', nova: ' Nova', estreia: ' Estreia' }[company];
   return `${funnel[index][0]}${suffix}`;
 }
 

@@ -102,7 +102,7 @@ export function ResearchCampaignPanel() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--atelier-green)]">Prospecção assistida</p>
           <h2 id="research-campaign-heading" className="mt-1 text-lg font-semibold">Campanhas de pesquisa</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-white/55">A busca roda em segundo plano e salva candidatos e fontes. Encontrar uma empresa não cria lead nem conta como abordagem no CRM.</p>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-white/55">A busca roda em segundo plano e salva candidatos e fontes. Encontrar uma empresa não cria lead nem conta como abordagem no funil.</p>
         </div>
       </div>
 

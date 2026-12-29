@@ -14,7 +14,7 @@ test('pesquisa e registro da primeira abordagem', async ({ page, capture }, test
   await open(page, '/pesquisa');
   await capture('pesquisa-vazia');
   await page.getByLabel('Nicho').fill('estética automotiva');
-  await page.getByRole('button', { name: /^(Pesquisar|Buscar)/ }).click();
+  await page.getByRole('button', { name: 'Pesquisar', exact: true }).click();
   await expect(page.getByRole('heading', { name: results[0].name })).toBeVisible();
   await capture('pesquisa-resultados');
 
@@ -23,7 +23,7 @@ test('pesquisa e registro da primeira abordagem', async ({ page, capture }, test
   await first.getByLabel('Canal').selectOption('WHATSAPP');
   await capture('pesquisa-abordagem');
   await first.getByRole('button', { name: 'Salvar abordagem' }).click();
-  await expect(first.getByText('Abordagem salva no CRM.')).toBeVisible();
+  await expect(first.getByText('Abordagem salva no funil.')).toBeVisible();
   await capture('pesquisa-abordagem-salva');
   await open(page, '/crm');
   await expect(page.getByText(results[0].name).first()).toBeVisible();

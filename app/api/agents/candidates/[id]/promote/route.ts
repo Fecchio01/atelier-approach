@@ -86,7 +86,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return Response.json({ error: 'Confira a identidade da empresa antes de adicioná-la.', requiresIdentityReview: true }, { status: 409 });
     }
     if (result.kind === 'lead_discarded') {
-      return Response.json({ error: 'Esta empresa já está na lixeira do CRM.', leadId: result.leadId }, { status: 409 });
+      return Response.json({ error: 'Esta empresa já está na lixeira do funil.', leadId: result.leadId }, { status: 409 });
     }
 
     return Response.json({

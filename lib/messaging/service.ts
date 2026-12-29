@@ -14,7 +14,7 @@ export async function createMessageDraft(input: { leadId: string; channel: Chann
   const lead = await prisma.lead.findUnique({ where: { id: input.leadId }, select: { id: true, version: true, stage: true, phone: true, whatsapp: true } });
   if (!lead || lead.stage === 'WON' || lead.stage === 'DISCARDED') throw new Error('Empresa indisponível para contato.');
   const actualContacts = [lead.whatsapp, lead.phone].filter((value): value is string => Boolean(value)).map(normalizeContact);
-  if (!actualContacts.includes(normalized)) throw new Error('O destinatário precisa corresponder ao contato salvo no CRM.');
+  if (!actualContacts.includes(normalized)) throw new Error('O destinatário precisa corresponder ao contato salvo no funil.');
   const suppressed = await prisma.contactSuppression.findUnique({ where: { organizationId_channel_normalizedContact: { organizationId: await currentOrganizationId(), channel: input.channel, normalizedContact: normalized } } });
   if (suppressed) throw new Error('Este contato está na lista de supressão.');
   return prisma.messagingMessage.upsert({
