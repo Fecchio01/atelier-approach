@@ -30,6 +30,7 @@ type SourceCheckpoint = RecoveryCheckpoint & {
   apifyAttempted?: boolean;
   apifyRunId?: string;
   apifyFailed?: boolean;
+  paidLimitReached?: boolean;
   openBaseUnavailable?: boolean;
   nationalFallbackUsed?: boolean;
   nationalSearchVersion?: number;
@@ -117,6 +118,10 @@ export function describeShortfall(campaign: CampaignPlace, checkpoint: SourceChe
   if (down.length) {
     const names = down.length > 1 ? `${down.slice(0, -1).join(', ')} e ${down.at(-1)}` : down[0];
     return { reason: 'SOURCE_DOWN', message: `O Darwin consultou as fontes disponíveis, mas ${names} não ${down.length > 1 ? 'responderam' : 'respondeu'}: ${total}${next}` };
+  }
+
+  if (checkpoint.paidLimitReached) {
+    return { reason: 'PARTIAL', message: `O Darwin consultou as fontes disponíveis, mas o limite diário de buscas pagas no Google Maps foi atingido: ${total} As tentativas de hoje terminaram.` };
   }
 
   const cities = checkpoint.fsqCities?.length ?? 0;

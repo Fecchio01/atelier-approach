@@ -1,6 +1,7 @@
 import { toWhatsAppHref } from './contact-links';
 import type { ExternalBusiness } from './osm';
 import { readLimitedText, safeHttpUrl } from './prospect-enrichment';
+import { safeFetch } from './safe-fetch';
 
 const FETCH_TIMEOUT_MS = 4_000;
 const MAX_REDIRECTS = 3;
@@ -37,8 +38,8 @@ async function fetchPage(website: string): Promise<Page | null> {
   for (let hop = 0; url && hop <= MAX_REDIRECTS; hop += 1) {
     const name = new URL(url).hostname;
     if (!name.includes('.') || /^[\d.]+$/.test(name) || name.startsWith('[')) return null;
-    const response: Response = await fetch(url, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'manual',
+    const response: Response = await safeFetch(url, {
+      timeoutMs: FETCH_TIMEOUT_MS,
       headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'AtelierApproach/1.0' }
     });
     const location = response.headers.get('location');
@@ -100,7 +101,7 @@ export function extractSiteContacts({ url, html }: Page): SiteContacts {
 async function locate(map: string) {
   let target = map;
   if (/goo\.gl/i.test(new URL(map).hostname)) {
-    const response = await fetch(map, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'manual' });
+    const response = await safeFetch(map, { timeoutMs: FETCH_TIMEOUT_MS });
     target = response.headers.get('location') ?? '';
   }
   const point = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(target) ?? /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(target);

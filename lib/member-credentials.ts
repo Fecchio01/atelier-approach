@@ -3,6 +3,9 @@ import { authenticateInternalUser } from './internal-auth';
 import { hashPassword, verifyPassword } from './password';
 import { PRIMARY_ORGANIZATION_ID } from './tenant';
 
+// Checked when there is no stored password, so the answer takes as long as for a real account.
+let decoyHash: Promise<string> | undefined;
+
 export async function authenticateMember(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
   const credential = await prisma.memberCredential.findUnique({
@@ -16,6 +19,7 @@ export async function authenticateMember(email: string, password: string) {
     return { id: credential.member.id, name: credential.member.name, email: credential.member.email, organizationId: credential.member.organizationId };
   }
 
+  await verifyPassword(password, await (decoyHash ??= hashPassword('no-account-has-this-password')));
   const legacy = authenticateInternalUser(normalizedEmail, password);
   if (!legacy) return null;
   const profile = await unscopedPrisma.memberProfile.findUnique({ where: { id: legacy.id }, select: { removedAt: true } });

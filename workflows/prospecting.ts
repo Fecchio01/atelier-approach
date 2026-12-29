@@ -13,7 +13,9 @@ import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import { FSQ_SEARCH_VERSION } from '@/lib/research/preferences';
 import { forThisSeller, loadSellerDescription } from '@/lib/research/buyer-profile';
 import { getApifyGooglePlacesSearch, isApifyGooglePlacesEnabled, startApifyGooglePlacesSearch } from '@/lib/research/apify-google-places';
-import { rotationCitiesAfter, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { rotationCitiesAfter, AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { takePaidSearch } from '@/lib/paid-search';
+import { isRoutineKey } from '@/lib/research/daily-plan';
 import { describeShortfall, readRecovery, type RecoveryCheckpoint } from '@/lib/research/campaign-recovery';
 import { isCityPinned, meetsRequirements, readRequirements, type ContactRequirement } from '@/lib/research/preferences';
 import { dataQualityScore } from '@/lib/lead-score';
@@ -36,6 +38,8 @@ type CampaignCheckpoint = RecoveryCheckpoint & {
   /** Google Maps gave no answer. With a run id kept, that same run can still be read. */
   apifyFailed?: boolean;
   openBaseUnavailable?: boolean;
+  /** The company had no paid lookup left, so Google Maps was not asked. */
+  paidLimitReached?: boolean;
   /** Set only when every city planned for this campaign answered. */
   fsqSearch?: number;
   /** Cities that answered. A failed one is never listed here. */
@@ -116,7 +120,8 @@ async function processCampaignArea(campaignId: string): Promise<{ completed: boo
   // already closed. One lookup per campaign, and whatever it brings is the batch.
   if (isApifyGooglePlacesEnabled()) {
     if (!checkpoint.apifyCompleted) {
-      const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, dailyQuery(campaign.niche, terms), campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria), terms);
+      const apifyResult = await processApifyCampaignBatch(campaign.id, campaign.checkpointVersion, dailyQuery(campaign.niche, terms), campaign.niche, campaign.city ?? campaign.region, campaign.region, campaign.maxCandidates, availableCount, checkpoint, readRequirements(campaign.criteria), terms,
+        campaign.ownerId === AUTONOMOUS_CAMPAIGN_OWNER_ID && isRoutineKey(campaign.idempotencyKey ?? '') ? 'routine' : 'manual');
       return { completed: false, status: 'RUNNING', ...(apifyResult === 'WAITING' ? { waitingForApify: true } : {}) };
     }
     await finishShort(campaign, checkpoint, availableCount);
@@ -332,6 +337,7 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     fsqUnavailable?: unknown;
     geocoderUnavailable?: unknown;
     apifyFailed?: unknown;
+    paidLimitReached?: unknown;
   };
   return {
     areas: Array.isArray(parsed.areas) ? parsed.areas as OvertureSearchArea[] : [],
@@ -351,6 +357,7 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     ...(parsed.fsqUnavailable === true ? { fsqUnavailable: true } : {}),
     ...(parsed.geocoderUnavailable === true ? { geocoderUnavailable: true } : {}),
     ...(parsed.apifyFailed === true ? { apifyFailed: true } : {}),
+    ...(parsed.paidLimitReached === true ? { paidLimitReached: true } : {}),
     ...readRecovery(value)
   };
 }
@@ -465,7 +472,8 @@ async function processApifyCampaignBatch(
   availableCount: number,
   checkpoint: CampaignCheckpoint,
   require: ContactRequirement[],
-  terms: string[]
+  terms: string[],
+  bucket: 'manual' | 'routine'
 ): Promise<'CONTINUE' | 'WAITING' | 'SAVED'> {
   if (!checkpoint.apifyAttempted) {
     const reserved = await prisma.researchCampaign.updateMany({
@@ -476,6 +484,13 @@ async function processApifyCampaignBatch(
       }
     });
     if (!reserved.count) return 'WAITING';
+    if (!await takePaidSearch(bucket)) {
+      await prisma.researchCampaign.updateMany({
+        where: { id: campaignId, status: 'RUNNING', checkpointVersion: checkpointVersion + 1 },
+        data: { checkpoint: { ...checkpoint, apifyAttempted: true, apifyCompleted: true, paidLimitReached: true }, checkpointVersion: { increment: 1 } }
+      });
+      return 'CONTINUE';
+    }
 
     try {
       const run = await startApifyGooglePlacesSearch({ niche: query, city, region, maxPlaces: Math.min(20, 2 * (maxCandidates - availableCount)) });
@@ -587,6 +602,7 @@ function carriedCheckpoint(checkpoint: CampaignCheckpoint) {
     ...(checkpoint.fsqUnavailable ? { fsqUnavailable: true } : {}),
     ...(checkpoint.geocoderUnavailable ? { geocoderUnavailable: true } : {}),
     ...(checkpoint.apifyFailed ? { apifyFailed: true } : {}),
+    ...(checkpoint.paidLimitReached ? { paidLimitReached: true } : {}),
     ...readRecovery(checkpoint)
   };
 }

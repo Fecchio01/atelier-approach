@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ overture: vi.fn(), maps: vi.fn() }));
+const mocks = vi.hoisted(() => ({ overture: vi.fn(), maps: vi.fn(), paid: vi.fn() }));
 const fsq = vi.hoisted(() => ({ enabled: false, search: vi.fn(), niche: vi.fn() }));
 // A new user per request keeps the search rate limit out of the way.
 let requests = 0;
 
+vi.mock('../../lib/paid-search', async (original) => ({ ...await original<typeof import('../../lib/paid-search')>(), takePaidSearch: mocks.paid }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => ({ id: `ana-${requests += 1}` }) }));
 vi.mock('../../lib/db', () => ({ prisma: {
   researchDismissal: { findMany: async () => [] }, lead: { findMany: async () => [] },
@@ -28,6 +29,7 @@ describe('name search', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fsq.enabled = false;
+    mocks.paid.mockResolvedValue(true);
     mocks.overture.mockResolvedValue({ businesses: [business('overture/1', 'Overture')], hitLimit: false });
   });
 
@@ -69,6 +71,14 @@ describe('name search', () => {
     const payload = await (await GET(new Request('http://test/api/search?niche=restaurante&region=Bahia%2C+BA'))).json();
 
     expect(payload.businesses).toHaveLength(30);
+    expect(mocks.maps).not.toHaveBeenCalled();
+  });
+
+  test('says so and pays nothing once the company used its searches for the day', async () => {
+    mocks.paid.mockResolvedValue(false);
+    const response = await search();
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toMatch(/limite diário de buscas pagas/i);
     expect(mocks.maps).not.toHaveBeenCalled();
   });
 

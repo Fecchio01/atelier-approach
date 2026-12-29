@@ -3,6 +3,9 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { enrichFromOfficialWebsite, enrichOvertureBusinesses } from '../../lib/prospect-enrichment';
 import type { ExternalBusiness } from '../../lib/osm';
 
+// Pages are served by the stubbed fetch; the address rules have their own tests in safe-fetch.
+vi.mock('../../lib/safe-fetch', () => ({ safeFetch: (url: string) => fetch(url, { redirect: 'manual' }) }));
+
 afterEach(() => {
   vi.restoreAllMocks();
 });

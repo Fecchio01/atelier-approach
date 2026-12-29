@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AuthError } from 'next-auth';
+import { CredentialsSignin } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { ChartLineUpIcon, MagnifyingGlassIcon, SquaresFourIcon } from '@phosphor-icons/react/dist/ssr';
 
@@ -23,8 +23,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     try {
       await signIn('credentials', formData);
     } catch (error) {
-      if (error instanceof AuthError && error.type === 'CredentialsSignin') {
-        redirect('/login?error=credentials');
+      if (error instanceof CredentialsSignin) {
+        redirect(`/login?error=${error.code === 'blocked' ? 'blocked' : 'credentials'}`);
       }
       throw error;
     }
@@ -72,6 +72,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-3 max-w-[37ch] text-sm leading-5 text-white/55 lg:mt-4 lg:leading-6">Use seu e-mail e sua senha para continuar de onde parou.</p>
 
           {params.error === 'credentials' && <p role="alert" className="mt-5 rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-100 lg:mt-7">E-mail ou senha não conferem. Tente novamente.</p>}
+          {params.error === 'blocked' && <p role="alert" className="mt-5 rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-100 lg:mt-7">Muitas tentativas de entrada. Aguarde 15 minutos e tente de novo.</p>}
           {params.password === 'updated' && <p role="status" className="mt-5 rounded-xl border border-[var(--atelier-green)]/25 bg-[var(--atelier-green)]/10 px-4 py-3 text-sm text-[var(--atelier-green)] lg:mt-7">Senha atualizada. Entre com a nova senha.</p>}
 
           <form action={authenticate} className="mt-6 space-y-4 lg:mt-9 lg:space-y-5">
