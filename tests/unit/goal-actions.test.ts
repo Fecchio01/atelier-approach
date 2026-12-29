@@ -171,7 +171,8 @@ describe('team goal actions', () => {
   test('saves monthly custom metrics and cycle settings inside the same transaction', async () => {
     const transaction = {
       goal: { findFirst: vi.fn().mockResolvedValue(null) },
-      teamGoalSettings: { findUnique: vi.fn().mockResolvedValue(null) }
+      teamGoalSettings: { findUnique: vi.fn().mockResolvedValue(null) },
+      metricImportBatch: { findMany: vi.fn().mockResolvedValue([]) }
     };
     mocks.transaction.mockImplementation(async (callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction));
     const form = new FormData();
