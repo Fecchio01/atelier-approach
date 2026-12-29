@@ -233,16 +233,21 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
 
   // Plans run after the settings, so a new research time or pause already counts.
   const plannedIds: string[] = [];
-  for (const plan of plans) replies.push(await planResearch(plan, next, plannedIds, now));
+  const planReplies: string[] = [];
+  for (const plan of plans) planReplies.push(await planResearch(plan, next, plannedIds, now));
   if (plannedIds.length) {
     // One message is one undo step, whether it changed settings, planned searches or both.
     const entry = changed && !restored ? history.pop()! : { before: next, plannedIds: [] };
     await saveSettings(next, [...history, { ...entry, plannedIds }]);
   }
 
+  // While paused, the warning that a request will not run comes before any confirmation.
+  const warnFirst = next.paused && plannedIds.length > 0;
+  if (warnFirst) replies.unshift(...planReplies);
+  else replies.push(...planReplies);
   if (show) replies.push(describeSettings(next));
   if (!replies.length) return 'Entendi que você quer mudar algo, mas faltou um detalhe. Diga, por exemplo: "amanhã pesquise 3 barbearias e 4 academias".';
-  return `Pronto. ${replies.join(' ')}`;
+  return warnFirst ? replies.join(' ') : `Pronto. ${replies.join(' ')}`;
 }
 
 async function planResearch(action: DarwinAction, current: SettingsSnapshot, plannedIds: string[], now: Date) {
@@ -282,7 +287,7 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
           maxCandidates: item.count,
           maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
           // A request for a later day replaces that day's routine; one for today is added to it.
-          criteria: { automatic: true, phoneOnly: false, digitalPresence: false, replacesRoutine: daysAhead > 0, require: current.require, lockCity: Boolean(asked) },
+          criteria: { automatic: true, phoneOnly: false, digitalPresence: false, replacesRoutine: daysAhead > 0, require: current.require, lockCity: Boolean(asked), pinnedCity: Boolean(item.city && item.state), otherCities: current.cities },
           checkpoint: { areas: plan.areas },
           release: plan.release
         }
@@ -299,8 +304,17 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
   const failures = failed.length ? ` Não consegui programar: ${failed.join(', ')}.` : '';
   if (!created.length) return `Não programei a pesquisa.${failures}`;
   const [year, month, day] = date.split('-');
+  if (current.paused) {
+    // The scheduler only starts a queued search at the research hour of its day.
+    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(now));
+    const stillAhead = daysAhead > 0 || hour < Number(current.prospectingTime.slice(0, 2));
+    const next = stillAhead
+      ? `Se você reativar a automação antes das ${current.prospectingTime} desse dia, ela roda; depois disso, peça de novo.`
+      : 'O horário da pesquisa de hoje já passou: depois de reativar a automação, peça de novo.';
+    return `A automação está pausada: esta pesquisa não vai rodar enquanto continuar assim. O pedido ficou salvo para ${day}/${month}/${year} (${describeItems(created)}). ${next}${failures}`;
+  }
   const when = daysAhead === 0
-    ? current.paused ? 'Deixei salvo para hoje, mas a automação está pausada' : 'Comecei agora a pesquisa de'
+    ? 'Comecei agora a pesquisa de'
     : `Programei para ${day}/${month}/${year}, às ${current.prospectingTime},`;
   return `${when} ${describeItems(created)}. Os resultados aparecem na página Darwin; se poucas empresas passarem no filtro de qualidade, virão menos que o pedido.${failures}`;
 }

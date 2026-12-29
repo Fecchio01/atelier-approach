@@ -8,17 +8,17 @@ import { searchOvertureArea as searchProspectArea } from '@/lib/overture-query';
 import { isFsqEnabled, fsqRule, searchFsqByNiche } from '@/lib/fsq-places';
 import { addSiteContacts } from '@/lib/site-contacts';
 import { createOsmSearchService } from '@/lib/osm';
-import { compareProspects } from '@/lib/lead-score';
+import { compareProspects, isBigChain } from '@/lib/lead-score';
 import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import { FSQ_SEARCH_VERSION } from '@/lib/research/preferences';
 import { forThisSeller, loadSellerDescription } from '@/lib/research/buyer-profile';
 import { getApifyGooglePlacesSearch, isApifyGooglePlacesEnabled, startApifyGooglePlacesSearch } from '@/lib/research/apify-google-places';
-import { AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
-import { isCityLocked, meetsRequirements, readRequirements, type ContactRequirement } from '@/lib/research/preferences';
+import { rotationCitiesAfter, AUTONOMOUS_CITY_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import { isCityPinned, meetsRequirements, readRequirements, type ContactRequirement } from '@/lib/research/preferences';
 import { dataQualityScore } from '@/lib/lead-score';
 import { matchesOvertureSearch } from '@/lib/overture';
 import { expandNicheTerms } from '@/lib/research/niche-expansion';
-import { readSearchTerms } from '@/lib/research/niche-terms';
+import { normalizeSearchTerm, readSearchTerms } from '@/lib/research/niche-terms';
 import type { ExternalBusiness } from '@/lib/osm';
 import type { OvertureSearchArea } from '@/lib/overture';
 
@@ -32,8 +32,20 @@ type CampaignCheckpoint = {
   apifyAttemptedAt?: string;
   apifyCompleted?: boolean;
   apifyRunId?: string;
+  /** Set only when every city planned for this campaign answered. */
   fsqSearch?: number;
+  /** Cities that answered. A failed one is never listed here. */
+  fsqCities?: string[];
+  fsqRunCities?: number;
+  fsqCity?: string;
+  fsqAttempts?: number;
+  fsqUnavailable?: boolean;
 };
+
+const FSQ_MAX_ATTEMPTS = 3;
+const FSQ_TIMEOUT_MS = 40_000;
+// Keeps one run within the workflow time; the cities left are for a later round.
+const FSQ_MAX_CITIES_PER_RUN = 8;
 
 export async function prospectingCampaign(campaignId: string) {
   'use workflow';
@@ -42,6 +54,7 @@ export async function prospectingCampaign(campaignId: string) {
     const result = await processProspectingCampaignArea(campaignId);
     if (result.completed) return result;
     if (result.waitingForApify) await sleep('45s');
+    if (result.retryingFsq) await sleep('20s');
   }
 }
 
@@ -51,7 +64,7 @@ async function processProspectingCampaignArea(campaignId: string) {
   return runAsOrganization(await organizationOfCampaign(campaignId), () => processCampaignArea(campaignId));
 }
 
-async function processCampaignArea(campaignId: string) {
+async function processCampaignArea(campaignId: string): Promise<{ completed: boolean; status: string; waitingForApify?: boolean; retryingFsq?: boolean }> {
   const campaign = await prisma.researchCampaign.findUnique({ where: { id: campaignId } });
   if (!campaign || campaign.status === 'CANCELLED' || campaign.status === 'FAILED') return { completed: true, status: campaign?.status ?? 'MISSING' };
   if (campaign.status === 'COMPLETED') return { completed: true, status: campaign.status };
@@ -76,16 +89,20 @@ async function processCampaignArea(campaignId: string) {
         status: 'COMPLETED',
         error: null,
         dispatchLeaseUntil: null,
-        checkpoint: { areas: [], ...(checkpoint.nationalFallbackUsed ? { nationalFallbackUsed: true } : {}) }
+        checkpoint: { ...carriedCheckpoint(checkpoint), areas: [], ...(checkpoint.nationalFallbackUsed ? { nationalFallbackUsed: true } : {}) }
       }
     });
     return { completed: true, status: 'COMPLETED' };
   }
 
   // The Foursquare open base first: it has no charge and can fill the whole day's list.
-  if (isFsqEnabled() && fsqRule(campaign.niche, terms) && checkpoint.fsqSearch !== FSQ_SEARCH_VERSION) {
-    await processFsqCampaignBatch(campaign, availableCount, checkpoint, terms);
-    return { completed: false, status: 'RUNNING' };
+  if (isFsqEnabled() && fsqRule(campaign.niche, terms) && checkpoint.fsqSearch !== FSQ_SEARCH_VERSION
+    && !checkpoint.fsqUnavailable && (checkpoint.fsqRunCities ?? 0) < FSQ_MAX_CITIES_PER_RUN) {
+    const [place, ...later] = remainingFsqCities(campaign, checkpoint);
+    if (place) {
+      const retry = await processFsqCity(campaign, place, later.length > 0, availableCount, checkpoint, terms);
+      return { completed: false, status: 'RUNNING', ...(retry ? { retryingFsq: true } : {}) };
+    }
   }
 
   // With Google Maps configured it is the only source: the open base lists businesses that have
@@ -101,17 +118,18 @@ async function processCampaignArea(campaignId: string) {
         candidateCount: availableCount,
         status: 'COMPLETED',
         // The screens treat messages starting with "O Darwin consultou" as a final shortfall.
-        error: availableCount ? null : 'O Darwin consultou o Google Maps e não encontrou empresas novas para este nicho nesta cidade.',
+        error: checkpoint.fsqUnavailable ? fsqUnavailableMessage(availableCount, campaign.maxCandidates)
+          : availableCount ? null : 'O Darwin consultou o Google Maps e não encontrou empresas novas para este nicho nesta cidade.',
         dispatchLeaseUntil: null,
-        checkpoint: { ...apifyCheckpoint(checkpoint), areas: [] }
+        checkpoint: { ...carriedCheckpoint(checkpoint), areas: [] }
       }
     });
     return { completed: true, status: 'COMPLETED' };
   }
 
   if (!checkpoint.areas.length) {
-    // A city chosen by the user is never widened to the rest of the country.
-    if (!isCityLocked(campaign.criteria) && (!checkpoint.nationalFallbackUsed || checkpoint.nationalSearchVersion !== AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
+    // A city named in a chat request is never widened to the rest of the country.
+    if (!isCityPinned(campaign) && (!checkpoint.nationalFallbackUsed || checkpoint.nationalSearchVersion !== AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
       let plan;
       try {
         plan = await resolveProspectSearchPlan({
@@ -135,7 +153,7 @@ async function processCampaignArea(campaignId: string) {
           where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
           data: {
             checkpoint: {
-              ...apifyCheckpoint(checkpoint),
+              ...carriedCheckpoint(checkpoint),
               areas: plan.areas,
               nationalFallbackUsed: true,
               nationalSearchVersion: AUTONOMOUS_NATIONAL_SEARCH_VERSION,
@@ -159,7 +177,7 @@ async function processCampaignArea(campaignId: string) {
         error: campaignSearchShortfallMessage(availableCount, campaign.maxCandidates, checkpoint),
         dispatchLeaseUntil: null,
         checkpoint: {
-          ...apifyCheckpoint(checkpoint),
+          ...carriedCheckpoint(checkpoint),
           areas: [],
           ...(checkpoint.nationalFallbackUsed ? { nationalFallbackUsed: true } : {}),
           ...(checkpoint.nationalSearchVersion ? { nationalSearchVersion: checkpoint.nationalSearchVersion } : {}),
@@ -207,7 +225,7 @@ async function processCampaignArea(campaignId: string) {
         where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
         data: {
           checkpoint: {
-            ...apifyCheckpoint(checkpoint),
+            ...carriedCheckpoint(checkpoint),
             areas: nextAreas,
             ...(checkpoint.nationalFallbackUsed ? { nationalFallbackUsed: true } : {}),
             ...(checkpoint.nationalSearchVersion ? { nationalSearchVersion: checkpoint.nationalSearchVersion } : {}),
@@ -256,7 +274,7 @@ async function processCampaignArea(campaignId: string) {
       where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
       data: {
         checkpoint: {
-          ...apifyCheckpoint(checkpoint),
+          ...carriedCheckpoint(checkpoint),
           areas: nextAreas,
           ...(checkpoint.nationalFallbackUsed ? { nationalFallbackUsed: true } : {}),
           ...(checkpoint.nationalSearchVersion ? { nationalSearchVersion: checkpoint.nationalSearchVersion } : {}),
@@ -287,6 +305,10 @@ async function processCampaignArea(campaignId: string) {
  */
 const MIN_DAILY_DATA_QUALITY = 6;
 
+function isWellDocumented(business: ExternalBusiness) {
+  return dataQualityScore(business) >= MIN_DAILY_DATA_QUALITY;
+}
+
 function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, terms: string[]) {
   return businesses
     .filter((business) => matchesOvertureSearch(business, { niche, terms }))
@@ -296,8 +318,8 @@ function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, term
       instagram: business.instagram ?? null, whatsapp: business.whatsapp ?? null,
       latitude: business.latitude ?? null, longitude: business.longitude ?? null, status: 'NEW'
     }).fitScore >= MIN_ADHERENCE)
-    // A company worth a daily slot has a phone, an address and a site or Instagram (score >= 6).
-    .filter((business) => dataQualityScore(business) >= MIN_DAILY_DATA_QUALITY)
+    // Well documented companies come first (they score higher); a phone and an address still make a short list.
+    .filter((business) => isWellDocumented(business) || Boolean((business.phone || business.whatsapp) && business.address))
     .sort((first, second) => dataQualityScore(second) - dataQualityScore(first));
 }
 
@@ -320,6 +342,11 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     apifyCompleted?: unknown;
     apifyRunId?: unknown;
     fsqSearch?: unknown;
+    fsqCities?: unknown;
+    fsqRunCities?: unknown;
+    fsqCity?: unknown;
+    fsqAttempts?: unknown;
+    fsqUnavailable?: unknown;
   };
   return {
     areas: Array.isArray(parsed.areas) ? parsed.areas as OvertureSearchArea[] : [],
@@ -331,40 +358,81 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     ...(typeof parsed.apifyAttemptedAt === 'string' ? { apifyAttemptedAt: parsed.apifyAttemptedAt } : {}),
     ...(parsed.apifyCompleted === true ? { apifyCompleted: true } : {}),
     ...(typeof parsed.apifyRunId === 'string' ? { apifyRunId: parsed.apifyRunId } : {}),
-    ...(typeof parsed.fsqSearch === 'number' ? { fsqSearch: parsed.fsqSearch } : {})
+    ...(typeof parsed.fsqSearch === 'number' ? { fsqSearch: parsed.fsqSearch } : {}),
+    ...(Array.isArray(parsed.fsqCities) ? { fsqCities: parsed.fsqCities.filter((city): city is string => typeof city === 'string') } : {}),
+    ...(typeof parsed.fsqRunCities === 'number' ? { fsqRunCities: parsed.fsqRunCities } : {}),
+    ...(typeof parsed.fsqCity === 'string' ? { fsqCity: parsed.fsqCity } : {}),
+    ...(typeof parsed.fsqAttempts === 'number' ? { fsqAttempts: parsed.fsqAttempts } : {}),
+    ...(parsed.fsqUnavailable === true ? { fsqUnavailable: true } : {})
   };
 }
 
-async function processFsqCampaignBatch(
-  campaign: { id: string; niche: string; region: string; city: string | null; maxCandidates: number; checkpointVersion: number; criteria: unknown },
+type FsqCampaign = {
+  id: string; niche: string; region: string; city: string | null; maxCandidates: number;
+  checkpointVersion: number; criteria: unknown; idempotencyKey?: string | null;
+};
+type SearchCity = { key: string; city: string | null; region: string; state: string };
+
+/** The day's city, then the other cities the company chose, then the national rotation. */
+function remainingFsqCities(campaign: FsqCampaign, checkpoint: CampaignCheckpoint): SearchCity[] {
+  const place = (city: string | null, region: string): SearchCity => {
+    const state = region.split(',')[1]?.trim().toUpperCase() ?? '';
+    return { key: normalizeSearchTerm(`${city ?? region}, ${state}`), city, region, state };
+  };
+  const cities = [place(campaign.city, campaign.region)];
+  // Only the daily research moves on: a search typed by hand and a chat request with a city stay put.
+  if (readBooleanCriterion(campaign.criteria, 'automatic') && !isCityPinned(campaign)) {
+    const chosen = (campaign.criteria as { otherCities?: Array<{ city: string; state: string }> }).otherCities ?? [];
+    for (const { city, state } of [...chosen, ...rotationCitiesAfter(campaign.city ?? '')]) cities.push(place(city, `${city}, ${state}`));
+  }
+  const done = new Set(checkpoint.fsqCities);
+  return cities.filter(({ key }, index) => !done.has(key) && cities.findIndex((other) => other.key === key) === index);
+}
+
+/** One attempt on one city, so the waits between attempts stay in the workflow. */
+async function processFsqCity(
+  campaign: FsqCampaign,
+  place: SearchCity,
+  hasLaterCity: boolean,
   availableCount: number,
   checkpoint: CampaignCheckpoint,
   terms: string[]
 ) {
-  let batch: ExternalBusiness[] = [];
+  const { fsqCity, fsqAttempts, ...kept } = checkpoint;
+  let found: ExternalBusiness[] = [];
   try {
-    const bounds = await createOsmSearchService().resolveSearchBounds(campaign.region, campaign.city ?? undefined, false);
-    if (bounds) {
-      const state = campaign.region.split(',')[1]?.trim().toUpperCase() ?? '';
-      const found = await searchFsqByNiche({ niche: campaign.niche, terms, bounds, state }, 30_000);
-      // A company already suggested on an earlier day is not suggested again.
-      const seen = new Set((await prisma.prospectCandidate.findMany({
-        where: { source: 'Foursquare', externalId: { in: found.map((business) => business.osmId) } }, select: { externalId: true }
-      })).map(({ externalId }) => externalId));
-      const require = readRequirements(campaign.criteria);
-      const fresh = forThisSeller(found, await loadSellerDescription())
-        .filter((business) => !seen.has(business.osmId) && meetsRequirements(business, require)
-          && matchesStoredCandidateNiche({ name: business.name, category: business.category ?? null, source: business.source, address: business.address }, campaign.niche, terms))
-        .sort(compareProspects);
-      const eligible = await filterAvailableCampaignBusinesses(prisma, campaign.id, fresh);
-      batch = await addSiteContacts(eligible.slice(0, Math.max(0, campaign.maxCandidates - availableCount)), 8_000);
-    }
+    const bounds = await createOsmSearchService().resolveSearchBounds(place.region, place.city ?? undefined, false);
+    if (bounds) found = await searchFsqByNiche({ niche: campaign.niche, terms, bounds, state: place.state }, FSQ_TIMEOUT_MS);
   } catch (error) {
-    // The other sources still run for what is missing.
     console.error('[agents/prospecting] Foursquare search failed', {
-      campaignId: campaign.id, error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
+      campaignId: campaign.id, city: place.key, error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
     });
+    const attempts = (fsqCity === place.key ? fsqAttempts ?? 0 : 0) + 1;
+    // The other sources still run for what is missing.
+    const unavailable = attempts >= FSQ_MAX_ATTEMPTS;
+    await prisma.researchCampaign.updateMany({
+      where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
+      data: {
+        checkpoint: { ...kept, fsqCity: place.key, fsqAttempts: attempts, ...(unavailable ? { fsqUnavailable: true } : {}) },
+        checkpointVersion: { increment: 1 }
+      }
+    });
+    return !unavailable;
   }
+
+  // A company already suggested on an earlier day is not suggested again.
+  const seen = new Set((await prisma.prospectCandidate.findMany({
+    where: { source: 'Foursquare', externalId: { in: found.map((business) => business.osmId) } }, select: { externalId: true }
+  })).map(({ externalId }) => externalId));
+  const require = readRequirements(campaign.criteria);
+  const fresh = forThisSeller(found, await loadSellerDescription())
+    .filter((business) => !seen.has(business.osmId) && meetsRequirements(business, require)
+      && matchesStoredCandidateNiche({ name: business.name, category: business.category ?? null, source: business.source, address: business.address }, campaign.niche, terms))
+    .sort((first, second) => Number(isBigChain(first.name)) - Number(isBigChain(second.name))
+      || Number(isWellDocumented(second)) - Number(isWellDocumented(first))
+      || compareProspects(first, second));
+  const eligible = await filterAvailableCampaignBusinesses(prisma, campaign.id, fresh);
+  const batch = await addSiteContacts(eligible.slice(0, Math.max(0, campaign.maxCandidates - availableCount)), 8_000);
 
   await prisma.$transaction(async (tx) => {
     await persistCampaignCandidates(tx, campaign.id, batch, null, campaign.niche, terms);
@@ -373,7 +441,12 @@ async function processFsqCampaignBatch(
     const saved = await tx.researchCampaign.updateMany({
       where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
       data: {
-        checkpoint: { ...checkpoint, fsqSearch: FSQ_SEARCH_VERSION },
+        checkpoint: {
+          ...kept,
+          fsqCities: [...(kept.fsqCities ?? []), place.key],
+          fsqRunCities: (kept.fsqRunCities ?? 0) + 1,
+          ...(hasLaterCity ? {} : { fsqSearch: FSQ_SEARCH_VERSION })
+        },
         checkpointVersion: { increment: 1 },
         candidateCount,
         status: filled ? 'COMPLETED' : 'RUNNING',
@@ -383,6 +456,7 @@ async function processFsqCampaignBatch(
     });
     if (!saved.count) throw new Error('A campanha mudou durante a gravação dos resultados Foursquare.');
   });
+  return false;
 }
 
 async function processApifyCampaignBatch(
@@ -409,7 +483,7 @@ async function processApifyCampaignBatch(
     if (!reserved.count) return 'WAITING';
 
     try {
-      const run = await startApifyGooglePlacesSearch({ niche: query, city, region, maxPlaces: maxCandidates });
+      const run = await startApifyGooglePlacesSearch({ niche: query, city, region, maxPlaces: Math.min(20, 2 * (maxCandidates - availableCount)) });
       const current = await prisma.researchCampaign.findUnique({ where: { id: campaignId } });
       if (!current || current.status !== 'RUNNING') return 'CONTINUE';
       const latestCheckpoint = parseCheckpoint(current.checkpoint);
@@ -489,17 +563,28 @@ function readBooleanCriterion(value: unknown, key: string) {
   return Boolean(value && typeof value === 'object' && (value as Record<string, unknown>)[key] === true);
 }
 
-function apifyCheckpoint(checkpoint: CampaignCheckpoint) {
+function carriedCheckpoint(checkpoint: CampaignCheckpoint) {
   return {
     ...(checkpoint.apifyAttempted ? { apifyAttempted: true } : {}),
     ...(checkpoint.apifyAttemptedAt ? { apifyAttemptedAt: checkpoint.apifyAttemptedAt } : {}),
     ...(checkpoint.apifyCompleted ? { apifyCompleted: true } : {}),
     ...(checkpoint.apifyRunId ? { apifyRunId: checkpoint.apifyRunId } : {}),
-    ...(checkpoint.fsqSearch ? { fsqSearch: checkpoint.fsqSearch } : {})
+    ...(checkpoint.fsqSearch ? { fsqSearch: checkpoint.fsqSearch } : {}),
+    ...(checkpoint.fsqCities ? { fsqCities: checkpoint.fsqCities } : {}),
+    ...(checkpoint.fsqRunCities ? { fsqRunCities: checkpoint.fsqRunCities } : {}),
+    ...(checkpoint.fsqCity ? { fsqCity: checkpoint.fsqCity } : {}),
+    ...(checkpoint.fsqAttempts ? { fsqAttempts: checkpoint.fsqAttempts } : {}),
+    ...(checkpoint.fsqUnavailable ? { fsqUnavailable: true } : {})
   };
 }
 
+// Starts like every final shortfall message, which is how the screens recognise one.
+function fsqUnavailableMessage(candidateCount: number, maxCandidates: number) {
+  return `O Darwin consultou as fontes disponíveis, mas o Foursquare não respondeu: encontrou ${candidateCount} de ${maxCandidates} empresas.`;
+}
+
 function campaignSearchShortfallMessage(candidateCount: number, maxCandidates: number, checkpoint: CampaignCheckpoint) {
+  if (checkpoint.fsqUnavailable) return fsqUnavailableMessage(candidateCount, maxCandidates);
   if (checkpoint.nationalCoverageLimitReached) {
     return `A pesquisa atingiu o limite de cobertura nacional desta execução e encontrou ${candidateCount} de ${maxCandidates} empresas válidas. O lote incompleto não foi liberado.`;
   }

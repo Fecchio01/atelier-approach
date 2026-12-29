@@ -34,14 +34,32 @@ describe('research dismissal route', () => {
     ['non-object body', JSON.stringify(null)],
     ['missing ID', JSON.stringify({})],
     ['non-string ID', JSON.stringify({ osmId: 123 })],
-    ['non-Overture ID', JSON.stringify({ osmId: 'node/abc' })],
+    ['unknown source', JSON.stringify({ osmId: 'other/abc' })],
+    ['ID without source', JSON.stringify({ osmId: 'abc' })],
     ['empty provider ID', JSON.stringify({ osmId: 'overture/' })],
+    ['blank provider ID', JSON.stringify({ osmId: 'fsq/   ' })],
+    ['non-numeric OpenStreetMap ID', JSON.stringify({ osmId: 'node/abc' })],
+    ['empty manual ID', JSON.stringify({ osmId: 'manual:' })],
     ['provider ID over 200 characters', JSON.stringify({ osmId: `overture/${'a'.repeat(201)}` })]
   ])('rejects %s', async (_label, body) => {
     const response = await POST(request(body));
 
     expect(response.status).toBe(400);
     expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    'overture/08f2a1-abc', 'fsq/4b5e1c2ef964a520', 'apify/ChIJN1t_tDeuEmsRUsoyG83frY4',
+    'node/123', 'way/456', 'relation/789', 'manual:3f2b9c1e-8d4a-4c2b-9a1f-5e6d7c8b9a0f'
+  ])('dismisses a result identified as %s', async (osmId) => {
+    const response = await POST(request(JSON.stringify({ osmId })));
+
+    expect(response.status).toBe(204);
+    expect(mocks.upsert).toHaveBeenCalledWith({
+      where: { ownerId_osmId: { ownerId: 'member-1', osmId } },
+      create: { ownerId: 'member-1', osmId },
+      update: {}
+    });
   });
 
   test('uses the authenticated owner and ignores an owner supplied in JSON', async () => {

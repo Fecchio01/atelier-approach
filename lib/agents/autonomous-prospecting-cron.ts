@@ -6,7 +6,7 @@ import { Prisma, type ResearchCampaign } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION, getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { dailyKeyPrefix, isRoutineKey, routineKey, routineTargets } from '@/lib/research/daily-plan';
-import { isCityLocked, parsePreferences, type ContactRequirement } from '@/lib/research/preferences';
+import { isCityPinned, parsePreferences, type ContactRequirement, type PreferredCity } from '@/lib/research/preferences';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { startProspectingCampaign } from '@/lib/research/runtime';
@@ -45,9 +45,9 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
 async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
   try {
     const settings = await prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } });
-    if (settings?.paused || settings?.prospectingEnabled === false) {
-      return Response.json({ skipped: true, reason: settings?.paused ? 'automation_paused' : 'research_disabled' });
-    }
+    if (settings?.paused) return Response.json({ skipped: true, reason: 'automation_paused' });
+    // Turning the routine off does not drop the searches asked for in the chat.
+    const routineOff = settings?.prospectingEnabled === false;
 
     let configuredTime: string | null = null;
     let currentHour: number | null = null;
@@ -59,10 +59,12 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
     }
 
     const dateKey = getSaoPauloDateKey();
-    const existing = await prisma.researchCampaign.findMany({
+    const stored = await prisma.researchCampaign.findMany({
       where: { ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID, idempotencyKey: { startsWith: dailyKeyPrefix(dateKey) } },
       orderBy: { createdAt: 'asc' }
     });
+    const existing = routineOff ? stored.filter((campaign) => !isRoutineKey(campaign.idempotencyKey)) : stored;
+    if (routineOff && !existing.length) return Response.json({ skipped: true, reason: 'research_disabled' });
     const configuredHour = Number((configuredTime ?? '09:00').slice(0, 2));
     let campaigns = existing;
     if (expectedHour !== undefined && currentHour !== expectedHour) {
@@ -78,7 +80,7 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
       const replaced = existing.some((campaign) => toCheckpointRecord(campaign.criteria).replacesRoutine === true);
       const changedTooLate = expectedHour !== undefined && expectedHour >= configuredHour
         && changedAfterScheduledTime(dateKey, configuredTime ?? '09:00', settings?.prospectingTimeUpdatedAt);
-      if (!hasRoutine && !replaced) {
+      if (!routineOff && !hasRoutine && !replaced) {
         if (changedTooLate && !existing.length) {
           return Response.json({ skipped: true, reason: 'schedule_was_changed_after_its_window' });
         }
@@ -86,7 +88,7 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
           const preferences = parsePreferences(settings?.darwinPreferences);
           const targets = routineTargets(dateKey, settings?.prospectingNiches ?? [], settings?.prospectingDailyLimit ?? 10, preferences.cities);
           const routine = [];
-          for (const [index, target] of targets.entries()) routine.push(await createRoutineCampaign(dateKey, index, target, preferences.require));
+          for (const [index, target] of targets.entries()) routine.push(await createRoutineCampaign(dateKey, index, target, preferences.require, preferences.cities));
           campaigns = [...routine, ...existing];
         }
       }
@@ -103,7 +105,7 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
   }
 }
 
-async function createRoutineCampaign(dateKey: string, index: number, target: ReturnType<typeof routineTargets>[number], require: ContactRequirement[]) {
+async function createRoutineCampaign(dateKey: string, index: number, target: ReturnType<typeof routineTargets>[number], require: ContactRequirement[], cities: PreferredCity[]) {
   const idempotencyKey = routineKey(dateKey, index);
   const plan = await resolveProspectSearchPlan({ region: target.region, city: target.city, maxAreas: INITIAL_AREAS });
   if (!plan.areas.length) throw new Error('Não foi possível definir uma área para a pesquisa diária.');
@@ -120,7 +122,8 @@ async function createRoutineCampaign(dateKey: string, index: number, target: Ret
         city: target.city,
         maxCandidates: target.count,
         maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
-        criteria: { automatic: true, phoneOnly: false, digitalPresence: false, require, lockCity: target.lockCity },
+        criteria: { automatic: true, phoneOnly: false, digitalPresence: false, require, lockCity: target.lockCity, pinnedCity: false,
+          otherCities: cities.filter(({ city, state }) => `${city}, ${state}` !== target.region) },
         checkpoint: { areas: plan.areas },
         release: plan.release
       }
@@ -151,7 +154,7 @@ export async function advanceDailyCampaign(initial: ResearchCampaign): Promise<R
       const checkpoint = campaign.checkpoint && typeof campaign.checkpoint === 'object' && !Array.isArray(campaign.checkpoint)
         ? campaign.checkpoint as { nationalFallbackUsed?: unknown; nationalSearchVersion?: unknown }
         : {};
-      if (isApifyGooglePlacesEnabled() || isCityLocked(campaign.criteria) || (checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
+      if (isApifyGooglePlacesEnabled() || isCityPinned(campaign) || (checkpoint.nationalFallbackUsed === true && checkpoint.nationalSearchVersion === AUTONOMOUS_NATIONAL_SEARCH_VERSION)) {
         return Response.json({ campaignId: campaign.id, status: campaign.status, reused: true, shortfall: true });
       }
 
