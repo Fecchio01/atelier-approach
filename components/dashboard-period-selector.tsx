@@ -14,7 +14,7 @@ export function DashboardPeriodSelector() {
       const selected = period === value;
       return <Link
         key={value}
-        href={`/?period=${value}`}
+        href={`/painel?period=${value}`}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey) return;
           event.preventDefault();

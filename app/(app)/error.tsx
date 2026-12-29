@@ -18,7 +18,7 @@ export default function AppError({ reset }: { error: Error & { digest?: string }
       <Button variant="primary" onClick={reset}><ArrowCounterClockwiseIcon size={17} aria-hidden="true" /> Tentar novamente</Button>
       {/* A full load clears whatever broke. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a href="/" className={buttonClass('quiet')}>Voltar ao painel</a>
+      <a href="/" className={buttonClass('quiet')}>Ir para o início</a>
     </div>
   </section>;
 }

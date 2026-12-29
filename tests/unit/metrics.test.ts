@@ -64,7 +64,7 @@ describe('dashboard follow-up query and presentation', () => {
         kind: 'WEEKLY', start: new Date('2040-06-04T03:00:00Z'), end: new Date('2040-06-11T03:00:00Z')
       }]);
       expect(actuals).toMatchObject({ sales: 2, revenue: 700, mrr: 70 });
-      const { default: Home } = await import('../../app/(app)/page');
+      const { default: Home } = await import('../../app/(app)/painel/page');
       const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ period: 'day' }) }));
       expect(html).toContain('2 negócios ganhos');
       expect(html).toContain('R$ 700');
@@ -95,7 +95,7 @@ describe('dashboard follow-up query and presentation', () => {
         dueDate: new Date('2026-09-13T03:00:00Z'), completedAt: null, lead: { id: 'lead', name: 'Oficina Futura' }
       }] as never)
       .mockResolvedValue([]);
-    const { default: Home } = await import('../../app/(app)/page');
+    const { default: Home } = await import('../../app/(app)/painel/page');
     const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ period: 'week' }) }));
     expect(saleEventQuery.mock.calls[0][0]).toMatchObject({ where: { reversedAt: null } });
     expect(followUps.mock.calls[0][0]).not.toHaveProperty('take');

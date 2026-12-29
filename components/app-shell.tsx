@@ -87,7 +87,7 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
     </div>}
     <main data-atelier-design="apple" aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-ink md:grid md:grid-cols-[188px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)]">
     <aside className="hidden min-h-[100dvh] flex-col border-r border-line bg-surface-1 px-3 py-5 md:sticky md:top-0 md:flex md:h-[100dvh] md:overflow-y-auto">
-      <AppNavigationLink href="/" label="Painel" onNavigationStart={rememberSearchPosition} aria-label="Arvello — painel" className="flex min-h-[62px] items-center rounded-control px-2">
+      <AppNavigationLink href="/" label="Hoje" onNavigationStart={rememberSearchPosition} aria-label="Arvello — hoje" className="flex min-h-[62px] items-center rounded-control px-2">
         {logo ? <CompanyLogo {...logo} className="w-[148px] xl:w-[150px]" /> : <BrandLogo className="w-[148px] xl:w-[150px]" priority />}
       </AppNavigationLink>
       <div className="mt-5 flex items-center gap-1">

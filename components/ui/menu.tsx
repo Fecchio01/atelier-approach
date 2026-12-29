@@ -20,7 +20,14 @@ export type MenuItem = {
 const bottomReserve = 96;
 
 /** The ••• button: what is used now and then, one touch away. */
-export function Menu({ label, items, icon }: { label: string; items: MenuItem[]; icon?: ReactNode }) {
+export function Menu({ label, items, icon, triggerClassName, disabled }: {
+  label: string;
+  items: MenuItem[];
+  icon?: ReactNode;
+  /** For a trigger that shows words instead of being a round icon. */
+  triggerClassName?: string;
+  disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; maxHeight?: number }>({ right: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
@@ -81,7 +88,7 @@ export function Menu({ label, items, icon }: { label: string; items: MenuItem[];
   }
 
   return <>
-    <button ref={trigger} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink md:size-9">
+    <button ref={trigger} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={toggle} className={triggerClassName ?? 'flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink md:size-9'}>
       {icon ?? <DotsThreeIcon size={22} weight="bold" aria-hidden="true" />}
     </button>
     <AnimatePresence>

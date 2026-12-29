@@ -52,7 +52,7 @@ export function MobileNavigation({
   return <>
     <header className="material-bar sticky top-0 z-30 border-b border-line pt-[env(safe-area-inset-top)] md:hidden">
       <div className="flex min-h-16 items-center justify-between gap-2 px-4 py-2">
-        <AppNavigationLink href="/" label="Painel" onNavigationStart={onNavigationStart} className="flex min-w-0 items-center gap-2 rounded-control">
+        <AppNavigationLink href="/" label="Hoje" onNavigationStart={onNavigationStart} className="flex min-w-0 items-center gap-2 rounded-control">
           {brandLogo}
         </AppNavigationLink>
         <span className="flex shrink-0 items-center gap-1">
@@ -118,7 +118,7 @@ export function MobileNavigation({
       <div className="flex h-full min-h-0">
         <aside data-mobile-navigation-panel className="material-sheet flex h-full w-[min(20rem,calc(100vw-3.5rem))] min-w-0 flex-col overflow-y-auto rounded-r-sheet px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] shadow-float">
           <div className="flex min-h-12 items-center justify-between gap-2 px-2">
-            <AppNavigationLink href="/" label="Painel" onNavigationStart={onNavigationStart} onClick={closeOnNavigate} className="flex min-w-0 items-center gap-2 rounded-control">
+            <AppNavigationLink href="/" label="Hoje" onNavigationStart={onNavigationStart} onClick={closeOnNavigate} className="flex min-w-0 items-center gap-2 rounded-control">
               {brandLogo}
             </AppNavigationLink>
             <button type="button" aria-label="Fechar menu" onClick={closeDrawer} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3">

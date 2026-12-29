@@ -17,7 +17,7 @@ import { AppShell } from '../../components/app-shell';
 afterEach(() => vi.unstubAllGlobals());
 
 // The sidebar: everyday areas first, then the ones used now and then.
-const destinations = ['/', '/crm', '/pesquisa', '/metas', '/agentes', '/financeiro', '/relatorios', '/equipe'];
+const destinations = ['/', '/painel', '/crm', '/pesquisa', '/metas', '/agentes', '/financeiro', '/relatorios', '/equipe'];
 
 describe('AppShell brand navigation', () => {
   test('serves the official wordmark with a transparent canvas', async () => {
@@ -112,8 +112,8 @@ describe('AppShell brand navigation', () => {
       })
     );
     const links = (label: string) => markup.match(new RegExp(`<nav aria-label="${label}"[^>]*>([\\s\\S]*?)</nav>`))?.[1].match(/<a\b[^>]*>/g) ?? [];
-    // Sidebar, bottom bar (three, plus search and "Mais") and the drawer (the other five).
-    for (const [label, count] of [['Navegação principal', 8], ['Navegação principal mobile', 3], ['Mais opções', 5]] as const) {
+    // Sidebar, bottom bar (three, plus search and "Mais") and the drawer (the other six).
+    for (const [label, count] of [['Navegação principal', 9], ['Navegação principal mobile', 3], ['Mais opções', 6]] as const) {
       expect(links(label)).toHaveLength(count);
       for (const link of links(label)) expect(link).toContain('data-prefetch="false"');
     }

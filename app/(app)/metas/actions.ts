@@ -41,7 +41,7 @@ function customGoalsFromForm(formData: FormData) {
 }
 
 async function revalidateGoals() {
-  revalidatePath('/');
+  revalidatePath('/painel');
   revalidatePath('/metas');
   revalidatePath('/relatorios');
 }

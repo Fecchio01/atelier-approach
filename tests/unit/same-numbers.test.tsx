@@ -105,7 +105,7 @@ describe('Painel, Metas and Relatórios for the same period', () => {
 
   test('show the same totals', async () => {
     const [{ default: Home }, { default: Goals }, { default: Reports }] = await Promise.all([
-      import('../../app/(app)/page'), import('../../app/(app)/metas/page'), import('../../app/(app)/relatorios/page')
+      import('../../app/(app)/painel/page'), import('../../app/(app)/metas/page'), import('../../app/(app)/relatorios/page')
     ]);
     renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ period: 'week' }) }));
     renderToStaticMarkup(await Goals());
@@ -156,7 +156,7 @@ describe('a saved cycle longer than 32 days', () => {
     seen.painel.length = 0;
     seen.metas.length = 0;
     const [{ default: Home }, { default: Goals }] = await Promise.all([
-      import('../../app/(app)/page'), import('../../app/(app)/metas/page')
+      import('../../app/(app)/painel/page'), import('../../app/(app)/metas/page')
     ]);
     renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ period: 'month' }) }));
     renderToStaticMarkup(await Goals());

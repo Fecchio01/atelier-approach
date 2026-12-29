@@ -52,7 +52,7 @@ export function DailyReportView({
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {report ? <ReportPdfDownload href={`/api/reports?format=pdf&period=day&date=${date}`} /> : null}
-        <Link href="/" className="shrink-0 text-sm text-[var(--atelier-green)]">← Painel</Link>
+        <Link href="/painel" className="shrink-0 text-sm text-[var(--atelier-green)]">← Painel</Link>
       </div>
     </header>
 

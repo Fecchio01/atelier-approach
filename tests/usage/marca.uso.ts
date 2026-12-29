@@ -65,7 +65,7 @@ for (const [name, { persona, chosen }] of Object.entries(brands)) {
         await capture(`marca-${name}-ajustes-${theme}`);
         await open(page, '/equipe');
         await capture(`marca-${name}-equipe-${theme}`, { strict: true });
-        await open(page, '/');
+        await open(page, '/painel');
         await capture(`marca-${name}-painel-${theme}`);
       }
       await open(page, '/crm');
@@ -123,7 +123,7 @@ test.describe('primeiro cadastro', () => {
     await next.click();
     await next.click();
     await next.click();
-    await page.getByRole('link', { name: 'Abrir o painel' }).click();
+    await page.getByRole('link', { name: 'Ver o que fazer hoje' }).click();
     await expect.poll(() => variable(page, '--brand-primary')).toBe(brandPalette('#7c3aed').dark.fill);
   });
 });
