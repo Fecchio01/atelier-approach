@@ -178,21 +178,26 @@ async function connect() {
   return connection;
 }
 
+class FsqTimeoutError extends Error {
+  constructor() { super('A consulta Foursquare excedeu o tempo limite.'); }
+}
+
 async function runFsqQuery(sql: string, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let connection: DuckDBConnection | undefined;
   const query = async () => {
-    connectionPromise ??= connect();
+    // A failed connect is never kept; a slow one is, so the next attempt finds it further along.
+    connectionPromise ??= connect().catch((error) => { connectionPromise = null; throw error; });
     connection = await connectionPromise;
     return (await connection.runAndReadAll(sql)).getRowObjectsJS();
   };
   try {
     return await Promise.race([query(), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => { connection?.interrupt(); reject(new Error('A consulta Foursquare excedeu o tempo limite.')); }, timeoutMs);
+      timer = setTimeout(() => { connection?.interrupt(); reject(new FsqTimeoutError()); }, timeoutMs);
     })]);
   } catch (error) {
     // A broken attach or an expired token must not stay cached in a warm instance.
-    connectionPromise = null;
+    if (!(error instanceof FsqTimeoutError)) connectionPromise = null;
     throw error;
   } finally {
     if (timer) clearTimeout(timer);
