@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { canManage, forbiddenMessage } from '@/lib/roles';
 import { createMetricImport, listMetricImports, MetricImportConflictError } from '@/lib/metric-imports';
 
 export async function GET() {
@@ -9,6 +10,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  if (!canManage(user)) return Response.json({ error: forbiddenMessage }, { status: 403 });
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== 'object') return Response.json({ error: 'Revise os dados da importação.' }, { status: 400 });
 

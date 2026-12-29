@@ -1,4 +1,4 @@
-import { prisma } from './db';
+import { prisma, unscopedPrisma } from './db';
 import { authenticateInternalUser } from './internal-auth';
 import { hashPassword, verifyPassword } from './password';
 import { PRIMARY_ORGANIZATION_ID } from './tenant';
@@ -17,7 +17,10 @@ export async function authenticateMember(email: string, password: string) {
   }
 
   const legacy = authenticateInternalUser(normalizedEmail, password);
-  return legacy && { ...legacy, organizationId: PRIMARY_ORGANIZATION_ID };
+  if (!legacy) return null;
+  const profile = await unscopedPrisma.memberProfile.findUnique({ where: { id: legacy.id }, select: { removedAt: true } });
+  if (profile?.removedAt) return null;
+  return { ...legacy, organizationId: PRIMARY_ORGANIZATION_ID };
 }
 
 export async function changeMemberPassword(member: { id: string; email: string }, currentPassword: string, newPassword: string) {

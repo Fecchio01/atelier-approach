@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -63,6 +64,8 @@ function Result({ label, value }: { label: string; value: string | number }) {
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
   const params = await searchParams;
   // The original company keeps its name even if this lookup fails.
   const companyName = (await getCurrentOrganization().catch(() => null))?.name ?? 'Arvello';
@@ -73,8 +76,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const pendingActionsCutoff = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   const meetingReminderCutoff = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   await processCrmLifecycleForPageRequest(undefined, now);
-  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates, recentFollowUpDates] = await Promise.all([
-    getCurrentUser(),
+  const [settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates, recentFollowUpDates] = await Promise.all([
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
     getMemberProfiles(),
     getDailyReportForDate(now),
@@ -194,7 +196,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const weeklyProgress = getTeamGoalProgress(weeklyMetrics.goalActuals, getTeamGoalTargets(weeklyGoal));
   const monthlyProgress = getTeamGoalProgress(monthlyMetrics.goalActuals, getTeamGoalTargets(monthlyGoal));
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
-  if (user) names.set(user.id, user.name || user.id);
+  names.set(user.id, user.name || user.id);
   const nameFor = (id: string) => names.get(id) ?? id;
   const dashboardActions = getDashboardPendingActions(actionLeads, now);
   const funnelItem = (stage: (typeof mainFunnelStages)[number] | (typeof auxiliaryFunnelStages)[number]) => ({
@@ -367,7 +369,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       <DashboardMotionSection className="flex min-w-0 flex-col rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4 md:p-5">
         <div className="flex items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><UserIcon size={19} weight="regular" aria-hidden="true" /></span>
-          <div><h2 className="text-base font-semibold tracking-tight">Meu desempenho</h2><p className="mt-1 text-xs text-white/50">{user?.name ?? 'Membro'} · {byPeriod((view) => view.periodLabel.toLowerCase())}</p></div>
+          <div><h2 className="text-base font-semibold tracking-tight">Meu desempenho</h2><p className="mt-1 text-xs text-white/50">{user.name ?? 'Membro'} · {byPeriod((view) => view.periodLabel.toLowerCase())}</p></div>
         </div>
         {byPeriod((view) => <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 text-left">
           <Result label="Abordagens" value={view.mine.approaches} />

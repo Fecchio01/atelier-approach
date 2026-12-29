@@ -43,14 +43,14 @@ const passwordErrors: Record<string, string> = {
 };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
-  const [user, params, services, followUpDelayDays, automationSettings] = await Promise.all([
-    getCurrentUser(),
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const [params, services, followUpDelayDays, automationSettings] = await Promise.all([
     searchParams,
     prisma.serviceCatalogItem.findMany({ orderBy: [{ isActive: 'desc' }, { name: 'asc' }] }),
     getFollowUpDelayDays(),
     prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } })
   ]);
-  if (!user) redirect('/login');
   const initialTab = getSettingsInitialTab(params.password);
   const company = canManage(user) ? await getCompanyFormValues() : null;
 

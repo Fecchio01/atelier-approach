@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
 
 import { TeamGoalProgress } from '@/components/team-goal-progress';
@@ -49,6 +51,7 @@ function parseLocalDate(value: string | undefined, fallback: Date) {
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ period?: string; start?: string; date?: string }> }) {
+  if (!await getCurrentUser()) redirect('/login');
   const { period: requestedPeriod, start: requestedStart, date: requestedDate } = await searchParams;
   const now = new Date();
   const today = localDateParam(now);

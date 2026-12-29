@@ -4,7 +4,7 @@ export type Role = keyof typeof roleLabels;
 export const roleDescriptions: Record<Role, string> = {
   OWNER: 'Tudo, inclusive equipe e configurações',
   MANAGER: 'Equipe, metas, serviços e configurações',
-  SELLER: 'Empresas, funil e tarefas'
+  SELLER: 'Empresas, funil e tarefas; descarta e recupera, sem excluir de vez'
 };
 
 /** Owners and managers change how the company works; sellers work the leads. */

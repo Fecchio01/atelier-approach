@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ChartLineUpIcon, CurrencyDollarIcon, HandCoinsIcon, ReceiptIcon } from '@phosphor-icons/react/dist/ssr';
 import { PageHeading } from '@/components/ui';
@@ -42,7 +43,8 @@ export default async function FinancePage() {
   ]);
   const current = periodTotals.at(-1)!;
   const user = await getCurrentUser();
-  const company = user && canManage(user) ? await getCompanyFormValues() : null;
+  if (!user) redirect('/login');
+  const company = canManage(user) ? await getCompanyFormValues() : null;
   const contractedMrr = Number(allMrr._sum.mrr ?? 0);
   const averageTicket = current.count ? current.sales / current.count : 0;
   const maxSales = Math.max(1, ...periodTotals.map((period) => period.sales));

@@ -40,7 +40,7 @@ function dateTimeLabel(value: string) {
   return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, onClose, onUpdated, onStagePending, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; onDeleted: (id: string) => void }) {
+export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, canDelete = true, onClose, onUpdated, onStagePending, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; onDeleted: (id: string) => void }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -354,7 +354,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
             </div>
           </div>
         <div className="grid gap-3 border-t border-white/10 pt-5 sm:grid-cols-2">
-          <button ref={returnButtonRef} type="button" disabled={savingId === lead.id} onClick={() => { confirmationFocusTarget.current = 'RETURN'; setError(null); setConfirmingReturn(true); }} className="min-h-11 rounded-lg border border-red-300/45 px-3 text-sm text-red-200 disabled:opacity-60">Devolver para pesquisa</button>
+          {canDelete ? <button ref={returnButtonRef} type="button" disabled={savingId === lead.id} onClick={() => { confirmationFocusTarget.current = 'RETURN'; setError(null); setConfirmingReturn(true); }} className="min-h-11 rounded-lg border border-red-300/45 px-3 text-sm text-red-200 disabled:opacity-60">Devolver para pesquisa</button> : null}
           {lead.stage !== 'DISCARDED' ? <button ref={discardButtonRef} type="button" disabled={savingId === lead.id} onClick={discardLead} className="min-h-11 rounded-lg border border-red-300/45 px-3 text-sm text-red-200 disabled:opacity-60">Descartar empresa</button> : null}
         </div>
         </section> : null}

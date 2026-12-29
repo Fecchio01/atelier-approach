@@ -1,6 +1,7 @@
 import { ActivityType, Channel, FollowUpState, LeadStage, Prisma } from '@prisma/client';
 
 import { getCurrentUser } from '../../../../lib/auth';
+import { canManage, forbiddenMessage } from '../../../../lib/roles';
 import { getFollowUpDelayDays } from '../../../../lib/commercial-settings';
 import { prisma } from '../../../../lib/db';
 import { getStageLifecycleUpdate, isPostFollowUpCooldownActive } from '../../../../lib/lead-lifecycle';
@@ -452,6 +453,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  if (!canManage(user)) return Response.json({ error: forbiddenMessage }, { status: 403 });
 
   const { id } = await params;
   const deleted = await prisma.lead.deleteMany({ where: { id } });

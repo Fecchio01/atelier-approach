@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
 import { PageHeading } from '@/components/ui';
 import { AgentAutomationControl } from '@/components/agent-automation-control';
 import { AgentNextActions } from '@/components/agent-next-actions';
@@ -11,6 +13,7 @@ import { getCategoryCalibration } from '@/lib/research/feedback';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
 
 export default async function AgentsPage() {
+  if (!await getCurrentUser()) redirect('/login');
   const [settings, activeCadences, waitingTasks, records] = await Promise.all([
     prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } }),
     prisma.cadenceEnrollment.count({ where: { status: { in: ['ACTIVE', 'WAITING_HUMAN'] } } }),

@@ -61,7 +61,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     if (Object.hasOwn(body, 'assigneeId')) {
       if (typeof body.assigneeId !== 'string' || !body.assigneeId.trim() || body.assigneeId.trim().length > 128) return Response.json({ error: 'Responsável inválido.' }, { status: 400 });
-      const assignee = await prisma.memberProfile.findUnique({ where: { id: body.assigneeId.trim() }, select: { id: true } });
+      const assignee = await prisma.memberProfile.findUnique({ where: { id: body.assigneeId.trim(), removedAt: null }, select: { id: true } });
       if (!assignee) return Response.json({ error: 'Responsável não encontrado na equipe.' }, { status: 404 });
       data.assigneeId = assignee.id;
       changes.push('responsável');

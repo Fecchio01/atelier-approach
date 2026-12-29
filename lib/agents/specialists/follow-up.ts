@@ -1,3 +1,4 @@
+import { activeAssigneeId } from '@/lib/crm/active-assignee';
 import { CadenceStatus, Channel, CrmTaskPriority, CrmTaskState, CrmTaskType, MessagingDirection, MessagingStatus, ProposalVersionStatus, type Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/db';
@@ -72,10 +73,11 @@ export async function processFollowUpCadences(now = new Date(), database = prism
       const attempt = enrollment.attempt + 1;
       const contactType = enrollment.lead.whatsapp ? CrmTaskType.WHATSAPP : enrollment.lead.phone ? CrmTaskType.PHONE : CrmTaskType.OTHER;
       const title = `Revisar follow-up #${attempt}: ${enrollment.lead.name ?? 'empresa'}`.slice(0, 160);
+      const assigneeId = await activeAssigneeId(tx, enrollment.ownerId);
       const task = await tx.crmTask.create({ data: {
         leadId: enrollment.leadId, title, type: contactType,
       priority: CrmTaskPriority.NORMAL,
-        dueDate: now, assigneeId: enrollment.ownerId, createdById: enrollment.ownerId, updatedById: enrollment.ownerId,
+        dueDate: now, assigneeId, createdById: enrollment.ownerId, updatedById: enrollment.ownerId,
         effectKey: `cadence:${enrollment.id}:${attempt}`
       } });
       await tx.activity.create({ data: { leadId: enrollment.leadId, actorId: 'system:cadence', origin: 'SYSTEM', type: 'CRM_TASK_CREATED', note: `Ação de revisão de follow-up #${attempt} criada para a equipe.` } });
