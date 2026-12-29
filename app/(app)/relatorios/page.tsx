@@ -1,3 +1,6 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
+import { canManage } from '@/lib/roles';
 import { channelConversion, channelLabels, memberLabel, plural } from '@/lib/labels';
 import Link from 'next/link';
 
@@ -51,6 +54,9 @@ function parseLocalDate(value: string | undefined, fallback: Date) {
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ period?: string; start?: string; date?: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const manages = canManage(user);
   const { period: requestedPeriod, start: requestedStart, date: requestedDate } = await searchParams;
   const now = new Date();
   const today = localDateParam(now);
@@ -64,7 +70,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       listRecentDailyReports(),
       isToday ? Promise.resolve(null) : getDailyReportForDate(now)
     ]);
-    return <DailyReportView date={date} report={report} recent={recent} todayReport={isToday ? Boolean(report) : Boolean(todayReport)} todayHref={todayHref} />;
+    return <DailyReportView date={date} report={report} recent={recent} todayReport={isToday ? Boolean(report) : Boolean(todayReport)} todayHref={todayHref} canReopen={manages} />;
   }
 
   const period: Period = requestedPeriod === 'month' ? 'month' : 'week';
@@ -120,7 +126,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return <ReportsMotionSurface testId="reports-page-canvas" className="mx-auto max-w-7xl px-4 py-8 sm:px-5 md:px-8 md:py-10">
     <PageHeading eyebrow="Relatórios comerciais" title="Leituras do CRM, sem previsões." description="Os números usam atividades, etapas e eventos de ganho registrados no CRM." action={<div className="flex flex-wrap items-center gap-3"><ReportPdfDownload href={pdfHref} /><Link href="/" className="text-sm text-[var(--atelier-green)]">← Painel</Link></div>} />
     <div className="mt-8"><ReportPeriodNavigation activePeriod={viewingCurrent ? period : null} date={today} /></div>
-    <div className="mt-5"><DailyCloseControl initiallyClosed={Boolean(dailyReport)} reportHref={todayHref} /></div>
+    <div className="mt-5"><DailyCloseControl initiallyClosed={Boolean(dailyReport)} reportHref={todayHref} canReopen={manages} /></div>
     <nav aria-label="Navegar pelos ciclos salvos" className="mt-4 flex flex-wrap gap-3 text-xs">
       {previousGoal ? <Link href={`/relatorios?period=${period}&start=${encodeURIComponent(previousGoal.periodStart.toISOString())}`} className="rounded-full border border-white/15 px-3 py-1 hover:border-[var(--atelier-green)]">← Anterior · {dateRangeLabel({ kind, start: previousGoal.periodStart, end: previousGoal.periodEnd })}</Link> : null}
       {nextGoal ? <Link href={`/relatorios?period=${period}&start=${encodeURIComponent(nextGoal.periodStart.toISOString())}`} className="rounded-full border border-white/15 px-3 py-1 hover:border-[var(--atelier-green)]">Próximo · {dateRangeLabel({ kind, start: nextGoal.periodStart, end: nextGoal.periodEnd })} →</Link> : null}
@@ -129,7 +135,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     {start && !requestedGoal ? <p role="status" className="mt-5 text-sm text-amber-200">Esse ciclo salvo não foi encontrado. Exibindo o período atual.</p> : null}
     <p className="mt-5 text-sm text-white/65">Período analisado: <strong className="text-white">{dateRangeLabel(selectedWindow)}</strong>{selectedGoal ? ' · meta salva' : ' · sem meta configurada'}</p>
     {report.imports.batchCount > 0 && <p role="status" className="mt-2 text-xs text-[var(--atelier-green)]">Totais da equipe incluem {plural(report.imports.batchCount, 'lote', 'lotes')} de resultados importados neste intervalo. Os valores não são atribuídos a membros ou canais.</p>}
-    <div className="mt-5"><ResultImporter customGoals={customGoals} /></div>
+    {manages && <div className="mt-5"><ResultImporter customGoals={customGoals} /></div>}
 
     <ReportsMotionCard as="section" aria-labelledby="goal-comparison-title" className="mt-6 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 id="goal-comparison-title" className="text-xl font-semibold">Meta da equipe · realizado x alvo</h2><p className="mt-1 text-sm text-white/60">{period === 'week' ? 'Ciclo semanal da equipe' : 'Ciclo mensal da equipe'}</p></div><Link href="/metas" className="text-sm text-[var(--atelier-green)]">Editar metas</Link></div>

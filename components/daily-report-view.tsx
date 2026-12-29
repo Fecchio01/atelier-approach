@@ -31,13 +31,15 @@ export function DailyReportView({
   report,
   recent,
   todayReport,
-  todayHref
+  todayHref,
+  canReopen = false
 }: {
   date: string;
   report: DailyReportRecord | null;
   recent: DailyReportArchiveItem[];
   todayReport: boolean;
   todayHref: string;
+  canReopen?: boolean;
 }) {
   const selectedDate = new Date(`${date}T12:00:00.000Z`);
   const summary = report?.snapshot.summary;
@@ -57,7 +59,7 @@ export function DailyReportView({
     <ReportPeriodNavigation activePeriod="day" date={date} />
 
     <div className="mt-5">
-      <DailyCloseControl initiallyClosed={todayReport} reportHref={todayHref} />
+      <DailyCloseControl initiallyClosed={todayReport} reportHref={todayHref} canReopen={canReopen} />
     </div>
 
     {report ? <>

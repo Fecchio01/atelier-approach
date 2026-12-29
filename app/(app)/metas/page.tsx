@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
 
 import { PageHeading } from '@/components/ui';
@@ -13,6 +15,7 @@ export const dynamic = 'force-dynamic';
 const teamOwnerId = '__team__';
 
 export default async function GoalsPage() {
+  if (!await getCurrentUser()) redirect('/login');
   const now = new Date();
   const [settings, goals] = await Promise.all([
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),

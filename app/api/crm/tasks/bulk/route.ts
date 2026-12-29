@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     if (typeof input.assigneeId !== 'string' || !input.assigneeId.trim() || input.assigneeId.trim().length > 128) {
       return Response.json({ error: 'Selecione um responsável válido.' }, { status: 400 });
     }
-    assignee = await prisma.memberProfile.findUnique({ where: { id: input.assigneeId.trim() }, select: { id: true, name: true } });
+    assignee = await prisma.memberProfile.findUnique({ where: { id: input.assigneeId.trim(), removedAt: null }, select: { id: true, name: true } });
     if (!assignee) return Response.json({ error: 'Responsável não encontrado na equipe.' }, { status: 404 });
   }
 

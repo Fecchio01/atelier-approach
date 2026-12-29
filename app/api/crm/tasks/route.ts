@@ -21,10 +21,11 @@ export async function GET(_request: Request) {
       include: { lead: { select: { id: true, name: true } } },
       orderBy: [{ dueDate: 'asc' }, { id: 'asc' }]
     }),
-    prisma.memberProfile.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
+    prisma.memberProfile.findMany({ select: { id: true, name: true, removedAt: true }, orderBy: { name: 'asc' } })
   ]);
-  const publicMembers = members.map(({ id, name }) => ({ id, name }));
-  const names = new Map(publicMembers.map(({ id, name }) => [id, name]));
+  // Old tasks keep the name of who left; only the current team can receive new ones.
+  const publicMembers = members.filter(({ removedAt }) => !removedAt).map(({ id, name }) => ({ id, name }));
+  const names = new Map(members.map(({ id, name }) => [id, name]));
   const items: CrmQueueItem[] = [
     ...tasks.map((task) => ({
       kind: 'TASK' as const,
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
 
   const [lead, assignee] = await Promise.all([
     prisma.lead.findUnique({ where: { id: parsed.value.leadId }, select: { id: true } }),
-    prisma.memberProfile.findUnique({ where: { id: parsed.value.assigneeId }, select: { id: true } })
+    prisma.memberProfile.findUnique({ where: { id: parsed.value.assigneeId, removedAt: null }, select: { id: true } })
   ]);
   if (!lead) return Response.json({ error: 'Empresa não encontrada no CRM.' }, { status: 404 });
   if (!assignee) return Response.json({ error: 'Responsável não encontrado na equipe.' }, { status: 404 });

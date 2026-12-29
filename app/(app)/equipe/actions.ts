@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 
 import { getCurrentUser } from '@/lib/auth';
 import { roleLabels, type Role } from '@/lib/roles';
-import { changeMemberRole, removeMember, renewInvite } from '@/lib/team';
+import { changeMemberRole, removeMember, renewInvite, restoreMember } from '@/lib/team';
 
 async function run(work: (actor: { id: string; role?: string }) => Promise<void>) {
   const user = await getCurrentUser();
@@ -28,6 +28,10 @@ export async function changeRoleAction(formData: FormData) {
 
 export async function removeMemberAction(formData: FormData) {
   await run((actor) => removeMember(actor, String(formData.get('memberId'))));
+}
+
+export async function restoreMemberAction(formData: FormData) {
+  await run((actor) => restoreMember(actor, String(formData.get('memberId'))));
 }
 
 export async function renewInviteAction() {

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRightIcon, CheckCircleIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 
-export function DailyCloseControl({ initiallyClosed, reportHref }: { initiallyClosed: boolean; reportHref: string }) {
+export function DailyCloseControl({ initiallyClosed, reportHref, canReopen = false }: { initiallyClosed: boolean; reportHref: string; canReopen?: boolean }) {
   const router = useRouter();
   const [closed, setClosed] = useState(initiallyClosed);
   const [submitting, setSubmitting] = useState(false);
@@ -59,7 +59,7 @@ export function DailyCloseControl({ initiallyClosed, reportHref }: { initiallyCl
       <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <span className="inline-flex items-center gap-2 font-medium text-[var(--atelier-green)]"><CheckCircleIcon size={17} weight="fill" aria-hidden="true" />Dia fechado</span>
         <Link href={reportHref} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-[var(--atelier-green)] hover:text-[var(--atelier-green)]">Abrir relatório de hoje<ArrowRightIcon size={14} aria-hidden="true" /></Link>
-        <button type="button" onClick={() => { setError(''); setConfirmingReopen(true); }} className="min-h-10 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/70 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-amber-300/60 hover:text-amber-200">Reabrir dia</button>
+        {canReopen && <button type="button" onClick={() => { setError(''); setConfirmingReopen(true); }} className="min-h-10 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/70 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-amber-300/60 hover:text-amber-200">Reabrir dia</button>}
       </div>
       {confirmingReopen ? <div role="group" aria-label="Confirmar reabertura do dia" className="w-full max-w-md rounded-xl border border-amber-300/25 bg-[var(--atelier-surface-raised)] p-4 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] sm:text-right">
         <p className="text-xs leading-5 text-amber-100/80">O relatório e o PDF de hoje serão removidos. As atividades do CRM continuarão salvas.</p>

@@ -8,6 +8,7 @@ import { normalizeFunnelStage, stageLabels } from '../../../lib/funnel';
 import { getGoalPeriodWindow } from '../../../lib/goal-periods';
 import { formatPercent } from '../../../lib/dashboard-charts';
 import { prisma } from '../../../lib/db';
+import { canManage, forbiddenMessage } from '../../../lib/roles';
 import { activityLabels, channelConversion, channelLabels, memberLabel, plural } from '../../../lib/labels';
 import { formatReportNote } from '../../../lib/report-notes';
 
@@ -278,6 +279,8 @@ export async function POST() {
 export async function DELETE() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  // Reopening erases the saved report of the day.
+  if (!canManage(user)) return Response.json({ error: forbiddenMessage }, { status: 403 });
 
   try {
     const reopened = await reopenCurrentDailyReport();

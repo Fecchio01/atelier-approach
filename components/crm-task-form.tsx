@@ -40,7 +40,9 @@ export function CrmTaskForm({ leads, members, currentMemberId, initialLeadId, in
   const [type, setType] = useState<CrmTaskTypeValue>(initialTask?.taskType ?? 'WHATSAPP');
   const [priority, setPriority] = useState<CrmTaskPriority>(initialTask?.priority ?? 'NORMAL');
   const [dueDate, setDueDate] = useState(initialTask ? formatCrmTaskDateTimeInput(initialTask.dueDate) : initialDueDate ?? '');
-  const [assigneeId, setAssigneeId] = useState(initialTask?.assigneeId ?? currentMemberId ?? members[0]?.id ?? '');
+  const [assigneeId, setAssigneeId] = useState(initialTask
+    ? members.some(({ id }) => id === initialTask.assigneeId) ? initialTask.assigneeId : ''
+    : currentMemberId ?? members[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
