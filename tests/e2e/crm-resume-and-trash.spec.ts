@@ -100,7 +100,7 @@ for (const viewport of [
       await page.goto('/crm');
       await page.reload();
 
-      const board = page.getByRole('region', { name: 'Funil CRM' });
+      const board = page.getByRole('region', { name: 'Funil' });
       const reloadedApproached = page.getByRole('region', { name: 'Abordado', exact: true });
       const reloadedQualified = page.getByRole('region', { name: 'Qualificado', exact: true });
       await expect(reloadedApproached.locator('[data-lead-id]')).toHaveCount(9);
@@ -181,7 +181,7 @@ for (const viewport of [
       const assertKeyboardFocusFitsScrollport = async (card: ReturnType<typeof approached.locator>) => {
         const geometry = await card.evaluate((element) => {
           const verticalScrollport = element.closest('[data-testid="crm-main-funnel-scrollport"]');
-          const horizontalScrollport = element.closest('[aria-label="Funil CRM"]');
+          const horizontalScrollport = element.closest('[aria-label="Funil"]');
           if (!verticalScrollport || !horizontalScrollport) throw new Error('CRM lead card has no funnel scrollports.');
           const style = getComputedStyle(element);
           const cardRect = element.getBoundingClientRect();
@@ -236,7 +236,7 @@ for (const viewport of [
       await testPage.keyboard.press('Escape');
 
       if (viewport.label === 'mobile') {
-        const board = testPage.getByRole('region', { name: 'Funil CRM' });
+        const board = testPage.getByRole('region', { name: 'Funil' });
         await expect.poll(() => board.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 
         const touchSession = await touchContext!.newCDPSession(testPage);

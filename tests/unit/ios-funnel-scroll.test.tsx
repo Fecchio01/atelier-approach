@@ -11,7 +11,7 @@ describe('CRM funnel scroll structure', () => {
     const markup = renderToStaticMarkup(React.createElement(KanbanBoard, {
       leads: [], services: [], followUpDelayDays: 2
     }));
-    const board = markup.match(/<div data-testid="crm-funnel-scroller" role="region" aria-label="Funil CRM" tabindex="0" class="([^"]+)"/);
+    const board = markup.match(/<div data-testid="crm-funnel-scroller" role="region" aria-label="Funil" tabindex="0" class="([^"]+)"/);
 
     expect(board?.[1]).toContain('overflow-x-auto');
     expect(board?.[1]).toContain('xl:overflow-visible');

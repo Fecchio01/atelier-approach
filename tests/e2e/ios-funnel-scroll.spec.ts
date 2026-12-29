@@ -47,7 +47,7 @@ test('keeps horizontal funnel navigation, page scrolling, and lead opening usabl
 
     await page.goto('/crm');
     const funnel = page.getByRole('region', { name: 'Etapas principais do funil', exact: true });
-    const board = page.getByRole('region', { name: 'Funil CRM', exact: true });
+    const board = page.getByRole('region', { name: 'Funil', exact: true });
     const card = page.getByRole('button', { name: `Abrir detalhes de Lead scroll iOS ${suffix}` });
     await expect(card).toBeVisible();
 

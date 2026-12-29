@@ -62,7 +62,7 @@ export function DailyCloseControl({ initiallyClosed, reportHref, canReopen = fal
         {canReopen && <button type="button" onClick={() => { setError(''); setConfirmingReopen(true); }} className="min-h-10 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/70 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-amber-300/60 hover:text-amber-200">Reabrir dia</button>}
       </div>
       {confirmingReopen ? <div role="group" aria-label="Confirmar reabertura do dia" className="w-full max-w-md rounded-xl border border-amber-300/25 bg-[var(--atelier-surface-raised)] p-4 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] sm:text-right">
-        <p className="text-xs leading-5 text-amber-100/80">O relatório e o PDF de hoje serão removidos. As atividades do CRM continuarão salvas.</p>
+        <p className="text-xs leading-5 text-amber-100/80">O relatório e o PDF de hoje serão removidos. As atividades do funil continuarão salvas.</p>
         <div className="mt-3 flex flex-wrap gap-2 sm:justify-end">
           <button type="button" onClick={() => setConfirmingReopen(false)} disabled={submitting} className="min-h-9 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/75 hover:text-white disabled:opacity-60">Manter fechado</button>
           <button type="button" onClick={reopenDay} disabled={submitting} className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-amber-300 px-3 text-xs font-semibold text-[#17140b] disabled:cursor-wait disabled:opacity-70">

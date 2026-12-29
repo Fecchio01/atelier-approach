@@ -49,6 +49,6 @@ export async function renderProposalPdf(proposal: ProposalSnapshot) {
   drawWrapped(`MRR: ${currency.format(Number(proposal.mrr))}`, 11, bold);
   if (proposal.notes) { y -= 14; drawWrapped('Condições e observações', 11, bold); drawWrapped(proposal.notes, 9); }
   y -= 22;
-  drawWrapped('Este arquivo é uma cópia da versão imutável salva no CRM. Gerar ou baixar o PDF não registra envio nem altera a etapa do funil.', 8, regular, rgb(0.4, 0.43, 0.45));
+  drawWrapped('Este arquivo é uma cópia da versão imutável salva no funil. Gerar ou baixar o PDF não registra envio nem altera a etapa do funil.', 8, regular, rgb(0.4, 0.43, 0.45));
   return new Uint8Array(await pdf.save());
 }

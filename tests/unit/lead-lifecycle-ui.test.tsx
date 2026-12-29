@@ -51,7 +51,7 @@ describe('CRM lifecycle UI and empty-trash API without database', () => {
     const html = renderBoard([lead]);
     expect(html).toContain('aria-label="Filtrar e ordenar"');
     expect(html).toContain('aria-haspopup="menu"');
-    expect(html).toContain('aria-label="Visões do CRM"');
+    expect(html).toContain('aria-label="Visões do funil"');
     expect(html).toContain('role="tab"');
     expect(html).toContain('Ações');
   });
@@ -59,8 +59,8 @@ describe('CRM lifecycle UI and empty-trash API without database', () => {
   test('says on each card what is next, what it is worth, who answers for it and for how long', () => {
     const empty = renderBoard([lead]);
     expect(empty).toContain('Sem próxima ação');
-    expect(empty).toContain('Sem valor');
-    expect(empty).toContain('Sem responsável');
+    // Only what is there: the one empty fact worth a line is the missing next action.
+    expect(empty).not.toMatch(/Sem valor|Sem responsável/);
     expect(empty).toContain('dias na etapa');
     expect(empty).toContain('aria-label="Opções de Oficina do Vale"');
 

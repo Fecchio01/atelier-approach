@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
 
   const scope = new URL(request.url).searchParams.get('scope');
-  if (!isCrmSavedViewScope(scope)) return Response.json({ error: 'Área do CRM inválida.' }, { status: 400 });
+  if (!isCrmSavedViewScope(scope)) return Response.json({ error: 'Área do funil inválida.' }, { status: 400 });
 
   const records = await prisma.crmSavedView.findMany({
     where: { ownerId: user.id, scope },
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return Response.json({ error: 'Dados da visão inválidos.' }, { status: 400 });
   const input = body as Record<string, unknown>;
-  if (!isCrmSavedViewScope(input.scope)) return Response.json({ error: 'Área do CRM inválida.' }, { status: 400 });
+  if (!isCrmSavedViewScope(input.scope)) return Response.json({ error: 'Área do funil inválida.' }, { status: 400 });
   const name = parseCrmSavedViewName(input.name);
   const filters = parseCrmSavedViewFilters(input.scope, input.filters);
   if (!name) return Response.json({ error: 'O nome deve ter entre 1 e 40 caracteres.' }, { status: 400 });

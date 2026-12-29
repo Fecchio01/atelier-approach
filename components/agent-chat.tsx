@@ -1,11 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { ChatCircleDotsIcon, CircleNotchIcon, CopyIcon, PaperPlaneTiltIcon, XIcon } from '@phosphor-icons/react';
-import { motion } from 'motion/react';
+import { CircleNotchIcon, CopyIcon, PaperPlaneTiltIcon, XIcon } from '@phosphor-icons/react';
 import { DarwinAvatar } from './darwin-avatar';
-import { DarwinCompanion } from './darwin-companion';
-import { useDarwinPresence } from './darwin-presence';
 
 type ChatSources = {
   preparedAt: string;
@@ -27,15 +24,15 @@ type Message = { id: string; role: 'user' | 'assistant'; text: string; draftText
 const quickQuestions = [
   'A pesquisa de hoje já rodou?',
   'Resume nosso relatório semanal.',
-  'O que merece atenção no CRM?',
+  'O que merece atenção no funil?',
   'Me dê uma dica de abordagem.'
 ];
 
 /**
- * `compact` is for screens on the new design: no floating 3D, so nothing gets covered.
- * The phone layout then opens the chat from its header (`atelier:open-darwin`).
+ * The conversation with Darwin. It has no button of its own: the menu, the phone
+ * header and the search open it with `atelier:open-darwin`, optionally with a question.
  */
-export function AgentChat({ compact = false }: { compact?: boolean }) {
+export function AgentChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -43,20 +40,13 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const [error, setError] = useState('');
   const [selectedLead, setSelectedLead] = useState<{ id: string; name: string } | null>(null);
   const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
-  const { mode: campaignMode } = useDarwinPresence();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const sessionRef = useRef(0);
-  const companionMode = error ? 'attention' : loading ? 'thinking' : campaignMode;
-  const companionStatus = companionMode === 'working' ? 'Pesquisando…'
-    : companionMode === 'queued' ? 'Pesquisa na fila'
-      : companionMode === 'thinking' ? 'Pensando…'
-    : companionMode === 'attention' ? 'Preciso da sua atenção'
-      : companionMode === 'complete' ? 'Pesquisa concluída' : 'Pronto para ajudar';
-
+  const sendRef = useRef<(text: string) => Promise<void>>(async () => {});
   function cancelPendingRequest() {
     sessionRef.current += 1;
     requestRef.current?.abort();
@@ -86,7 +76,11 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
       setError('');
       setOpen(true);
     }
-    const openPlain = () => setOpen(true);
+    const openPlain = (event: Event) => {
+      setOpen(true);
+      const question = (event as CustomEvent<{ question?: string } | null>).detail?.question;
+      if (question) void sendRef.current(question);
+    };
     window.addEventListener('darwin:open-chat', handleOpenContext);
     window.addEventListener('atelier:open-darwin', openPlain);
     return () => {
@@ -141,6 +135,9 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  // The window listener is set once; this keeps it on the current conversation.
+  sendRef.current = sendMessage;
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void sendMessage(draft);
@@ -158,40 +155,6 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   }
 
   return <>
-    {compact ? <button
-      type="button"
-      onClick={() => setOpen(true)}
-      aria-label={`Abrir conversa com Darwin. ${companionStatus}`}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      aria-controls="agent-chat-dialog"
-      className="material-bar fixed bottom-6 right-6 z-40 hidden size-12 items-center justify-center rounded-full border border-line text-brand-ink shadow-float md:flex"
-    >
-      <DarwinAvatar size={26} />
-      {companionMode !== 'idle' ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2.5 rounded-full ${companionMode === 'attention' ? 'bg-warning' : 'bg-brand'}`} /> : null}
-    </button> : <motion.button
-      type="button"
-      onClick={() => setOpen(true)}
-      aria-label={`Abrir conversa com Darwin. ${companionStatus}`}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      aria-controls="agent-chat-dialog"
-      className="fixed bottom-[calc(env(safe-area-inset-bottom)+6rem)] right-[calc(env(safe-area-inset-right)+1rem)] z-40 flex flex-col items-center gap-2 rounded-2xl p-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--atelier-green)] sm:right-6 md:bottom-6"
-    >
-      <span className={`inline-flex min-h-8 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border bg-[#18201c]/95 px-3 text-xs font-medium text-white shadow-lg backdrop-blur-sm ${companionMode === 'attention' ? 'border-amber-300/35' : companionMode === 'complete' ? 'border-[var(--atelier-green)]/40' : 'border-white/15'}`}>
-        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${companionMode === 'attention' ? 'bg-amber-300' : companionMode === 'working' ? 'animate-pulse bg-[var(--atelier-green)] motion-reduce:animate-none' : 'bg-[var(--atelier-green)]'}`} />
-        <span className="truncate">{companionStatus}</span>
-      </span>
-      <span
-        className="relative block size-[68px] transition-transform duration-200 hover:scale-105 motion-reduce:transition-none sm:size-[88px]"
-      >
-        <DarwinCompanion mode={companionMode} size={88} fill active={!open} />
-        <span aria-hidden="true" className="absolute bottom-1 right-1 flex size-6 items-center justify-center rounded-full border border-[var(--atelier-green)]/35 bg-[#18201c] text-[var(--atelier-green)] shadow-md sm:bottom-1.5 sm:right-1.5 sm:size-7">
-          <ChatCircleDotsIcon size={14} weight="fill" className="sm:size-4" />
-        </span>
-      </span>
-    </motion.button>}
-
     <dialog
       ref={dialogRef}
       id="agent-chat-dialog"
@@ -205,10 +168,10 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
       <section className="flex h-full min-h-0 flex-col border-t border-white/10 bg-[#111719] shadow-[-18px_0_60px_rgba(0,0,0,0.32)] sm:border-l sm:border-t-0">
         <header className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-5">
           <div className="flex min-w-0 items-start gap-3">
-            <DarwinCompanion mode={error ? 'attention' : loading ? 'thinking' : campaignMode} size={56} className="mt-0.5" active={open} />
+            <span className="mt-0.5 flex size-14 shrink-0 items-center justify-center text-[var(--atelier-green)]"><DarwinAvatar size={40} /></span>
             <div className="min-w-0">
               <h2 ref={titleRef} tabIndex={-1} id="agent-chat-title" className="font-semibold outline-none">Darwin</h2>
-              <p className="mt-1 text-xs leading-5 text-white/45">Pesquisa · CRM · metas</p>
+              <p className="mt-1 text-xs leading-5 text-white/45">Pesquisa · funil · metas</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -219,7 +182,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
 
         <div ref={messagesRef} role="log" aria-label="Conversa com Darwin" aria-live="polite" aria-relevant="additions" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           <div className="max-w-[92%] rounded-2xl rounded-tl-md border border-white/[0.08] bg-white/[0.035] p-3.5">
-            <p className="text-sm leading-6 text-white/80">{selectedLead ? `${selectedLead.name} está em contexto. Posso resumir ou preparar uma abordagem.` : 'Pergunte sobre a pesquisa, o CRM ou suas metas. Também posso sugerir uma abordagem.'}</p>
+            <p className="text-sm leading-6 text-white/80">{selectedLead ? `${selectedLead.name} está em contexto. Posso resumir ou preparar uma abordagem.` : 'Pergunte sobre a pesquisa, o funil ou suas metas. Também posso sugerir uma abordagem.'}</p>
           </div>
           {selectedLead ? <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--atelier-green)]/20 bg-[var(--atelier-green)]/[0.04] px-3 py-2 text-xs">
             <span className="truncate text-white/70">Empresa: <strong className="text-white">{selectedLead.name}</strong></span>
@@ -252,8 +215,8 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               onChange={(event) => setDraft(event.target.value.slice(0, 500))}
               maxLength={500}
               autoComplete="off"
-              placeholder="Pergunte sobre a pesquisa ou o CRM…"
-              className="min-h-10 min-w-0 flex-1 bg-transparent px-2 text-base text-white outline-none placeholder:text-white/35 sm:text-sm"
+              placeholder="Pergunte sobre a pesquisa ou o funil…"
+              className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base text-white outline-none placeholder:text-white/35 sm:text-sm"
             />
             <button type="submit" disabled={loading || draft.trim().length < 2} aria-label="Enviar pergunta" className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[var(--atelier-green)] text-[#101507] transition-colors hover:bg-[var(--atelier-green-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)] disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none">
               {loading ? <CircleNotchIcon size={18} className="animate-spin motion-reduce:animate-none" /> : <PaperPlaneTiltIcon size={18} weight="fill" />}
@@ -272,7 +235,7 @@ function SourceNote({ sources }: { sources: ChatSources }) {
     : null;
   const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(sources.preparedAt));
   const reportRange = sources.reportAvailable && sources.reportFrom && sources.reportTo
-    ? `relatório CRM ${date(sources.reportFrom)}–${date(new Date(new Date(sources.reportTo).getTime() - 1).toISOString())}`
+    ? `relatório do funil ${date(sources.reportFrom)}–${date(new Date(new Date(sources.reportTo).getTime() - 1).toISOString())}`
     : 'relatório indisponível';
   const research = !sources.researchAvailable
     ? `status da pesquisa indisponível em ${date(`${sources.researchDate}T12:00:00-03:00`)}`

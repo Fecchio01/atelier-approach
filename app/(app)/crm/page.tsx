@@ -44,8 +44,8 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
 
   return (
     <section className="mx-auto max-w-[1840px] space-y-5 p-page pt-6 md:pt-10">
-      <PageHeading eyebrow="CRM compartilhado" title="Funil" description="Arraste para mudar de etapa. Toque para abrir a ficha." />
-      {notice === 'duplicate' ? <p role="alert" className="rounded-card bg-brand-soft px-4 py-3 text-body text-ink">Esta empresa já está no CRM.</p> : null}
+      <PageHeading title="Funil" description="Arraste para mudar de etapa. Toque para abrir a ficha." />
+      {notice === 'duplicate' ? <p role="alert" className="rounded-card bg-brand-soft px-4 py-3 text-body text-ink">Esta empresa já está no funil.</p> : null}
       <KanbanBoard leads={serializedLeads} focusedLeadId={focusedLeadId} services={services.map(({ id, name, price, billingType }) => ({ id, name, price: price.toString(), billingType }))} followUpDelayDays={followUpDelayDays} boardVersion={boardVersion} members={teamMembers} currentMemberId={user.id} canDelete={canManage(user)} expectedClients={organization?.existingClients ?? 0} />
     </section>
   );

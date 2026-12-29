@@ -89,10 +89,12 @@ test('automático segue o aparelho', async ({ page, capture }) => {
   await capture('base-equipe-auto');
 });
 
-test('contraste maior troca o translúcido por fundo sólido', async ({ page, capture }) => {
+test('contraste maior troca o translúcido por fundo sólido', async ({ page, capture, isMobile }) => {
   await page.emulateMedia({ contrast: 'more' });
   await open(page, '/equipe');
-  const floating = page.locator('.material-bar:visible').first();
+  // The phone has floating bars on screen; on a computer the search window is the floating layer.
+  if (!isMobile) await page.locator('aside').getByRole('button', { name: /^Buscar/ }).click();
+  const floating = page.locator('.material-bar:visible, .material-sheet:visible').first();
   expect(await floating.evaluate((element) => getComputedStyle(element).backdropFilter)).toBe('none');
   await capture('base-equipe-contraste', { strict: true });
 });

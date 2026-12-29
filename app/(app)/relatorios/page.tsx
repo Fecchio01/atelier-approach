@@ -124,7 +124,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const pdfHref = `/api/reports?format=pdf&period=${period}&from=${encodeURIComponent(selectedWindow.start.toISOString())}&to=${encodeURIComponent(selectedWindow.end.toISOString())}`;
 
   return <ReportsMotionSurface testId="reports-page-canvas" className="mx-auto max-w-7xl px-4 py-8 sm:px-5 md:px-8 md:py-10">
-    <PageHeading eyebrow="Relatórios comerciais" title="Leituras do CRM, sem previsões." description="Os números usam atividades, etapas e eventos de ganho registrados no CRM." action={<div className="flex flex-wrap items-center gap-3"><ReportPdfDownload href={pdfHref} /><Link href="/" className="text-sm text-[var(--atelier-green)]">← Painel</Link></div>} />
+    <PageHeading eyebrow="Relatórios comerciais" title="Leituras do funil, sem previsões." description="Os números usam atividades, etapas e eventos de ganho registrados no funil." action={<div className="flex flex-wrap items-center gap-3"><ReportPdfDownload href={pdfHref} /><Link href="/" className="text-sm text-[var(--atelier-green)]">← Painel</Link></div>} />
     <div className="mt-8"><ReportPeriodNavigation activePeriod={viewingCurrent ? period : null} date={today} /></div>
     <div className="mt-5"><DailyCloseControl initiallyClosed={Boolean(dailyReport)} reportHref={todayHref} canReopen={manages} /></div>
     <nav aria-label="Navegar pelos ciclos salvos" className="mt-4 flex flex-wrap gap-3 text-xs">
@@ -135,7 +135,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     {start && !requestedGoal ? <p role="status" className="mt-5 text-sm text-amber-200">Esse ciclo salvo não foi encontrado. Exibindo o período atual.</p> : null}
     <p className="mt-5 text-sm text-white/65">Período analisado: <strong className="text-white">{dateRangeLabel(selectedWindow)}</strong>{selectedGoal ? ' · meta salva' : ' · sem meta configurada'}</p>
     {report.imports.batchCount > 0 && <p role="status" className="mt-2 text-xs text-[var(--atelier-green)]">Totais da equipe incluem {plural(report.imports.batchCount, 'lote', 'lotes')} de resultados importados neste intervalo. Os valores não são atribuídos a membros ou canais.</p>}
-    {manages && <div className="mt-5"><ResultImporter customGoals={customGoals} /></div>}
+    {manages && <div id="importar" className="mt-5 scroll-mt-24"><ResultImporter customGoals={customGoals} /></div>}
 
     <ReportsMotionCard as="section" aria-labelledby="goal-comparison-title" className="mt-6 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 id="goal-comparison-title" className="text-xl font-semibold">Meta da equipe · realizado x alvo</h2><p className="mt-1 text-sm text-white/60">{period === 'week' ? 'Ciclo semanal da equipe' : 'Ciclo mensal da equipe'}</p></div><Link href="/metas" className="text-sm text-[var(--atelier-green)]">Editar metas</Link></div>
@@ -155,7 +155,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     </div>
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
       <ReportTable title="Por canal" headers={['Canal', 'Abordagens', 'Ganhos', 'Conversão']} rows={report.channels.map((item) => [channelLabels[item.channel], item.approaches, item.wins, channelConversion(item)])} empty="Nenhuma abordagem registrada neste período." />
-      <ReportTable title="Funil atual" headers={['Etapa', 'Empresas']} rows={report.funnel.map((item) => [stageLabels[normalizeFunnelStage(item.stage)], item.leads])} empty="Nenhuma empresa no CRM." />
+      <ReportTable title="Funil atual" headers={['Etapa', 'Empresas']} rows={report.funnel.map((item) => [stageLabels[normalizeFunnelStage(item.stage)], item.leads])} empty="Nenhuma empresa no funil." />
     </div>
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
       <ReportTable title="Por membro" headers={['Membro', 'Abordagens', 'Interesses', 'Reuniões', 'Vendas', 'Receita']} rows={report.members.map((item) => [nameFor(item.memberId), item.approaches, item.interests, item.meetings, item.wins, money(item.sales)])} empty="Nenhuma atividade registrada neste período." />

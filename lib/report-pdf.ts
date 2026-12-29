@@ -129,7 +129,7 @@ export async function createReportPdf({ title, subtitle, exportedAt, sections }:
   const pages = document.getPages();
   pages.forEach((currentPage, index) => {
     currentPage.drawRectangle({ x: margin, y: 37, width: pageWidth - margin * 2, height: 1, color: line });
-    currentPage.drawText('Arvello | Relatorio gerado a partir dos dados do CRM.', {
+    currentPage.drawText('Arvello | Relatorio gerado a partir dos dados do funil.', {
       x: margin, y: 24, size: 7.5, font: regularFont, color: muted
     });
     const pageNumber = `${index + 1} / ${pages.length}`;

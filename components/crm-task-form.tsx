@@ -25,13 +25,15 @@ const priorities: { value: CrmTaskPriority; label: string }[] = [
   { value: 'LOW', label: 'Baixa' }, { value: 'NORMAL', label: 'Normal' }, { value: 'HIGH', label: 'Alta' }
 ];
 
-export function CrmTaskForm({ leads, members, currentMemberId, initialLeadId, initialDueDate, initialTask, onCancel, onSaved }: {
+export function CrmTaskForm({ leads, members, currentMemberId, initialLeadId, initialDueDate, initialTask, titled = true, onCancel, onSaved }: {
   leads: CrmTaskFormLead[];
   members: CrmTaskFormMember[];
   currentMemberId?: string | null;
   initialLeadId?: string;
   initialDueDate?: string;
   initialTask?: CrmTaskFormItem;
+  /** Off where the window around the form already names it and closes it. */
+  titled?: boolean;
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -75,17 +77,17 @@ export function CrmTaskForm({ leads, members, currentMemberId, initialLeadId, in
     }
   }
 
-  const selectClass = 'min-h-tap md:min-h-9 w-full min-w-0 rounded-control border border-line bg-surface-2 px-3 text-base text-ink outline-none focus:border-brand-ink/60 md:text-body';
-  const labelClass = 'grid min-w-0 gap-1.5 text-caption font-medium text-ink-3';
+  const selectClass = 'min-h-tap w-full min-w-0 rounded-control border border-line bg-surface-2 px-3 text-base text-ink focus:border-brand-ink md:text-body';
+  const labelClass = 'grid min-w-0 content-start gap-1.5 text-caption font-medium text-ink-3';
 
-  return <form onSubmit={(event) => void submit(event)} aria-label={initialTask ? 'Editar ação do CRM' : 'Nova ação'} className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-4 sm:grid-cols-2">
-    <div className="flex items-center justify-between gap-3 sm:col-span-2">
-      <h3 className="text-body font-semibold text-ink">{initialTask ? 'Editar ação' : 'Nova ação'}</h3>
-      <button type="button" onClick={onCancel} disabled={busy} className="min-h-tap md:min-h-9 rounded-control px-2 text-caption font-medium text-ink-3 hover:bg-surface-3 hover:text-ink disabled:opacity-50">Fechar</button>
-    </div>
+  return <form onSubmit={(event) => void submit(event)} aria-label={initialTask ? 'Editar ação do funil' : 'Nova ação'} className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-4 sm:grid-cols-2">
+    {titled ? <div className="flex items-center justify-between gap-3 sm:col-span-2">
+        <h3 className="text-body font-semibold text-ink">{initialTask ? 'Editar ação' : 'Nova ação'}</h3>
+        <button type="button" onClick={onCancel} disabled={busy} className="min-h-tap rounded-control px-2 text-caption font-medium text-ink-3 hover:bg-surface-3 hover:text-ink disabled:opacity-50 md:min-h-9">Fechar</button>
+      </div> : null}
     {initialLeadId || initialTask ? <div className={labelClass}>
       Empresa
-      <div className={`${selectClass} flex items-center`}><span className="break-words">{displayCompanyName(leads.find(({ id }) => id === leadId)?.name ?? initialTask?.leadId ?? 'Empresa selecionada')}</span></div>
+      <div className={`${selectClass} flex items-center`}><span className="py-2 [overflow-wrap:anywhere]">{displayCompanyName(leads.find(({ id }) => id === leadId)?.name ?? initialTask?.leadId ?? 'Empresa selecionada')}</span></div>
     </div> : <label className={labelClass}>Empresa
       <select aria-label="Empresa" required value={leadId} onChange={(event) => setLeadId(event.target.value)} className={selectClass}>
         <option value="">Selecione uma empresa</option>
@@ -111,13 +113,13 @@ export function CrmTaskForm({ leads, members, currentMemberId, initialLeadId, in
         {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
       </select>
     </label>
-    <label data-time-zone="America/Sao_Paulo" className={labelClass}>Vencimento <span className="text-caption text-ink-4">Fuso de São Paulo</span>
+    <label data-time-zone="America/Sao_Paulo" className={labelClass}>Vencimento <span className="text-caption font-normal text-ink-4">Fuso de São Paulo</span>
       <input aria-label="Vencimento" type="datetime-local" required value={dueDate} onChange={(event) => setDueDate(event.target.value)} className={selectClass} />
     </label>
     {error ? <p role="alert" className="sm:col-span-2 text-body text-danger">{error}</p> : null}
     <div className="grid gap-2 sm:col-span-2 sm:grid-cols-[1fr_auto] sm:justify-end">
-      <button type="submit" disabled={busy || !members.length || !leads.length} className="min-h-tap md:min-h-9 rounded-control bg-brand px-4 text-body font-semibold text-on-brand disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Salvando…' : initialTask ? 'Salvar alterações' : 'Criar ação'}</button>
-      <button type="button" onClick={onCancel} disabled={busy} className="min-h-tap md:min-h-9 rounded-control border border-line px-4 text-body font-semibold text-ink-2 disabled:opacity-50">Cancelar</button>
+      <button type="submit" disabled={busy || !members.length || !leads.length} className="min-h-tap rounded-control bg-brand px-4 text-body font-semibold text-on-brand disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Salvando…' : initialTask ? 'Salvar alterações' : 'Criar ação'}</button>
+      <button type="button" onClick={onCancel} disabled={busy} className="min-h-tap rounded-control bg-surface-3 px-4 text-body font-semibold text-ink disabled:opacity-50">Cancelar</button>
     </div>
   </form>;
 }

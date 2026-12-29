@@ -63,10 +63,10 @@ export const FunnelCard = memo(function FunnelCard({ lead, ownerName, now, pendi
         {action
           ? <span className={`break-words font-medium ${late ? 'text-danger' : 'text-ink-2'}`}>{action.label}<span suppressHydrationWarning className="block">{date.format(new Date(action.at))}{late ? ' · atrasada' : ''}</span></span>
           : <span className="text-ink-4">Sem próxima ação</span>}
-        <span className="flex flex-wrap gap-x-2">
-          <span className={value ? 'font-semibold tabular-nums text-ink' : 'text-ink-4'}>{value ?? 'Sem valor'}</span>
-          <span className="break-words">{ownerName ?? 'Sem responsável'}</span>
-        </span>
+        {value || ownerName ? <span className="flex flex-wrap gap-x-2">
+          {value ? <span className="font-semibold tabular-nums text-ink">{value}</span> : null}
+          {ownerName ? <span className="break-words">{ownerName}</span> : null}
+        </span> : null}
         <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           {lead.stageEnteredAt ? <span suppressHydrationWarning className={days >= 7 && stage !== 'DISCARDED' ? 'font-medium text-warning' : 'text-ink-4'}>{daysInStageLabel(lead.stageEnteredAt, now)}</span> : null}
           {lead.activities.length ? null : <span className="text-ink-4">Sem contato</span>}

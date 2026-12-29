@@ -21,3 +21,12 @@ export function DarwinPresenceProvider({ children }: { children: ReactNode }) {
 export function useDarwinPresence() {
   return useContext(DarwinPresenceContext);
 }
+
+export const darwinStatus: Record<DarwinMode, string> = {
+  idle: 'Pronto para ajudar',
+  queued: 'Pesquisa na fila',
+  thinking: 'Pensando…',
+  working: 'Pesquisando…',
+  attention: 'Preciso da sua atenção',
+  complete: 'Pesquisa concluída'
+};

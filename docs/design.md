@@ -118,6 +118,12 @@ notify({ message: 'Empresa movida.', onUndo: desfazer });
 - Movimento: `springs.ui` (`components/motion-primitives.tsx`), sem quique e interrompível. O `MotionConfig` do app já respeita movimento reduzido. Animação em CSS usa `transition`, não `@keyframes`, e precisa de versão com `prefers-reduced-motion`.
 - O toque responde ao pressionar (regra global em `:active`); não precisa repetir por componente.
 
+## Menu e busca
+
+Uma área nova entra em `components/destinations.ts`, a única lista lida pelo menu lateral, pela barra e pela
+gaveta do celular e pela busca. Um nome só por área. A barra do celular leva três (`bar: true`), mais Buscar e Mais.
+Ação nova da busca entra em `lib/command-search.ts`, com `managersOnly` quando o servidor recusa vendedor.
+
 ## Não fazer
 
 - Brilho verde ou degradê decorativo no fundo.
@@ -137,7 +143,8 @@ Tela não convertida fica preta mesmo com o tema claro: a estrutura a envolve em
 3. Acrescente a rota em `convertedScreens` (`lib/theme.ts`). Vale para as sub-rotas.
 4. Cubra a tela em `tests/usage` nos dois modos, com `capture(..., { strict: true })`, e olhe as capturas.
 
-Ao entrar na lista, a tela também passa a usar o Darwin compacto (botão no canto; no celular, no cabeçalho).
+Nenhum botão flutua sobre a tela: o Darwin abre pelo ícone junto da busca (computador), pelo cabeçalho (celular)
+ou pela própria busca. O modelo em 3D aparece só em `/agentes`.
 Componente usado em telas convertidas e não convertidas pode usar os nomes novos: dentro do escopo antigo eles valem preto.
 
 Fora da estrutura (entrada, cadastro, convite, primeira configuração) o `data-theme-legacy` está no próprio `<main>`: retire o atributo ao converter. A conversa do Darwin (`agent-chat.tsx`) também o tem.

@@ -10,7 +10,7 @@ import { leadName } from './support/seed';
 const useTheme = (page: Page, theme: 'dark' | 'light') =>
   page.context().addCookies([{ name: 'arvello_theme', value: theme, url: baseURL }]);
 
-const column = (page: Page, name: string) => page.getByRole('region', { name: 'Funil CRM', exact: true }).getByRole('region', { name, exact: true });
+const column = (page: Page, name: string) => page.getByRole('region', { name: 'Funil', exact: true }).getByRole('region', { name, exact: true });
 const card = (page: Page, name: string) => page.getByRole('button', { name: `Abrir detalhes de ${name}`, exact: true });
 const toast = (page: Page) => page.getByRole('status').filter({ has: page.getByRole('button', { name: 'Desfazer' }) });
 const moved = (page: Page) => page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes('/api/leads/'));
@@ -249,10 +249,10 @@ test.describe('muitas empresas', () => {
       await expect(card(page, 'Empresa de volume 0')).toBeVisible();
 
       const started = Date.now();
-      await page.getByRole('searchbox', { name: 'Buscar empresas no CRM' }).fill('volume 19');
+      await page.getByRole('searchbox', { name: 'Buscar empresas no funil' }).fill('volume 19');
       await expect(card(page, 'Empresa de volume 199')).toBeVisible();
       const searchMs = Date.now() - started;
-      await page.getByRole('searchbox', { name: 'Buscar empresas no CRM' }).fill('');
+      await page.getByRole('searchbox', { name: 'Buscar empresas no funil' }).fill('');
 
       // Frame times while a card is carried across the board.
       const from = await centre(card(page, 'Empresa de volume 195'));

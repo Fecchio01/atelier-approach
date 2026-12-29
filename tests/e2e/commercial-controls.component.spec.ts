@@ -220,7 +220,7 @@ for (const viewport of [{ name: 'desktop', width: 1440, height: 930 }, { name: '
       await route.fulfill({ json: { lead: { stage: 'WON' } } });
     });
     await openComponents(page, 'board');
-    const approached = page.getByRole('region', { name: 'Funil CRM', exact: true }).locator('section[aria-label="Abordado"]');
+    const approached = page.getByRole('region', { name: 'Funil', exact: true }).locator('section[aria-label="Abordado"]');
     const won = page.locator('section[aria-label="Clientes ativos"]');
     const card = page.getByRole('button', { name: 'Abrir detalhes de Oficina de teste' });
     await card.click();

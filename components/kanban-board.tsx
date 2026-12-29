@@ -117,6 +117,17 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
   useEffect(() => { boardVersionRef.current = boardVersion; }, [boardVersion]);
   useEffect(() => { setSelectedLeadId(focusedLeadId ?? null); }, [focusedLeadId]);
   useEffect(() => {
+    // The search window asks for a record without leaving this screen.
+    const openCompany = (event: Event) => {
+      const { id } = (event as CustomEvent<{ id: string }>).detail;
+      if (!leads.some((lead) => lead.id === id)) return;
+      event.preventDefault();
+      setSelectedLeadId(id);
+    };
+    window.addEventListener('atelier:open-company', openCompany);
+    return () => window.removeEventListener('atelier:open-company', openCompany);
+  }, [leads]);
+  useEffect(() => {
     let stopped = false;
     async function checkForSharedChanges() {
       if (document.visibilityState !== 'visible') return;
@@ -385,7 +396,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
       <span className="min-w-0 flex-1">{moveError}</span>
       <button type="button" aria-label="Fechar aviso" onClick={() => setMoveError('')} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3"><XIcon size={18} aria-hidden="true" /></button>
     </div> : null}
-    <div role="tablist" aria-label="Visões do CRM" className="flex w-full max-w-md rounded-control bg-surface-2 p-0.5">
+    <div role="tablist" aria-label="Visões do funil" className="flex w-full max-w-md rounded-control bg-surface-2 p-0.5">
       {views.map(({ view, id, label }, index) => <button key={view} ref={(element) => { tabs.current[index] = element; }} id={`crm-${id}-tab`} type="button" role="tab" aria-selected={activeView === view} aria-controls={`crm-${id}-panel`} tabIndex={activeView === view ? 0 : -1} onClick={() => selectView(view)} onKeyDown={(event) => handleTabKey(event, index)} className={`min-h-tap flex-auto rounded-[calc(var(--radius-control)-2px)] px-3 text-body md:min-h-9 ${activeView === view ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>
         {label}
         {view === 'CLIENTS' ? <span className="tabular-nums text-brand-ink"> {expectedClients > activeClients.length ? `${activeClients.length}/${expectedClients}` : activeClients.length}</span> : null}
@@ -400,7 +411,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     <div className="flex items-center gap-2">
       <input
         type="search"
-        aria-label="Buscar empresas no CRM"
+        aria-label="Buscar empresas no funil"
         placeholder="Buscar empresa"
         value={searchQuery}
         onChange={(event) => setSearchQuery(event.target.value)}
@@ -420,7 +431,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
         {stage === 'DISCARDED' ? 'Lixeira' : stageLabels[stage]} <span className="font-normal tabular-nums text-ink-3">{count(stage)}</span>
       </Button>)}
     </nav>
-    <div ref={scroller} data-testid="crm-funnel-scroller" role="region" aria-label="Funil CRM" tabIndex={0} className="-mx-page snap-x snap-proximity scroll-px-page overflow-x-auto px-page pb-2 data-[dragging=true]:snap-none xl:mx-0 xl:overflow-visible xl:px-0">
+    <div ref={scroller} data-testid="crm-funnel-scroller" role="region" aria-label="Funil" tabIndex={0} className="-mx-page snap-x snap-proximity scroll-px-page overflow-x-auto px-page pb-2 data-[dragging=true]:snap-none xl:mx-0 xl:overflow-visible xl:px-0">
       <div className="flex min-w-max items-stretch gap-2 xl:grid xl:min-w-0 xl:grid-cols-6">
         {boardStages.map((stage) => <section key={stage} aria-label={stageLabels[stage]} data-column={stage} data-drop-stage={stage} className={`flex w-[min(17rem,80vw)] shrink-0 snap-start flex-col xl:w-auto xl:min-w-0 ${columnClass}`}>
           {renderHeader(stage, stageLabels[stage], true)}

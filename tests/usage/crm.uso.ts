@@ -5,7 +5,7 @@ test('funil, busca, ações e clientes', async ({ page, capture }) => {
   await open(page, '/crm');
   await capture('crm-funil');
 
-  await page.getByRole('textbox', { name: 'Buscar empresas no CRM' }).or(page.getByRole('searchbox', { name: 'Buscar empresas no CRM' })).fill('Padaria');
+  await page.getByRole('searchbox', { name: 'Buscar empresas no funil' }).fill('Padaria');
   await expect(page.getByRole('button', { name: `Abrir detalhes de ${leadName('aurora', 6)}` })).toBeVisible();
   await capture('crm-busca');
 

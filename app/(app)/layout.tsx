@@ -24,5 +24,5 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   const brand = await getRequestBrand();
   const logo = brand?.logo ? { url: brand.logo.url, tone: brand.logo.tone, companyName: brand.companyName } : null;
 
-  return <><SessionGuard /><AppShell logo={logo} user={{ name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell></>;
+  return <><SessionGuard /><AppShell logo={logo} user={{ id: user.id, role: user.role, name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell></>;
 }
