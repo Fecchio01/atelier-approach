@@ -17,6 +17,7 @@ vi.mock('@/components/charts/goal-charts', () => ({ GoalCharts: (props: any) => 
 vi.mock('../../app/(app)/metas/goal-center', () => ({ GoalCenter: (props: any) => { seen.metas.push(props); return null; } }));
 vi.mock('@/components/team-goal-progress', () => ({ TeamGoalProgress: (props: any) => { seen.relatorios.push(props); return null; } }));
 vi.mock('../../app/(app)/metas/result-importer', () => ({ ResultImporter: () => null }));
+vi.mock('@/components/dashboard-actions', () => ({ DashboardActions: () => null }));
 vi.mock('@/components/daily-close-control', () => ({ DailyCloseControl: () => null }));
 vi.mock('@/components/report-period-navigation', () => ({ ReportPeriodNavigation: () => null }));
 vi.mock('@/components/dashboard-shared-sync', () => ({ DashboardSharedSync: () => null }));

@@ -1,12 +1,14 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
-import Link from 'next/link';
 
+import { GoalCharts } from '@/components/charts/goal-charts';
 import { PageHeading } from '@/components/ui';
 import { parseCustomGoalMetrics } from '@/lib/custom-goals';
 import { prisma } from '@/lib/db';
 import { getGoalPeriodWindow, type GoalPeriodWindow } from '@/lib/goal-periods';
-import { getTeamGoalActualsByPeriod } from '@/lib/metrics';
+import { getTeamGoalActualsByPeriod, getTeamGoalProgress, getTeamGoalTargets } from '@/lib/metrics';
+import { getPeriodProgress } from '@/lib/dashboard-charts';
+import { canManage } from '@/lib/roles';
 import { getImportedMetricTotalsForExactRange } from '@/lib/metric-imports';
 import { GoalCenter } from './goal-center';
 
@@ -15,7 +17,8 @@ export const dynamic = 'force-dynamic';
 const teamOwnerId = '__team__';
 
 export default async function GoalsPage() {
-  if (!await getCurrentUser()) redirect('/login');
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
   const now = new Date();
   const [settings, goals] = await Promise.all([
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
@@ -60,12 +63,14 @@ export default async function GoalsPage() {
     ])
   ]);
 
-  return <section className="mx-auto max-w-7xl px-4 py-8 sm:px-5 md:px-8 md:py-10 lg:py-12">
+  const summaryOf = (goal: (typeof goals)[number] | undefined, actuals: typeof weeklyActuals, period: GoalPeriodWindow) =>
+    <GoalCharts progress={getTeamGoalProgress(actuals, getTeamGoalTargets(goal))} hasApproaches={actuals.approaches > 0} showTime={false} {...getPeriodProgress(period.start, period.end, now)} />;
+
+  return <section className="mx-auto max-w-6xl space-y-4 p-page pt-6 md:pt-10">
     <PageHeading
       eyebrow="Planejamento da equipe"
       title="Metas da equipe"
-      description="Alinhe os objetivos do time por ciclo e acompanhe os resultados no painel e nos relatórios."
-      action={<Link className="text-sm text-[var(--atelier-green)] hover:text-[var(--atelier-green-hover)]" href="/relatorios">Ver relatórios →</Link>}
+      description="O que o time quer alcançar em cada ciclo, e quanto já foi."
     />
     <GoalCenter
       weeklyPeriod={weeklyPeriod}
@@ -78,6 +83,9 @@ export default async function GoalsPage() {
       monthlyActuals={monthlyActuals}
       weeklyCustomActuals={weeklyImported.customTotals}
       monthlyCustomActuals={monthlyImported.customTotals}
+      weeklySummary={summaryOf(weeklyGoal, weeklyActuals, weeklyPeriod)}
+      monthlySummary={summaryOf(savedMonthlyGoal, monthlyActuals, monthlyPeriod)}
+      canEdit={canManage(user)}
     />
   </section>;
 }

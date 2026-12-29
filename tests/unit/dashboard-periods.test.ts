@@ -124,8 +124,9 @@ describe('dashboard trend data', () => {
     expect(html).toContain('Interesses');
     expect(html).toContain('Nenhuma movimentação registrada neste período.');
     expect(html).toContain('seg 05: 0 abordagens e 0 interesses');
-    expect(html).toContain('data-dashboard-motion-card="section"');
-    expect(html).toContain('bg-[var(--atelier-surface)]');
+    expect(html).toContain('bg-surface-1');
+    // Nothing to draw: no empty chart takes the screen.
+    expect(html).not.toContain('<svg');
   });
 
   test('renders interactive chart lines and points when the period has activity', () => {
@@ -152,6 +153,7 @@ describe('dashboard trend data', () => {
     }));
 
     expect(html).toContain('seg 21: 0 abordagens e 0 interesses');
+    expect(html).toContain('Abordagens: 0');
     expect(html).not.toContain('ciclo mensal');
   });
 });
