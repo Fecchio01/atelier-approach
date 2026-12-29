@@ -5,7 +5,8 @@ import { isInterestStage, isMeetingStage } from './funnel';
 import { getLocalDayWindow, isSameLocalDay, type GoalPeriodWindow } from './goal-periods';
 import type { CustomGoalMetric } from './custom-goals';
 import { addImportedMetricTotals, getImportedMetricTotalsForExactRange } from './metric-imports';
-import { getApproachEvents, loadApproaches, type ApproachEvent } from './approach-events';
+import { getApproachEvents, getStageEvents, type ApproachEvent } from './approach-events';
+import { loadApproaches } from './approach-loader';
 
 export type MetricActivity = { actorId: string; type?: ActivityType; createdAt: Date; note?: string };
 export type MetricStageEvent = { actorId: string; fromStage?: LeadStage | null; toStage: LeadStage; createdAt: Date };
@@ -106,20 +107,6 @@ export function getTeamGoalTargets(goal?: GoalTargetRecord | null): TeamGoalTarg
     followUpsCompleted: goal?.followUpsCompletedTarget ?? null,
     conversionRate: goal?.conversionRateTarget ?? null
   };
-}
-
-/** Stage entries of one company; records older than StageHistory only left the system note. */
-export function getStageEvents<T extends { actorId: string; toStage: LeadStage }>(
-  activities: { actorId: string; type?: ActivityType; createdAt: Date; note?: string }[],
-  stageHistory: T[] = []
-): (T | { actorId: string; toStage: LeadStage; createdAt: Date })[] {
-  if (stageHistory.length) return stageHistory;
-  return activities.flatMap((activity) => {
-    if (activity.type && activity.type !== 'STAGE_CHANGE') return [];
-    // Untyped legacy records are accepted only with the system's exact transition note.
-    const match = activity.note?.match(/^Etapa alterada para (INTEREST|IN_CONVERSATION|QUALIFIED|PROPOSAL|MEETING|FOLLOW_UP)\.$/);
-    return match ? [{ actorId: activity.actorId, toStage: match[1] as LeadStage, createdAt: activity.createdAt }] : [];
-  });
 }
 
 const emptyResults = (): MemberResults => ({ approaches: 0, interests: 0, meetings: 0, sales: 0, won: 0 });

@@ -1,6 +1,5 @@
-import type { Channel, Prisma } from '@prisma/client';
-
-import { prisma } from './db';
+// Pure on purpose: the trend chart in the browser reaches this file. Database reads live in approach-loader.
+import type { ActivityType, Channel, LeadStage } from '@prisma/client';
 
 type ApproachActivity = {
   actorId: string;
@@ -28,7 +27,7 @@ export type ApproachEvent = { actorId: string; createdAt: Date; channel: Channel
 
 // Records written by one user action can be a few moments apart.
 const pairingWindowMs = 2 * 60 * 1000;
-const legacyContactedNote = 'Etapa alterada para CONTACTED.';
+export const legacyContactedNote = 'Etapa alterada para CONTACTED.';
 // A transition from one of these proves the company had already been in Abordado.
 const approachedStages = ['CONTACTED', 'FOLLOW_UP'];
 
@@ -79,44 +78,16 @@ export function getApproachEvents(
   return [{ actorId: first.actorId, createdAt: first.createdAt, channel: first.channel ?? detailed?.channel ?? null }];
 }
 
-/**
- * Approaches that happened in a range, for every screen and summary. It reads
- * each company's whole history, so a later contact never counts as new.
- */
-export async function loadApproaches(
-  { from, to, until }: { from: Date; to: Date; until?: Date },
-  database: Prisma.TransactionClient | typeof prisma = prisma
-): Promise<(ApproachEvent & { leadId: string })[]> {
-  const signal: Prisma.ActivityWhereInput = {
-    OR: [{ type: 'CONTACT' }, { type: 'STAGE_CHANGE', note: legacyContactedNote }]
-  };
-  const createdAt = { gte: from, lt: to };
-  const leads = await database.lead.findMany({
-    where: { OR: [
-      { activities: { some: { AND: [signal, { createdAt }] } } },
-      { stageHistory: { some: { toStage: 'CONTACTED', createdAt } } },
-      { prospectCandidate: { is: { feedback: { is: { outcome: 'ACCEPTED', updatedAt: createdAt } } } } }
-    ] },
-    select: {
-      id: true,
-      syncedAt: true,
-      activities: { where: signal, select: { actorId: true, type: true, note: true, channel: true, createdAt: true } },
-      stageHistory: {
-        where: { OR: [{ toStage: 'CONTACTED' }, { fromStage: { in: ['CONTACTED', 'FOLLOW_UP'] } }] },
-        select: { actorId: true, fromStage: true, toStage: true, createdAt: true }
-      },
-      prospectCandidate: { select: { feedback: { select: { outcome: true, updatedById: true, updatedAt: true } } } }
-    }
-  });
-
-  return leads.flatMap((lead) => {
-    const feedback = lead.prospectCandidate?.feedback;
-    return getApproachEvents(
-      lead.activities ?? [],
-      lead.stageHistory ?? [],
-      feedback ? { outcome: feedback.outcome, actorId: feedback.updatedById, updatedAt: feedback.updatedAt, leadSyncedAt: lead.syncedAt } : null
-    )
-      .filter((event) => event.createdAt >= from && event.createdAt < to && (!until || event.createdAt <= until))
-      .map((event) => ({ ...event, leadId: lead.id }));
+/** Stage entries of one company; records older than StageHistory only left the system note. */
+export function getStageEvents<T extends { actorId: string; toStage: LeadStage }>(
+  activities: { actorId: string; type?: ActivityType; createdAt: Date; note?: string }[],
+  stageHistory: T[] = []
+): (T | { actorId: string; toStage: LeadStage; createdAt: Date })[] {
+  if (stageHistory.length) return stageHistory;
+  return activities.flatMap((activity) => {
+    if (activity.type && activity.type !== 'STAGE_CHANGE') return [];
+    // Untyped legacy records are accepted only with the system's exact transition note.
+    const match = activity.note?.match(/^Etapa alterada para (INTEREST|IN_CONVERSATION|QUALIFIED|PROPOSAL|MEETING|FOLLOW_UP)\.$/);
+    return match ? [{ actorId: activity.actorId, toStage: match[1] as LeadStage, createdAt: activity.createdAt }] : [];
   });
 }

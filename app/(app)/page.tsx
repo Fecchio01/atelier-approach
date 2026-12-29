@@ -33,7 +33,7 @@ import { prisma } from '@/lib/db';
 import { getDailyReportForDate } from '@/lib/daily-reports';
 import { getMemberProfiles } from '@/lib/member-profile';
 import { getDashboardTrend } from '@/lib/dashboard-trend';
-import { loadApproaches } from '@/lib/approach-events';
+import { loadApproaches } from '@/lib/approach-loader';
 import { getDashboardMetrics, getTeamGoalProgress, getTeamGoalTargets, type MetricLead } from '@/lib/metrics';
 import { getDashboardLifecycleWarnings } from '@/lib/dashboard-lifecycle-warnings';
 import { getDashboardPendingActions } from '@/lib/dashboard-pending-actions';

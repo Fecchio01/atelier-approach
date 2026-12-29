@@ -1,7 +1,7 @@
-import { getStageEvents, type DashboardRange, type MetricLead } from './metrics';
+import type { DashboardRange, MetricLead } from './metrics';
 import { isInterestStage } from './funnel';
 import { getLocalDayWindow } from './goal-periods';
-import { getApproachEvents } from './approach-events';
+import { getApproachEvents, getStageEvents } from './approach-events';
 
 export type DashboardTrendPeriod = 'day' | 'week' | 'month';
 export type DashboardTrendPoint = { label: string; approaches: number; interests: number };

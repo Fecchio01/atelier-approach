@@ -3,8 +3,9 @@ import { ActivityType, Channel, LeadStage, Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { auxiliaryFunnelStages, isInterestStage, isMeetingStage, mainFunnelStages, normalizeFunnelStage } from './funnel';
 import { getGoalPeriodWindow } from './goal-periods';
-import { getStageEvents, type GoalMetricActuals, type GoalMetricKey } from './metrics';
-import { loadApproaches } from './approach-events';
+import type { GoalMetricActuals, GoalMetricKey } from './metrics';
+import { getStageEvents } from './approach-events';
+import { loadApproaches } from './approach-loader';
 import { addImportedMetricTotals, getImportedMetricTotalsForExactRange, type ImportedMetricTotals } from './metric-imports';
 import { formatReportNote } from './report-notes';
 
