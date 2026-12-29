@@ -357,7 +357,7 @@ export function GoalForm({
           <div className="relative px-2 pb-1 pt-5">
             <div className="h-px w-full bg-white/[0.15]" />
             <div className="absolute left-2 right-2 top-[19px] h-[2px] origin-left rounded-full bg-[var(--atelier-green)]" style={{ transform: `scaleX(${progress.ratio})` }} />
-            <span className="absolute top-[12px] size-4 -translate-x-1/2 rounded-full border-[3px] border-[var(--atelier-green-hover)] bg-[#263420] shadow-[0_0_0_4px_rgba(167,216,26,0.08)]" style={{ left: `${progress.percent}%` }} aria-hidden="true" />
+            <span className="absolute top-[12px] size-4 -translate-x-1/2 rounded-full border-[3px] border-[var(--atelier-green-hover)] bg-[#263420] shadow-[0_0_0_4px_var(--ui-brand-soft)]" style={{ left: `${progress.percent}%` }} aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-start justify-between gap-4 text-xs">
             <div><span className="block font-medium text-white/80">Início</span><span className="mt-1 block text-white/45">{dateFormatter.format(displayedPeriod.start)}</span></div>

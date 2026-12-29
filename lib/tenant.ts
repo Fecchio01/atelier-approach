@@ -3,7 +3,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 /** The company that existed before companies were separated. Its rows are the column default. */
 export const PRIMARY_ORGANIZATION_ID = 'arvello';
 
-const override = new AsyncLocalStorage<string>();
+// One per process: outside production the Prisma client is shared between bundles, so a second copy
+// of this file must read the company from the same place, or background work finds none.
+const shared = globalThis as unknown as { organizationOverride?: AsyncLocalStorage<string> };
+const override = shared.organizationOverride ??= new AsyncLocalStorage<string>();
 
 /** For work without a signed-in person: cron jobs, workflows, webhooks and sign-up. */
 export function runAsOrganization<T>(organizationId: string, work: () => Promise<T>): Promise<T> {

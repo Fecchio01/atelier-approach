@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
+import { getRequestBrand } from '@/lib/request-brand';
 import { parseTheme, themeCookie, themeViewport } from '@/lib/theme';
 import './globals.css';
 
@@ -32,8 +33,10 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Written by the server so the first paint is already in the chosen colours.
+  const theme = await chosenTheme();
+  const brand = await getRequestBrand();
   return (
-    <html lang="pt-BR" data-theme={await chosenTheme()}>
+    <html lang="pt-BR" data-theme={theme} style={brand?.cssVariables}>
       <head>
         <link rel="manifest" href="/manifest-v7.webmanifest" />
         <link rel="apple-touch-startup-image" href="/launch/ios-390x844.png?v=7" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />

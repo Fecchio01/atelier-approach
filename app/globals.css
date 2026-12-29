@@ -10,9 +10,18 @@
 :root {
   --brand-primary: #a7d81a;
   --brand-on-primary: #101507;
+  /* What a button turns toward on hover: away from its own label. */
+  --brand-hover-mix: #ffffff;
+  /* The light theme may need its own fill (a white brand would vanish on white). */
+  --brand-primary-light: var(--brand-primary);
+  --brand-on-primary-light: var(--brand-on-primary);
+  --brand-hover-mix-light: var(--brand-hover-mix);
   /* The brand used as text: it has to stay readable on black and on white. */
   --brand-text-dark: var(--brand-primary);
   --brand-text-light: color-mix(in oklab, var(--brand-primary) 50%, #000000);
+  /* Secondary colour. Without one there is no marker and the eyebrow stays grey. */
+  --brand-accent-dark: transparent;
+  --brand-accent-light: transparent;
 }
 
 /* theme:dark */
@@ -31,7 +40,10 @@
   --ui-brand: var(--brand-primary);
   --ui-on-brand: var(--brand-on-primary);
   --ui-brand-ink: var(--brand-text-dark);
-  --ui-brand-soft: color-mix(in srgb, var(--brand-primary) 14%, transparent);
+  --ui-brand-soft: color-mix(in srgb, var(--brand-text-dark) 14%, transparent);
+  --ui-brand-hover: color-mix(in srgb, var(--brand-primary) 90%, var(--brand-hover-mix));
+  --ui-accent: var(--brand-accent-dark);
+  --ui-eyebrow: var(--brand-eyebrow-dark, var(--ui-ink-3));
   --ui-danger: #ff7a72;
   --ui-on-danger: #2a0503;
   --ui-warning: #ffb340;
@@ -42,6 +54,8 @@
   --ui-scrim: rgba(0, 0, 0, 0.6);
   --ui-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4);
   --ui-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.3), 0 16px 48px rgba(0, 0, 0, 0.55);
+  --ui-plate-dark-logo: #ffffff;
+  --ui-plate-light-logo: transparent;
   --ui-logo-on-dark: block;
   --ui-logo-on-light: none;
 }
@@ -58,10 +72,13 @@
   --ui-ink-3: #515156;
   --ui-ink-4: #626267;
   --ui-line: rgba(60, 60, 67, 0.16);
-  --ui-brand: var(--brand-primary);
-  --ui-on-brand: var(--brand-on-primary);
+  --ui-brand: var(--brand-primary-light);
+  --ui-on-brand: var(--brand-on-primary-light);
   --ui-brand-ink: var(--brand-text-light);
-  --ui-brand-soft: color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  --ui-brand-soft: color-mix(in srgb, var(--brand-primary-light) 22%, transparent);
+  --ui-brand-hover: color-mix(in srgb, var(--brand-primary-light) 90%, var(--brand-hover-mix-light));
+  --ui-accent: var(--brand-accent-light);
+  --ui-eyebrow: var(--brand-eyebrow-light, var(--ui-ink-3));
   --ui-danger: #b3140c;
   --ui-on-danger: #ffffff;
   --ui-warning: #7a4700;
@@ -72,6 +89,8 @@
   --ui-scrim: rgba(0, 0, 0, 0.32);
   --ui-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.05);
   --ui-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.08), 0 16px 48px rgba(0, 0, 0, 0.16);
+  --ui-plate-dark-logo: transparent;
+  --ui-plate-light-logo: #1d1d1f;
   --ui-logo-on-dark: none;
   --ui-logo-on-light: block;
 }
@@ -89,10 +108,13 @@
     --ui-ink-3: #515156;
     --ui-ink-4: #626267;
     --ui-line: rgba(60, 60, 67, 0.16);
-    --ui-brand: var(--brand-primary);
-    --ui-on-brand: var(--brand-on-primary);
+    --ui-brand: var(--brand-primary-light);
+    --ui-on-brand: var(--brand-on-primary-light);
     --ui-brand-ink: var(--brand-text-light);
-    --ui-brand-soft: color-mix(in srgb, var(--brand-primary) 22%, transparent);
+    --ui-brand-soft: color-mix(in srgb, var(--brand-primary-light) 22%, transparent);
+    --ui-brand-hover: color-mix(in srgb, var(--brand-primary-light) 90%, var(--brand-hover-mix-light));
+    --ui-accent: var(--brand-accent-light);
+    --ui-eyebrow: var(--brand-eyebrow-light, var(--ui-ink-3));
     --ui-danger: #b3140c;
     --ui-on-danger: #ffffff;
     --ui-warning: #7a4700;
@@ -103,6 +125,8 @@
     --ui-scrim: rgba(0, 0, 0, 0.32);
     --ui-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.05);
     --ui-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.08), 0 16px 48px rgba(0, 0, 0, 0.16);
+    --ui-plate-dark-logo: transparent;
+    --ui-plate-light-logo: #1d1d1f;
     --ui-logo-on-dark: none;
     --ui-logo-on-light: block;
   }
@@ -122,6 +146,8 @@
   --color-on-brand: var(--ui-on-brand);
   --color-brand-ink: var(--ui-brand-ink);
   --color-brand-soft: var(--ui-brand-soft);
+  --color-brand-hover: var(--ui-brand-hover);
+  --color-accent: var(--ui-accent);
   --color-danger: var(--ui-danger);
   --color-on-danger: var(--ui-on-danger);
   --color-warning: var(--ui-warning);
@@ -195,11 +221,15 @@
   }
 }
 
-/* Old names, still used by screens not yet converted. They remain black ones. */
+/*
+ * Old names, still used by screens not yet converted. They remain black ones, where this green is
+ * both text and fill under a dark label: the readable variant serves both.
+ */
 :root {
   --atelier-black: #070a0d;
-  --atelier-green: var(--brand-primary);
-  --atelier-green-hover: color-mix(in srgb, var(--brand-primary) 85%, #ffffff);
+  --atelier-green: var(--brand-text-dark);
+  --atelier-green-hover: color-mix(in srgb, var(--atelier-green) 85%, #ffffff);
+  --atelier-hover-line: color-mix(in srgb, var(--atelier-green) 28%, transparent);
   --atelier-surface: #141417;
   --atelier-surface-raised: #1d1d20;
   --atelier-line: rgba(255, 255, 255, 0.09);
@@ -230,6 +260,24 @@ body {
 @layer base {
   [data-theme-legacy] { color: #fff; }
 }
+
+/* The secondary colour marks where you are in the menu. */
+nav[aria-label^="Navegação principal"] a[aria-current="page"],
+nav[aria-label="Mais opções"] a[aria-current="page"] {
+  background-image: linear-gradient(var(--ui-accent), var(--ui-accent));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 3px 1.25rem;
+}
+nav[aria-label="Navegação principal mobile"] a[aria-current="page"] {
+  background-position: center bottom 3px;
+  background-size: 1.25rem 3px;
+}
+
+/* A one-tone company logo gets a plate where the page would swallow it. */
+.company-logo:is([data-logo-tone="dark"], [data-logo-tone="light"]) { padding: 0.25rem; border-radius: 0.5rem; }
+.company-logo[data-logo-tone="dark"] { background: var(--ui-plate-dark-logo); }
+.company-logo[data-logo-tone="light"] { background: var(--ui-plate-light-logo); }
 
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
@@ -373,7 +421,7 @@ dialog:not([data-ui]) {
 .atelier-scrollbar-accent { scrollbar-color: color-mix(in srgb, var(--atelier-green) 74%, #263420) rgba(255,255,255,.035); scrollbar-width: thin; }
 .atelier-scrollbar-accent::-webkit-scrollbar { height: 9px; width: 9px; }
 .atelier-scrollbar-accent::-webkit-scrollbar-track { border-radius: 999px; background: rgba(255,255,255,.035); }
-.atelier-scrollbar-accent::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--brand-primary) 72%, transparent); background-clip: padding-box; }
+.atelier-scrollbar-accent::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--atelier-green) 72%, transparent); background-clip: padding-box; }
 .atelier-scrollbar-accent::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--atelier-green) 74%, #263420); background-clip: padding-box; }
 .atelier-scrollbar-accent::-webkit-scrollbar-thumb:hover { background: var(--atelier-green); background-clip: padding-box; }
 .atelier-scrollbar-hidden-x { scrollbar-width: none; }

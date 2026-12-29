@@ -19,8 +19,13 @@ export default defineConfig({
     include: ['workflows/**/*.integration.test.ts'],
     exclude: ['node_modules/**', '**/.next*/**', '**/.worktrees/**'],
     globalSetup: ['./tests/setup-test-database.ts'],
+    setupFiles: ['./tests/setup-workflow.ts'],
     testTimeout: 60_000,
     fileParallelism: false,
-    env: { DATABASE_URL: testDatabaseUrl }
+    // Fake keys turn the sources on; every request is answered by the test itself.
+    env: {
+      DATABASE_URL: testDatabaseUrl, FSQ_PLACES_TOKEN: 'test', APIFY_API_TOKEN: 'test', APIFY_PROSPECTING_ENABLED: 'true',
+      GOOGLE_GENERATIVE_AI_API_KEY: '', PAID_SEARCH_DAILY_LIMIT: ''
+    }
   }
 });

@@ -92,7 +92,7 @@ export function DashboardTrendChart({ data, periodLabel }: DashboardTrendChartPr
           {data.map((point, index) => {
             const x = getDashboardTrendPointX(index, data.length, chartWidth);
             const isHighlighted = index === hoveredPointIndex;
-            return <line key={point.label} x1={x} y1={chartTop} x2={x} y2={chartBottom} stroke={isHighlighted ? 'rgba(167,216,26,0.32)' : 'rgba(255,255,255,0.045)'} strokeDasharray="3 8" strokeWidth={isHighlighted ? '1.5' : '1'} />;
+            return <line key={point.label} x1={x} y1={chartTop} x2={x} y2={chartBottom} stroke={isHighlighted ? 'var(--atelier-hover-line)' : 'rgba(255,255,255,0.045)'} strokeDasharray="3 8" strokeWidth={isHighlighted ? '1.5' : '1'} />;
           })}
           <polyline points={interestPoints.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke="#f4f5f5" strokeOpacity="0.85" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           <polyline points={approachPoints.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke="var(--atelier-green)" strokeOpacity="0.75" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />

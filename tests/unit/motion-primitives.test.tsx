@@ -43,7 +43,7 @@ describe('shared motion primitives', () => {
       whileInView: { opacity: 1, y: 0 },
       exit: { opacity: 0, y: -motionTokens.distance.panel },
       viewport: { once: true, amount: 0.16 },
-      whileHover: { y: -motionTokens.distance.cardLift, scale: motionTokens.scale.cardHover, borderColor: 'rgba(167, 216, 26, 0.28)', boxShadow: '0 14px 30px rgba(0, 0, 0, 0.2)' },
+      whileHover: { y: -motionTokens.distance.cardLift, scale: motionTokens.scale.cardHover, borderColor: 'var(--atelier-hover-line)', boxShadow: '0 14px 30px rgba(0, 0, 0, 0.2)' },
       whileTap: { scale: motionTokens.scale.cardPress }
     });
     expect(getReportsCardMotionProps(true)).toEqual({
@@ -78,7 +78,7 @@ describe('shared motion primitives', () => {
     expect(props.whileHover).toMatchObject({
       y: -motionTokens.distance.cardLift,
       scale: motionTokens.scale.cardHover,
-      borderColor: 'rgba(167, 216, 26, 0.28)'
+      borderColor: 'var(--atelier-hover-line)'
     });
     expect(props.whileTap).toEqual({ scale: motionTokens.scale.cardPress });
     expect(props.transition).toEqual(springs.gentle);
