@@ -13,8 +13,11 @@ const trigger = (page: Page, isMobile: boolean) => isMobile
   : page.locator('aside').getByRole('button', { name: /^Buscar/ });
 
 async function openSearchWindow(page: Page, isMobile: boolean) {
-  await trigger(page, isMobile).click();
-  await expect(field(page)).toBeFocused();
+  // A tap on a page that is still waking up does nothing, so try again.
+  await expect(async () => {
+    await trigger(page, isMobile).click({ timeout: 2_000 });
+    await expect(field(page)).toBeFocused({ timeout: 2_000 });
+  }).toPass();
 }
 
 for (const theme of ['dark', 'light'] as const) {
