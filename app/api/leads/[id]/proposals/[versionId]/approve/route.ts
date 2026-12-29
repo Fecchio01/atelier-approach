@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
-import { approveProposalVersion } from '@/lib/proposals/service';
+import { approveProposalVersion, ProposalError } from '@/lib/proposals/service';
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string; versionId: string }> }) {
   const user = await getCurrentUser();
@@ -9,6 +9,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const version = await approveProposalVersion(id, versionId, user.id);
     return Response.json({ version });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : 'Não foi possível aprovar esta versão.' }, { status: 409 });
+    if (error instanceof ProposalError) return Response.json({ error: error.message }, { status: 409 });
+    console.error('proposal approval', error);
+    return Response.json({ error: 'Não foi possível aprovar esta versão.' }, { status: 500 });
   }
 }

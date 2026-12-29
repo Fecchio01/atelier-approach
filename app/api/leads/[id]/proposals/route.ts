@@ -2,15 +2,25 @@ import { z } from 'zod';
 
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { createProposalVersion } from '@/lib/proposals/service';
+import { limits } from '@/lib/proposals/input';
+import { createProposalVersion, previewProposal, ProposalError } from '@/lib/proposals/service';
 
-const schema = z.object({ serviceIds: z.array(z.string().min(1).max(128)).min(1).max(20), notes: z.string().max(3000).optional().nullable(), validUntil: z.string().datetime().optional().nullable() }).strict();
+// Strict on purpose: totals are never read from the request.
+const schema = z.object({
+  items: z.array(z.object({ serviceId: z.string().min(1).max(128), quantity: z.number().int().min(1).max(limits.quantity).optional(), price: z.string().max(24).optional() }).strict()).min(1).max(limits.services),
+  notes: z.string().max(limits.notes).nullish(),
+  deliveryTime: z.string().max(limits.deliveryTime).nullish(),
+  validUntil: z.string().datetime().nullish(),
+  baseVersion: z.number().int().min(0).optional(),
+  preview: z.boolean().optional()
+}).strict();
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!await getCurrentUser()) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
   const { id } = await params;
-  const versions = await prisma.proposalVersion.findMany({ where: { proposal: { leadId: id } }, include: { lineItems: true }, orderBy: [{ proposal: { currentVersion: 'desc' } }, { version: 'desc' }] });
-  return Response.json({ versions });
+  // The brand snapshot holds the logo itself: the list does not need it.
+  const versions = await prisma.proposalVersion.findMany({ where: { proposal: { leadId: id } }, omit: { brand: true }, include: { lineItems: { orderBy: { id: 'asc' } } }, orderBy: [{ proposal: { currentVersion: 'desc' } }, { version: 'desc' }] });
+  return Response.json({ versions }, { headers: { 'cache-control': 'private, no-store' } });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -18,14 +28,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
   const { id } = await params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: 'Selecione serviços válidos do catálogo.' }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: 'Confira os serviços, quantidades e preços.' }, { status: 400 });
+  const { preview, validUntil, ...fields } = parsed.data;
+  const input = { ...fields, leadId: id, validUntil: validUntil ? new Date(validUntil) : null };
   try {
-    const version = await createProposalVersion({
-      leadId: id, serviceIds: parsed.data.serviceIds, notes: parsed.data.notes,
-      validUntil: parsed.data.validUntil ? new Date(parsed.data.validUntil) : null
-    }, user.id);
-    return Response.json({ version }, { status: 201 });
+    if (preview) return Response.json({ document: await previewProposal(input) });
+    const version = await createProposalVersion(input, user.id);
+    return Response.json({ version: { ...version, brand: undefined } });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : 'Não foi possível criar a proposta.' }, { status: 409 });
+    if (error instanceof ProposalError) return Response.json({ error: error.message }, { status: 409 });
+    console.error('proposal', error);
+    return Response.json({ error: 'Não foi possível salvar a proposta agora. Tente de novo.' }, { status: 500 });
   }
 }

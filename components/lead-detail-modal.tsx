@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GlobeIcon, InstagramLogoIcon, MapPinIcon, PhoneIcon, TrashIcon, WhatsappLogoIcon, XIcon } from '@phosphor-icons/react';
+import { FileTextIcon, GlobeIcon, InstagramLogoIcon, MapPinIcon, PhoneIcon, TrashIcon, WhatsappLogoIcon, XIcon } from '@phosphor-icons/react';
 import { mainFunnelStages, normalizeFunnelStage, stageLabels, type FunnelStage } from '@/lib/funnel';
 import type { CrmLead } from './kanban-board';
 import { googleMapsSearchUrl } from '@/lib/google-maps-url';
@@ -53,7 +53,7 @@ const sectionBody = 'grid min-w-0 gap-3 rounded-card bg-surface-1 p-4';
 const labelClass = 'grid min-w-0 gap-1.5 text-caption font-medium text-ink-3';
 const inputClass = `${fieldClass} font-normal`;
 
-export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, canDelete = true, intent, onClose, onUpdated, onStagePending, onMove, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; /** Opened by a move that needs something typed first. */ intent?: 'SALE' | 'MEETING'; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; /** A plain change of stage, made by the funnel so that it offers the same undo. Answers with what went wrong. */ onMove?: (stage: Stage, from: CrmLead) => Promise<string | null>; onDeleted: (id: string) => void }) {
+export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, canDelete = true, intent, startProposal = false, onProposalStarted, onClose, onUpdated, onStagePending, onMove, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; /** Opened by a move that needs something typed first. */ intent?: 'SALE' | 'MEETING'; /** "Fazer proposta" was chosen in the search window. */ startProposal?: boolean; onProposalStarted?: () => void; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; /** A plain change of stage, made by the funnel so that it offers the same undo. Answers with what went wrong. */ onMove?: (stage: Stage, from: CrmLead) => Promise<string | null>; onDeleted: (id: string) => void }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -78,6 +78,17 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
   const [saleMode, setSaleMode] = useState<'SERVICES' | 'MANUAL'>('SERVICES');
   const [activeTab, setActiveTab] = useState<DetailTab>(intent === 'SALE' ? 'SALE' : 'SUMMARY');
   const [stageDraft, setStageDraft] = useState<Stage>(intent === 'MEETING' ? 'MEETING' : normalizeFunnelStage(lead.stage));
+  const [proposalRequested, setProposalRequested] = useState(false);
+  function makeProposal() {
+    setActiveTab('PROPOSAL');
+    setProposalRequested(true);
+  }
+  useEffect(() => {
+    if (!startProposal) return;
+    makeProposal();
+    onProposalStarted?.();
+    // Only the request matters; the callbacks are new on every render.
+  }, [startProposal]);
   const seenStage = useRef(`${lead.id}:${lead.stage}`);
   const headerFollowUpOrigin = lead.followUpOriginStage ?? lead.followUps.find((item) => item.state === 'PENDING')?.returnStage ?? null;
 
@@ -491,6 +502,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
               </label>
               {stage === 'FOLLOW_UP' && headerFollowUpOrigin ? <p className="text-caption text-ink-3">Veio de {stageLabels[normalizeFunnelStage(headerFollowUpOrigin)]}</p> : null}
               {stage === 'DISCARDED' && discard ? <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">Motivo: {discardReasonText(discard)}</p> : null}
+              {lead.stage !== 'WON' && lead.stage !== 'DISCARDED' ? <button type="button" onClick={makeProposal} className={buttonClass('secondary', 'flex-1 basis-40 sm:ml-auto sm:flex-none')}><FileTextIcon size={18} aria-hidden="true" />Fazer proposta</button> : null}
             </div>
             {stageChanged && stageDraft !== 'WON' && !saving && (stageDraft === 'MEETING' || stage === 'WON') ? <div className={sectionBody}>
               {stage === 'WON' ? <p className="text-body text-ink-2">Reabrir o negócio reverte a venda registrada.</p> : null}
@@ -534,7 +546,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
               : activeTab === 'SUMMARY' ? renderSummary()
                 : activeTab === 'SALE' ? renderSale()
                   : activeTab === 'HISTORY' ? renderHistory()
-                    : activeTab === 'PROPOSAL' ? <LeadProposalsPanel leadId={lead.id} services={services} />
+                    : activeTab === 'PROPOSAL' ? <LeadProposalsPanel leadId={lead.id} services={services} closed={lead.stage === 'WON' || lead.stage === 'DISCARDED'} startRequested={proposalRequested} onStarted={() => setProposalRequested(false)} />
                       : <LeadCadencePanel leadId={lead.id} />}
         </div>
         <div data-toast-slot className="shrink-0 px-3" />

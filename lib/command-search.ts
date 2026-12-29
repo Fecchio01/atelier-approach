@@ -2,7 +2,7 @@ import { normalizeWords } from './crm-search';
 import { canManage } from './roles';
 
 export type Action = {
-  id: 'task' | 'research' | 'darwin' | 'invite' | 'import' | 'signout';
+  id: 'task' | 'proposal' | 'research' | 'darwin' | 'invite' | 'import' | 'signout';
   label: string;
   keywords: string;
   /** Actions that only open a screen. */
@@ -12,6 +12,7 @@ export type Action = {
 
 const actions: Action[] = [
   { id: 'task', label: 'Criar tarefa', keywords: 'nova ação lembrete retorno agendar ligar' },
+  { id: 'proposal', label: 'Fazer proposta', keywords: 'orçamento preço pdf serviços comercial' },
   { id: 'research', label: 'Pesquisar empresas novas', keywords: 'pesquisa prospecção encontrar', href: '/pesquisa' },
   { id: 'darwin', label: 'Conversar com o Darwin', keywords: 'perguntar chat ajuda agente' },
   { id: 'invite', label: 'Convidar pessoa para a equipe', keywords: 'convite link vendedor gestor', href: '/equipe', managersOnly: true },
