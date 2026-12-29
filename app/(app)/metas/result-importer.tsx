@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { FilePdfIcon, TrashIcon } from '@phosphor-icons/react';
 
 import { isMoneyEntry, parseMoney } from '@/lib/company-fields';
@@ -47,6 +48,7 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
   disabled?: boolean;
   onActivityChange?: (active: boolean) => void;
 }) {
+  const router = useRouter();
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [periodStart, setPeriodStart] = useState('');
@@ -115,11 +117,12 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
           rows: rows.map((row) => ({ metricKey: row.metricKey, customGoalId: row.customGoalId, label: row.label.trim(), unit: row.unit, value: typedValue(row) }))
         })
       });
-      const result = await response.json() as { error?: string; duplicate?: boolean };
+      const result = await response.json() as { error?: string; duplicate?: boolean; batch?: { periodStart: string } };
+      const movedToCycle = result.batch !== undefined && new Date(result.batch.periodStart).getTime() !== range.periodStart.getTime();
       if (response.status === 409) { setConfirmAdditional(true); setNotice(''); setError(`${result.error ?? 'Já existe um lote neste período.'} Confirme explicitamente para somar este novo lote.`); return; }
       if (!response.ok) throw new Error(result.error || 'Não foi possível salvar a importação.');
-      setNotice(result.duplicate ? 'Este conteúdo já foi importado para esse período; nenhum valor foi somado novamente.' : 'Resultados importados e salvos. Metas, painel e relatórios serão atualizados para este período.');
-      setRows([]); setFileName(''); setConfirmAdditional(false); await refreshHistory();
+      setNotice(result.duplicate ? 'Este conteúdo já foi importado para esse período; nenhum valor foi somado novamente.' : movedToCycle ? 'Resultados importados e somados ao ciclo em andamento.' : 'Resultados importados e salvos. Metas, painel e relatórios serão atualizados para este período.');
+      setRows([]); setFileName(''); setConfirmAdditional(false); router.refresh(); await refreshHistory();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível salvar os resultados. Sua revisão continua disponível.');
       setNotice('');
@@ -130,6 +133,7 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
     if (!window.confirm('Remover apenas este lote importado? Os registros do CRM e relatórios diários já fechados não serão alterados.')) return;
     const response = await fetch(`/api/metric-imports/${encodeURIComponent(batchId)}`, { method: 'DELETE' });
     if (!response.ok) { setError('Não foi possível remover este lote.'); return; }
+    router.refresh();
     await refreshHistory();
   }
 

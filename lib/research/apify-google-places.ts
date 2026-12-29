@@ -5,7 +5,7 @@ const ACTOR_ID = 'compass~crawler-google-places';
 const MAX_TOTAL_CHARGE_USD = 0.6;
 const MAX_PLACES_PER_SEARCH = 30;
 // The daily research stays small so the free monthly credit also covers the searches typed by hand.
-const DAILY_MAX_PLACES = 10;
+const DAILY_MAX_PLACES = 20;
 // Room for every unit of a chain: Google also returns unrelated places, which are filtered out later.
 const NAME_SEARCH_MAX_PLACES = 20;
 // The actor refuses any run capped below US$ 0.50. The cap is a ceiling: five places cost a few cents.

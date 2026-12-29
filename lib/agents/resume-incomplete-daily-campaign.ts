@@ -6,7 +6,7 @@ import { isFsqEnabled, fsqRule } from '@/lib/fsq-places';
 import { isApifyGooglePlacesEnabled } from '@/lib/research/apify-google-places';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { AUTONOMOUS_NATIONAL_AREA_QUERIES, AUTONOMOUS_NATIONAL_BASE_AREA_QUERIES, AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
-import { FSQ_SEARCH_VERSION, isCityLocked } from '@/lib/research/preferences';
+import { FSQ_SEARCH_VERSION, isCityPinned } from '@/lib/research/preferences';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { resolveProspectSearchPlan } from '@/lib/research/search-service';
 import { startProspectingCampaign } from '@/lib/research/runtime';
@@ -35,7 +35,7 @@ async function resumeCampaign(campaign: ResearchCampaign) {
   // A short list that never asked Foursquare can still be completed there, at no charge.
   const viaFsq = isFsqEnabled() && fsqRule(campaign.niche, readSearchTerms(campaign.criteria)) !== null && stored.fsqSearch !== FSQ_SEARCH_VERSION;
   // Otherwise a new round would pay for the same Google results again.
-  if (campaign.status !== 'COMPLETED' || (!viaFsq && (isApifyGooglePlacesEnabled() || isCityLocked(campaign.criteria)))) return { resumed: false, reason: 'not_completed' };
+  if (campaign.status !== 'COMPLETED' || (!viaFsq && (isApifyGooglePlacesEnabled() || isCityPinned(campaign)))) return { resumed: false, reason: 'not_completed' };
 
   const availableCount = await countVisibleCampaignCandidates(prisma, campaign.id);
   if (availableCount >= campaign.maxCandidates) {
@@ -81,7 +81,7 @@ async function resumeCampaign(campaign: ResearchCampaign) {
           ...(plan.areaPlanTruncated ? { nationalCoverageLimitReached: true } : {})
         },
         release: plan.release
-      } : {})
+      } : { checkpoint: reopenedFsqCheckpoint(stored) })
     }
   });
   if (!resumed.count) return { resumed: false, reason: 'resume_already_claimed' };
@@ -108,4 +108,11 @@ async function resumeCampaign(campaign: ResearchCampaign) {
     });
     return { resumed: false, reason: 'dispatch_failed' };
   }
+}
+
+/** A new round tries the source again and gets its own allowance of cities. */
+function reopenedFsqCheckpoint(stored: Prisma.JsonObject) {
+  const { fsqUnavailable, fsqAttempts, fsqCity, fsqRunCities, fsqCities, ...rest } = stored;
+  // A search finished under older rules starts over; an unfinished one skips the cities already answered.
+  return (typeof stored.fsqSearch === 'number' || !fsqCities ? rest : { ...rest, fsqCities }) as Prisma.InputJsonObject;
 }

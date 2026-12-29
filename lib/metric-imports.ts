@@ -1,9 +1,9 @@
-import { currentOrganizationId } from '@/lib/tenant';
 import { createHash } from 'node:crypto';
 import { Prisma, type MetricImportBatch } from '@prisma/client';
 
 import { prisma } from './db';
 import { parseCustomGoalMetrics } from './custom-goals';
+import { getGoalPeriodWindow } from './goal-periods';
 import type { GoalMetricActuals, GoalMetricKey } from './metrics';
 
 const TEAM_OWNER_ID = '__team__';
@@ -12,6 +12,7 @@ const MAX_FILE_NAME_LENGTH = 180;
 const MAX_LABEL_LENGTH = 80;
 const MAX_UNIT_LENGTH = 24;
 const MAX_DECIMAL_VALUE = new Prisma.Decimal('9999999999.9999');
+const DAY_MS = 24 * 60 * 60 * 1000;
 const metricKeys = new Set<GoalMetricKey>([
   'approaches', 'interests', 'meetings', 'proposalsSent', 'sales', 'revenue', 'mrr', 'followUpsCompleted', 'conversionRate'
 ]);
@@ -142,6 +143,49 @@ function fingerprint(input: ReturnType<typeof normalizeCreateInput>) {
   return createHash('sha256').update(canonicalPayload).digest('hex');
 }
 
+/**
+ * Totals are read by the exact dates of a cycle, and a cycle opened by a manual close starts
+ * mid-day, so no PDF date can match it. A report still in progress that covers the start of the
+ * running cycle is therefore filed under that cycle.
+ */
+async function resolveImportPeriod(
+  input: ReturnType<typeof normalizeCreateInput>,
+  database: typeof prisma
+) {
+  const declared = { periodStart: input.periodStart, periodEnd: input.periodEnd };
+  const now = new Date();
+  if (now < input.periodStart || now >= input.periodEnd) return declared;
+
+  const length = input.periodEnd.getTime() - input.periodStart.getTime();
+  const kinds = [...(length <= 7.5 * DAY_MS ? ['WEEKLY' as const] : []), ...(length <= 32 * DAY_MS ? ['MONTHLY' as const] : [])];
+  if (!kinds.length) return declared;
+
+  const [settings, goals] = await Promise.all([
+    database.teamGoalSettings.findUnique({ where: { id: 'team' } }),
+    database.goal.findMany({
+      where: { ownerId: input.ownerId, periodStart: { lte: now }, periodEnd: { gt: now } },
+      orderBy: { periodStart: 'desc' },
+      select: { periodKind: true, periodStart: true, periodEnd: true }
+    })
+  ]);
+  const running = (kind: 'WEEKLY' | 'MONTHLY') => {
+    const goal = goals.find((item) => item.periodKind === kind);
+    if (goal) return { start: goal.periodStart, end: goal.periodEnd };
+    return getGoalPeriodWindow(kind, now, settings?.monthlyStartDay ?? 1);
+  };
+  const isDeclared = (window: { start: Date; end: Date }) =>
+    window.start.getTime() === input.periodStart.getTime() && window.end.getTime() === input.periodEnd.getTime();
+  if (isDeclared(running('WEEKLY')) || isDeclared(running('MONTHLY'))) return declared;
+
+  for (const kind of kinds) {
+    const { start, end } = running(kind);
+    const startsInside = input.periodStart <= start && start < input.periodEnd;
+    // A single day that opens a regular cycle stays a daily result.
+    if (startsInside && (length > DAY_MS || input.periodStart < start)) return { periodStart: start, periodEnd: end };
+  }
+  return declared;
+}
+
 async function assertCustomGoalsMatchPeriod(
   input: ReturnType<typeof normalizeCreateInput>,
   database: typeof prisma
@@ -174,26 +218,17 @@ export async function createMetricImport(
   input: CreateMetricImportInput,
   database: typeof prisma = prisma
 ): Promise<{ batch: MetricImportBatchWithRows; duplicate: boolean }> {
-  const normalized = normalizeCreateInput(input);
-  const contentHash = fingerprint(normalized);
+  const declared = normalizeCreateInput(input);
+  // The hash identifies the document by its own dates, whichever cycle receives it.
+  const contentHash = fingerprint(declared);
+  const normalized = { ...declared, ...await resolveImportPeriod(declared, database) };
   await assertCustomGoalsMatchPeriod(normalized, database);
 
-  const organizationId = await currentOrganizationId();
+  const sameDocument = { ownerId: normalized.ownerId, contentHash };
+  const includeRows = { rows: { orderBy: [{ metricKey: 'asc' as const }, { customGoalId: 'asc' as const }] } };
   try {
     return await database.$transaction(async (transaction) => {
-      const uniqueWhere = {
-        organizationId_ownerId_contentHash_periodStart_periodEnd: {
-          organizationId,
-          ownerId: normalized.ownerId,
-          contentHash,
-          periodStart: normalized.periodStart,
-          periodEnd: normalized.periodEnd
-        }
-      };
-      const duplicate = await transaction.metricImportBatch.findUnique({
-        where: uniqueWhere,
-        include: { rows: { orderBy: [{ metricKey: 'asc' }, { customGoalId: 'asc' }] } }
-      });
+      const duplicate = await transaction.metricImportBatch.findFirst({ where: sameDocument, include: includeRows });
       if (duplicate) return { batch: duplicate, duplicate: true };
 
       const existingForPeriod = await transaction.metricImportBatch.findFirst({
@@ -216,21 +251,14 @@ export async function createMetricImport(
             }))
           }
         },
-        include: { rows: { orderBy: [{ metricKey: 'asc' }, { customGoalId: 'asc' }] } }
+        include: includeRows
       });
 
       return { batch, duplicate: false };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (error) {
     if (!isUniqueConstraintError(error)) throw error;
-    const existing = await database.metricImportBatch.findUnique({
-      where: {
-        organizationId_ownerId_contentHash_periodStart_periodEnd: {
-          organizationId, ownerId: normalized.ownerId, contentHash, periodStart: normalized.periodStart, periodEnd: normalized.periodEnd
-        }
-      },
-      include: { rows: { orderBy: [{ metricKey: 'asc' }, { customGoalId: 'asc' }] } }
-    });
+    const existing = await database.metricImportBatch.findFirst({ where: sameDocument, include: includeRows });
     if (existing) return { batch: existing, duplicate: true };
     throw error;
   }
@@ -247,6 +275,25 @@ export async function listMetricImports(database: typeof prisma = prisma): Promi
 export async function deleteMetricImport(id: string, database: typeof prisma = prisma): Promise<boolean> {
   const result = await database.metricImportBatch.deleteMany({ where: { id, ownerId: TEAM_OWNER_ID } });
   return result.count > 0;
+}
+
+type CycleDates = { start: Date; end: Date };
+
+/** Keeps the imports of a cycle attached to it when its dates change. */
+export async function moveImportedBatches(from: CycleDates, to: CycleDates, database: Prisma.TransactionClient) {
+  if (from.start.getTime() === to.start.getTime() && from.end.getTime() === to.end.getTime()) return;
+  const batches = await database.metricImportBatch.findMany({
+    where: { ownerId: TEAM_OWNER_ID, periodStart: from.start, periodEnd: from.end },
+    select: { id: true, contentHash: true }
+  });
+  for (const batch of batches) {
+    const duplicate = await database.metricImportBatch.findFirst({
+      where: { ownerId: TEAM_OWNER_ID, contentHash: batch.contentHash, periodStart: to.start, periodEnd: to.end, id: { not: batch.id } },
+      select: { id: true }
+    });
+    if (duplicate) await database.metricImportBatch.delete({ where: { id: duplicate.id } });
+    await database.metricImportBatch.update({ where: { id: batch.id }, data: { periodStart: to.start, periodEnd: to.end } });
+  }
 }
 
 export async function getImportedMetricTotalsForExactRange(
