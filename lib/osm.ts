@@ -157,6 +157,14 @@ export class OsmUnavailableError extends Error {
   }
 }
 
+/** The map answered, but does not know the place. */
+export class OsmPlaceNotFoundError extends OsmUnavailableError {
+  constructor() {
+    super();
+    this.name = 'OsmPlaceNotFoundError';
+  }
+}
+
 export class OsmRequestScheduler {
   private readonly minIntervalMs: number;
   private readonly now: () => number;
@@ -497,6 +505,7 @@ export function createOsmSearchService(options: SearchServiceOptions = {}) {
     } catch {
       throw new OsmUnavailableError();
     }
+    if (Array.isArray(places) && !places.length) throw new OsmPlaceNotFoundError();
     const latitude = Number(places[0]?.lat);
     const longitude = Number(places[0]?.lon);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new OsmUnavailableError();

@@ -132,10 +132,11 @@ export default function PesquisaPage() {
   }
 
   async function handleDiscard(osmId: string) {
+    const company = businesses.find((business) => business.osmId === osmId);
     const response = await fetch('/api/research/dismissals', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ osmId })
+      body: JSON.stringify({ osmId, name: company?.name, phone: company?.phone, address: company?.address })
     });
     if (response.status !== 204) {
       const payload = await response.json().catch(() => ({})) as { error?: string };

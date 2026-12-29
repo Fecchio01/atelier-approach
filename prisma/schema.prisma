@@ -630,13 +630,19 @@ model ResearchSearchSession {
 }
 
 model ResearchDismissal {
+  organizationId String @default("arvello")
   id        String   @id @default(cuid())
   ownerId   String
   osmId     String
+  /// What identifies the same company when another source lists it.
+  name      String?
+  phone     String?
+  address   String?
   createdAt DateTime @default(now())
 
   @@unique([ownerId, osmId])
   @@index([ownerId])
+  @@index([organizationId])
 }
 
 model ResearchCampaign {
