@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowsClockwiseIcon, CalendarBlankIcon, CarProfileIcon, CurrencyCircleDollarIcon, PaperPlaneTiltIcon, PencilSimpleIcon, PlusIcon, TargetIcon, TrashIcon, WrenchIcon, XIcon } from '@phosphor-icons/react';
 
+import { isMoneyEntry, parseMoney } from '@/lib/company-fields';
 import { applyGoalSuggestions, createGoalSaveFormData, removeCustomGoalsByGroup, removePdfImportedCustomGoals, removeRedundantCustomGoals } from '@/lib/goal-import-state';
 import { customGoalGroupKeys, customGoalGroups, getCustomGoalGroup, groupCustomGoals, inferCustomGoalGroup, updateCustomGoalDraft, type CustomGoalGroup, type CustomGoalMetric } from '@/lib/custom-goals';
 import type { GoalMetricActuals } from '@/lib/metrics';
@@ -423,7 +424,8 @@ export function GoalForm({
         </div>
         <div className="divide-y divide-white/[0.06]">
           {fields.map((field) => {
-            const target = draft[field.key] === '' ? null : Number(draft[field.key]);
+            const money = isMoneyEntry(field.key, undefined);
+            const target = draft[field.key] === '' ? null : money ? parseMoney(draft[field.key]) : Number(draft[field.key]);
             const progressPercent = target !== null && target > 0 && !(field.key === 'conversionRate' && actuals.approaches === 0 && !actuals.conversionRateReported)
               ? Math.round((actuals[field.key] / target) * 100)
               : null;
@@ -448,7 +450,7 @@ export function GoalForm({
                       autoFocus
                       aria-label={`Meta para ${field.label.toLowerCase()}`}
                       name={field.key}
-                      type="number"
+                      type={money ? 'text' : 'number'}
                       inputMode="decimal"
                       min={field.min}
                       step={field.step}

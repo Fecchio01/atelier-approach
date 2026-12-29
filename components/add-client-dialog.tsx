@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { phoneToWhatsAppHref } from '../lib/contact-links';
 import type { ExternalBusiness } from '@/lib/osm';
-import { parseMoney } from '@/lib/company-fields';
+import { isUnreadableMoney, parseMoney } from '@/lib/company-fields';
 import { REGIONS } from '@/lib/regions';
 
 const field = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-white/15 bg-[#11171c] px-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-[var(--atelier-green)]';
@@ -66,6 +66,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
   async function save(event: FormEvent) {
     event.preventDefault();
     if (form.name.trim().length < 2) return setError('Escreva o nome do cliente.');
+    if (isUnreadableMoney(form.saleValue) || isUnreadableMoney(form.mrr)) return setError('Não entendi o valor. Escreva assim: 1.500,50.');
     setBusy(true); setError('');
     const response = await fetch('/api/clients', {
       method: 'POST',

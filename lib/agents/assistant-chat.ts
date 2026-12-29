@@ -1,3 +1,4 @@
+import { parseMoney } from '@/lib/company-fields';
 import { forbiddenMessage } from '@/lib/roles';
 import { getCurrentOrganization } from '@/lib/organizations';
 import { isPrimaryOrganization } from '@/lib/tenant';
@@ -242,9 +243,7 @@ function resolveNearbyGoalPeriod(message: string, index: number, end: number): G
 }
 
 function parseGoalNumber(raw: string) {
-  if (raw.includes(',')) return Number(raw.replaceAll('.', '').replace(',', '.'));
-  if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) return Number(raw.replaceAll('.', ''));
-  return Number(raw);
+  return parseMoney(raw) ?? Number(raw.replaceAll('.', '').replace(',', '.'));
 }
 
 function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {

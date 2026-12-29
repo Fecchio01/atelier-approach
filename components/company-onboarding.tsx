@@ -6,7 +6,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ArrowLeftIcon, ArrowRightIcon, BuildingsIcon, ChartLineUpIcon, CheckCircleIcon, MapPinIcon, RocketLaunchIcon, TargetIcon } from '@phosphor-icons/react';
 
 import { finishOnboarding } from '@/app/configurar-empresa/actions';
-import { parseCities, parseList, parseMoney } from '@/lib/company-fields';
+import { isUnreadableMoney, parseCities, parseList, parseMoney } from '@/lib/company-fields';
 import { BrandLogo } from './brand-logo';
 import { DarwinAvatar } from './darwin-avatar';
 
@@ -37,6 +37,7 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
       if (!targets.length || targets.length > 5 || targets.some((target) => target.length < 2 || target.length > 60)) return 'Informe de 1 a 5 tipos de empresa.';
     }
     if (index === 3 && (parseCities(form.cities).includes(null) || parseCities(form.cities).length > 10)) return 'Use uma cidade por linha, assim: Niterói - RJ.';
+    if (index === 4 && (isUnreadableMoney(form.capital) || isUnreadableMoney(form.profit))) return 'Não entendi o valor. Escreva assim: 1.500,50.';
     if (index === 4 && !(Number(form.perDay) >= 1 && Number(form.perDay) <= 20)) return 'Escolha de 1 a 20 empresas por dia.';
     return '';
   }
