@@ -1,6 +1,10 @@
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 
+// Every identifier the system gives a company: the search sources, OpenStreetMap elements and
+// clients typed in by hand.
+const RESULT_ID = /^(?:(?:overture|fsq|apify)\/\S.{0,199}|(?:node|way|relation)\/\d{1,200}|manual:[0-9a-f-]{36})$/;
+
 type DismissalBody = {
   osmId?: unknown;
 };
@@ -17,8 +21,7 @@ export async function POST(request: Request) {
   }
 
   const osmId = typeof body?.osmId === 'string' ? body.osmId.trim() : '';
-  const providerId = osmId.startsWith('overture/') ? osmId.slice('overture/'.length) : '';
-  if (!providerId.trim() || providerId.length > 200) {
+  if (!RESULT_ID.test(osmId)) {
     return Response.json({ error: 'Identificador da empresa inválido.' }, { status: 400 });
   }
 
