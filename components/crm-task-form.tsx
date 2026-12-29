@@ -77,7 +77,7 @@ export function CrmTaskForm({ leads, members, currentMemberId, initialLeadId, in
     }
   }
 
-  const selectClass = 'min-h-tap w-full min-w-0 rounded-control border border-line bg-surface-2 px-3 text-body text-ink focus:border-brand-ink';
+  const selectClass = 'min-h-tap w-full min-w-0 rounded-control border border-line bg-surface-2 px-3 text-base text-ink focus:border-brand-ink md:text-body';
   const labelClass = 'grid min-w-0 content-start gap-1.5 text-caption font-medium text-ink-3';
 
   return <form onSubmit={(event) => void submit(event)} aria-label={initialTask ? 'Editar ação do funil' : 'Nova ação'} className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-4 sm:grid-cols-2">

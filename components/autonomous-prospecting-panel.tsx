@@ -1,6 +1,7 @@
 'use client';
 
 import { plural } from '@/lib/labels';
+import { contactProps, contactSavedEvent } from '@/lib/contact-outcome';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowClockwiseIcon, ArrowSquareOutIcon, CircleNotchIcon, MapPinIcon } from '@phosphor-icons/react';
 import { DarwinCompanion, type DarwinMode } from './darwin-companion';
@@ -112,11 +113,13 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
     // The page can be restored from App Router state or the browser's back/forward cache.
     // Re-read the persisted campaign whenever the user returns to Darwin.
     void refresh();
+    window.addEventListener(contactSavedEvent, refreshWhenActive);
     window.addEventListener('pageshow', refreshWhenActive);
     window.addEventListener('focus', refreshWhenActive);
     document.addEventListener('visibilitychange', refreshWhenActive);
 
     return () => {
+      window.removeEventListener(contactSavedEvent, refreshWhenActive);
       window.removeEventListener('pageshow', refreshWhenActive);
       window.removeEventListener('focus', refreshWhenActive);
       document.removeEventListener('visibilitychange', refreshWhenActive);
@@ -356,6 +359,9 @@ function CandidateCard({ candidate, promoting, discarding, error, confirmingIden
   const publishedPhone = normalizePublishedPhone(candidate.phone);
   const phoneAsWhatsAppHref = !whatsappHref ? phoneToWhatsAppHref(publishedPhone) : null;
   const actionableWhatsAppHref = whatsappHref ?? phoneAsWhatsAppHref;
+  // Nothing to record for a company set aside, or whose identity is still unconfirmed.
+  const contact = candidate.leadId ? (candidate.leadIsDiscarded ? {} : contactProps(candidate.name, { leadId: candidate.leadId }))
+    : candidate.discardedAt || candidate.status === 'REJECTED' || candidate.status === 'REVIEW_IDENTITY' ? {} : contactProps(candidate.name, { candidateId: candidate.id });
   const whatsappNumber = actionableWhatsAppHref
     ? `+${new URL(actionableWhatsAppHref).pathname.replace(/\D/g, '')}`
     : null;
@@ -368,13 +374,13 @@ function CandidateCard({ candidate, promoting, discarding, error, confirmingIden
       <p className="mt-1 text-sm text-white/50">{candidate.category ?? 'Categoria não informada'}{candidate.address ? ` · ${candidate.address}` : ''}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <a className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={googleMapsHref} target="_blank" rel="noreferrer">Google Maps <ArrowSquareOutIcon size={13} /></a>
-        {whatsappHref ? <a className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/50 px-3 text-xs font-medium text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/10" href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a> : null}
-        {!whatsappHref && phoneAsWhatsAppHref ? <a className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/50 px-3 text-xs font-medium text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/10" href={phoneAsWhatsAppHref} target="_blank" rel="noreferrer">WhatsApp</a> : null}
-        {publishedPhone ? <a className="inline-flex min-h-11 items-center rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={`tel:${publishedPhone}`} aria-label={`Ligar para ${candidate.name}`}>Ligar</a> : null}
+        {whatsappHref ? <a className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/50 px-3 text-xs font-medium text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/10" {...contact} href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a> : null}
+        {!whatsappHref && phoneAsWhatsAppHref ? <a className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/50 px-3 text-xs font-medium text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/10" {...contact} href={phoneAsWhatsAppHref} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+        {publishedPhone ? <a className="inline-flex min-h-11 items-center rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" {...contact} href={`tel:${publishedPhone}`} aria-label={`Ligar para ${candidate.name}`}>Ligar</a> : null}
         {safeExternalUrl(candidate.website) ? <a className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={safeExternalUrl(candidate.website)!} target="_blank" rel="noreferrer">Site <ArrowSquareOutIcon size={13} /></a> : null}
         {safeExternalUrl(candidate.instagram) ? <a className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={safeExternalUrl(candidate.instagram)!} target="_blank" rel="noreferrer">Instagram <ArrowSquareOutIcon size={13} /></a> : null}
       </div>
-      {whatsappNumber ? <p className="mt-2 text-xs text-white/55">{whatsappHref ? 'WhatsApp' : 'Telefone publicado, abrir no WhatsApp'}: <a className="underline underline-offset-2 hover:text-white" href={actionableWhatsAppHref!} target="_blank" rel="noreferrer">{whatsappNumber}</a></p> : candidate.whatsapp ? <p className="mt-2 text-xs text-white/45">Link de WhatsApp indisponível</p> : null}
+      {whatsappNumber ? <p className="mt-2 text-xs text-white/55">{whatsappHref ? 'WhatsApp' : 'Telefone publicado, abrir no WhatsApp'}: <a className="underline underline-offset-2 hover:text-white" {...contact} href={actionableWhatsAppHref!} target="_blank" rel="noreferrer">{whatsappNumber}</a></p> : candidate.whatsapp ? <p className="mt-2 text-xs text-white/45">Link de WhatsApp indisponível</p> : null}
       <div className="mt-3">
         {candidate.leadId ? <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-2">
           <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/30 px-3 text-sm font-medium text-[var(--atelier-green)]">{candidate.leadIsDiscarded ? 'Na lixeira do funil' : 'Já no funil'}</span>

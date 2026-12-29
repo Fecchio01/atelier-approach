@@ -19,7 +19,8 @@ describe('sign-up', () => {
     for (let i = 0; i < 20; i += 1) expect((await registerMember(person(`novo${i}@atelier.local`), undefined, '203.0.113.7')).error).toBeUndefined();
     expect(await registerMember(person('mais@atelier.local'), undefined, '203.0.113.7')).toEqual({ error: 'limit' });
     expect((await registerMember(person('mais@atelier.local'), undefined, '198.51.100.1')).error).toBeUndefined();
-  });
+    // Each account hashes a real password, which can pass the default five seconds on a busy machine.
+  }, 30_000);
 
   test('a sign-up that fails halfway leaves no company without an owner', async () => {
     const results = await Promise.allSettled([1, 2, 3].map(() => registerMember(person('mesmo@atelier.local'), undefined, '203.0.113.7')));

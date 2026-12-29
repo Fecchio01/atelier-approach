@@ -216,6 +216,7 @@ model Lead {
   messages                    MessagingMessage[]
   proposals                   Proposal[]
   cadenceEnrollment           CadenceEnrollment?
+  contactRegistrations        ContactRegistration[]
 
   @@index([stage, stageEnteredAt])
   @@index([stage, stageEnteredAt, id], map: "Lead_stage_stageEnteredAt_id_idx")
@@ -470,6 +471,19 @@ model CrmTask {
   @@index([state, dueDate])
   @@index([assigneeId, state, dueDate])
   @@index([leadId, createdAt])
+}
+
+model ContactRegistration {
+  id        String    @id
+  leadId    String
+  actorId   String
+  createdAt DateTime  @default(now())
+  undoneAt  DateTime?
+  nextAt    DateTime?
+  snapshot  Json
+  lead      Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
 }
 
 model CadenceEnrollment {

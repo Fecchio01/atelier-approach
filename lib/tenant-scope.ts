@@ -6,7 +6,7 @@ const OWNED = new Set(['Lead', 'ServiceCatalogItem', 'DailyReport', 'Goal', 'Met
 /** Tables that belong to a company through a parent row. */
 const THROUGH: Record<string, string[]> = {
   Activity: ['lead'], StageHistory: ['lead'], SaleEvent: ['lead'], CompanyAnalysis: ['lead'], MessagingMessage: ['lead'],
-  Proposal: ['lead'], FollowUp: ['lead'], CrmTask: ['lead'], CadenceEnrollment: ['lead'], AgentRun: ['lead'], AgentAction: ['lead'],
+  Proposal: ['lead'], FollowUp: ['lead'], CrmTask: ['lead'], CadenceEnrollment: ['lead'], ContactRegistration: ['lead'], AgentRun: ['lead'], AgentAction: ['lead'],
   AgentOutbox: ['action', 'lead'], ProposalVersion: ['proposal', 'lead'], ProposalLineItem: ['proposalVersion', 'proposal', 'lead'],
   SaleLineItem: ['saleEvent', 'lead'], ResearchCampaignCandidate: ['campaign'], ResearchEvidence: ['candidate'],
   ProspectCandidateFeedback: ['candidate'], MetricImportRow: ['batch']
