@@ -842,3 +842,22 @@ model Organization {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }
+
+/// Attempts at something guessable (password, sign-up). The key is a keyed hash: no e-mail or address is stored.
+model AttemptLimit {
+  key       String   @id
+  attempts  Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// Paid lookups a company made on a day.
+model PaidSearchUsage {
+  organizationId String @default("arvello")
+  day            String
+  bucket         String
+  count          Int    @default(0)
+
+  @@id([organizationId, day, bucket])
+}

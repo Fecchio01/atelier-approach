@@ -1,4 +1,5 @@
 import { normalizePublishedPhone, toWhatsAppHref } from './contact-links';
+import { safeFetch } from './safe-fetch';
 
 const CACHE_TTL_MS = 10 * 60_000;
 const MAX_RESPONSE_BYTES = 1_000_000;
@@ -47,9 +48,8 @@ export async function enrichFromOfficialWebsite(website: string, expectedBusines
 
   const fallback = { ...EMPTY_FIELDS, website: normalizedWebsite };
   try {
-    const response = await fetch(normalizedWebsite, {
-      signal: AbortSignal.timeout(5_000),
-      redirect: 'manual',
+    const response = await safeFetch(normalizedWebsite, {
+      timeoutMs: 5_000,
       headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'AtelierApproach/1.0 contato@atelier.local' }
     });
     const contentLength = Number(response.headers.get('content-length'));
@@ -68,9 +68,8 @@ export async function enrichFromOfficialWebsite(website: string, expectedBusines
     if (!contactPageUrl) return cacheResult(cacheKey, homepageFields);
 
     try {
-      const contactResponse = await fetch(contactPageUrl, {
-        signal: AbortSignal.timeout(CONTACT_PAGE_TIMEOUT_MS),
-        redirect: 'manual',
+      const contactResponse = await safeFetch(contactPageUrl, {
+        timeoutMs: CONTACT_PAGE_TIMEOUT_MS,
         headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'AtelierApproach/1.0 contato@atelier.local' }
       });
       const contactLength = Number(contactResponse.headers.get('content-length'));

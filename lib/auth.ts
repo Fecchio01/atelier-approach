@@ -1,11 +1,16 @@
-import NextAuth from 'next-auth';
+import NextAuth, { CredentialsSignin } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { cache } from 'react';
 
 import authConfig from './auth-config';
-import { authenticateMember } from './member-credentials';
+import { signInMember } from './login';
 import { ensureMemberProfile } from './member-profile';
 import { prisma } from './db';
+
+/** Reaches the sign-in page as `error.code`. */
+class TooManyAttempts extends CredentialsSignin {
+  code = 'blocked';
+}
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -15,12 +20,14 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         email: { label: 'E-mail', type: 'email' },
         password: { label: 'Senha', type: 'password' }
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (typeof credentials?.email !== 'string' || typeof credentials.password !== 'string') {
           return null;
         }
 
-        return authenticateMember(credentials.email, credentials.password);
+        const result = await signInMember(credentials.email, credentials.password, request.headers);
+        if (result.status === 'blocked') throw new TooManyAttempts();
+        return result.status === 'ok' ? result.member : null;
       }
     })
   ]

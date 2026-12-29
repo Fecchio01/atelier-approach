@@ -2,6 +2,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { addSiteContacts, extractSiteContacts } from '../../lib/site-contacts';
 
+// Pages are served by the stubbed fetch; the address rules have their own tests in safe-fetch.
+vi.mock('../../lib/safe-fetch', () => ({ safeFetch: (url: string) => fetch(url, { redirect: 'manual' }) }));
+
 const wa = (number: string) => `https://api.whatsapp.com/send?phone=${number}`;
 const home = `<title>Donana Restaurante</title><a href="/unidades">Unidades</a><a href="https://instagram.com/donanarestaurante/">ig</a>
   <a href="${wa('5571982353354')}">Vilas do Atl&acirc;ntico</a><a href="${wa('557121323363')}">Rio Vermelho</a>`;

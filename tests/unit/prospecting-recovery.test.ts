@@ -6,10 +6,11 @@ type Row = Record<string, any>;
 const mocks = vi.hoisted(() => ({
   campaigns: [] as Array<Record<string, any>>, settings: null as Record<string, any> | null, saved: [] as Array<Record<string, any>>,
   fsq: vi.fn(), bounds: vi.fn(), plan: vi.fn(), apifyStart: vi.fn(), apifyGet: vi.fn(), cancelled: [] as string[], started: [] as string[],
-  apifyEnabled: { current: true }, fsqEnabled: { current: true }, run: { current: true }
+  apifyEnabled: { current: true }, fsqEnabled: { current: true }, run: { current: true }, paid: vi.fn()
 }));
 
 vi.mock('workflow', () => ({ sleep: async (time: string) => { vi.setSystemTime(Date.now() + Number.parseInt(time, 10) * 1000); } }));
+vi.mock('../../lib/paid-search', () => ({ takePaidSearch: mocks.paid }));
 vi.mock('../../lib/organization-of', () => ({ organizationOfCampaign: async () => 'arvello' }));
 vi.mock('../../lib/db', () => {
   const apply = (row: Row, data: Row) => {
@@ -95,10 +96,27 @@ beforeEach(() => {
   mocks.fsq.mockReset().mockResolvedValue([]);
   mocks.bounds.mockReset().mockResolvedValue({ south: -24, north: -23, west: -47, east: -46 });
   mocks.plan.mockReset().mockResolvedValue({ areas: [], release: 'r', areaPlanTruncated: false });
+  mocks.paid.mockReset().mockResolvedValue(true);
   mocks.apifyStart.mockReset().mockResolvedValue({ runId: 'google-1' });
   mocks.apifyGet.mockReset().mockResolvedValue({ status: 'SUCCEEDED', businesses: [] });
 });
 afterEach(() => { vi.useRealTimers(); });
+
+describe('the daily limit of paid searches', () => {
+  test('the routine draws from its own allowance', async () => {
+    await cronAt('09:00');
+    expect(mocks.paid).toHaveBeenCalledWith('routine');
+    expect(mocks.apifyStart).toHaveBeenCalledTimes(1);
+  });
+
+  test('once used up, the list ends with a notice and Google is not asked', async () => {
+    mocks.paid.mockResolvedValue(false);
+    await cronAt('09:00');
+    expect(mocks.apifyStart).not.toHaveBeenCalled();
+    expect(campaign()).toMatchObject({ status: 'COMPLETED' });
+    expect(campaign().error).toMatch(/limite diário de buscas pagas/i);
+  });
+});
 
 describe('a short list is taken up again the next hour', () => {
   beforeEach(() => { mocks.plan.mockResolvedValue({ areas: [{ depth: 6 }], release: 'r', areaPlanTruncated: false }); });

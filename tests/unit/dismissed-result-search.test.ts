@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   fsq: true
 }));
 
+vi.mock('../../lib/paid-search', () => ({ takePaidSearch: async () => true }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => ({ id: `member-${mocks.fsq}` }) }));
 vi.mock('../../lib/db', () => ({ prisma: {
   researchDismissal: {
