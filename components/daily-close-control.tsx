@@ -1,52 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ArrowRightIcon, CheckCircleIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 
+import { useDailyClose } from './use-daily-close';
+
 export function DailyCloseControl({ initiallyClosed, reportHref, canReopen = false }: { initiallyClosed: boolean; reportHref: string; canReopen?: boolean }) {
-  const router = useRouter();
-  const [closed, setClosed] = useState(initiallyClosed);
-  const [submitting, setSubmitting] = useState(false);
+  const { closed, submitting, error, clearError, closeDay, reopenDay: reopen } = useDailyClose(initiallyClosed);
   const [confirmingReopen, setConfirmingReopen] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => setClosed(initiallyClosed), [initiallyClosed]);
-
-  async function closeDay() {
-    if (submitting || closed) return;
-    setSubmitting(true);
-    setError('');
-    try {
-      const response = await fetch('/api/reports', { method: 'POST', headers: { Accept: 'application/json' } });
-      const result = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(result?.error || 'Não foi possível fechar o dia. Tente novamente.');
-      setClosed(true);
-      router.refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível fechar o dia. Tente novamente.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   async function reopenDay() {
-    if (submitting || !closed) return;
-    setSubmitting(true);
-    setError('');
-    try {
-      const response = await fetch('/api/reports', { method: 'DELETE', headers: { Accept: 'application/json' } });
-      const result = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(result?.error || 'Não foi possível reabrir o dia. Tente novamente.');
-      setClosed(false);
-      setConfirmingReopen(false);
-      router.refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível reabrir o dia. Tente novamente.');
-    } finally {
-      setSubmitting(false);
-    }
+    if (await reopen()) setConfirmingReopen(false);
   }
 
   return <section aria-label="Fechamento diário" className="flex min-w-0 flex-col gap-3 rounded-xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-4">
@@ -59,7 +24,7 @@ export function DailyCloseControl({ initiallyClosed, reportHref, canReopen = fal
       <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <span className="inline-flex items-center gap-2 font-medium text-[var(--atelier-green)]"><CheckCircleIcon size={17} weight="fill" aria-hidden="true" />Dia fechado</span>
         <Link href={reportHref} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-[var(--atelier-green)] hover:text-[var(--atelier-green)]">Abrir relatório de hoje<ArrowRightIcon size={14} aria-hidden="true" /></Link>
-        {canReopen && <button type="button" onClick={() => { setError(''); setConfirmingReopen(true); }} className="min-h-10 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/70 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-amber-300/60 hover:text-amber-200">Reabrir dia</button>}
+        {canReopen && <button type="button" onClick={() => { clearError(); setConfirmingReopen(true); }} className="min-h-10 rounded-lg border border-white/15 px-3 text-xs font-semibold text-white/70 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-amber-300/60 hover:text-amber-200">Reabrir dia</button>}
       </div>
       {confirmingReopen ? <div role="group" aria-label="Confirmar reabertura do dia" className="w-full max-w-md rounded-xl border border-amber-300/25 bg-[var(--atelier-surface-raised)] p-4 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] sm:text-right">
         <p className="text-xs leading-5 text-amber-100/80">O relatório e o PDF de hoje serão removidos. As atividades do CRM continuarão salvas.</p>

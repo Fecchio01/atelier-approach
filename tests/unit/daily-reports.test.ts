@@ -4,6 +4,7 @@ import * as React from 'react';
 
 const mocks = vi.hoisted(() => ({ getCurrentUser: vi.fn() }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: mocks.getCurrentUser }));
+vi.mock('../../components/dashboard-actions', () => ({ DashboardActions: () => null }));
 vi.mock('../../components/daily-close-control', () => ({ DailyCloseControl: () => null }));
 vi.mock('../../components/report-pdf-download', () => ({ ReportPdfDownload: () => null }));
 vi.mock('../../components/report-period-navigation', () => ({ ReportPeriodNavigation: () => null }));

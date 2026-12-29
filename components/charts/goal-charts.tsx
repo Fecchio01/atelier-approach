@@ -1,98 +1,112 @@
-import { CheckCircleIcon, TrendUpIcon, WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { CheckCircleIcon, ClockIcon, TrendUpIcon, WarningIcon } from '@phosphor-icons/react/dist/ssr';
 
 import { getGoalPace } from '@/lib/dashboard-charts';
+import { conversionAbove100, formatGoalValue } from '@/lib/goal-format';
 import type { GoalMetricKey, GoalProgressByMetric } from '@/lib/metrics';
+import { RingKey, Rings } from './rings';
 
-const metrics: Array<[GoalMetricKey, string]> = [
-  ['approaches', 'Abordagens'], ['interests', 'Interesses'], ['meetings', 'Reuniões'], ['proposalsSent', 'Propostas'], ['sales', 'Vendas'],
-  ['revenue', 'Receita'], ['mrr', 'MRR'], ['followUpsCompleted', 'Follow-ups'], ['conversionRate', 'Conversão']
-];
-
-// Full names do not fit under each column on a phone.
-const shortLabels: Partial<Record<GoalMetricKey, string>> = {
-  approaches: 'Abord.', interests: 'Inter.', meetings: 'Reun.', proposalsSent: 'Prop.', followUpsCompleted: 'Follow', conversionRate: 'Conv.'
+export const goalMetricLabels: Record<GoalMetricKey, string> = {
+  approaches: 'Abordagens', interests: 'Interesses', meetings: 'Reuniões', proposalsSent: 'Propostas enviadas',
+  sales: 'Vendas', revenue: 'Receita', mrr: 'MRR', followUpsCompleted: 'Follow-ups', conversionRate: 'Conversão'
 };
 
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0, notation: 'compact' });
-const format = (key: GoalMetricKey, value: number) => key === 'revenue' || key === 'mrr' ? money.format(value)
-  : key === 'conversionRate' ? `${number.format(value)}%` : number.format(value);
+// The first three with a goal take the large concentric rings.
+const order: GoalMetricKey[] = ['revenue', 'approaches', 'meetings', 'sales', 'mrr', 'interests', 'proposalsSent', 'followUpsCompleted', 'conversionRate'];
 
-const statusStyle = {
-  DONE: { color: '#a7d81a', text: 'Meta batida', Icon: CheckCircleIcon },
-  ON_TRACK: { color: '#3987e5', text: 'No ritmo', Icon: TrendUpIcon },
-  BEHIND: { color: '#fbbf24', text: 'Atrás do ritmo', Icon: WarningIcon }
+const statuses = {
+  DONE: { text: 'Meta batida', tone: 'text-success', Icon: CheckCircleIcon },
+  ON_TRACK: { text: 'No ritmo', tone: 'text-info', Icon: TrendUpIcon },
+  BEHIND: { text: 'Atrás do ritmo', tone: 'text-warning', Icon: WarningIcon },
+  BELOW: { text: 'Abaixo da meta', tone: 'text-warning', Icon: WarningIcon },
+  ENDED: { text: 'Prazo encerrado', tone: 'text-danger', Icon: ClockIcon }
 } as const;
 
-/** One column per goal, all on the same "share of target" scale. */
-export function GoalCharts({ progress, hasApproaches, elapsed, daysLeft }: {
+const points = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+
+/** How every goal of one period is going, in rings and in words. */
+export function GoalCharts({ progress, hasApproaches, elapsed, daysLeft, showTime = true, compact = false }: {
   progress: GoalProgressByMetric;
   hasApproaches: boolean;
   elapsed: number;
   daysLeft: number;
+  /** Off where the period is already written right above. */
+  showTime?: boolean;
+  /** Only the three main goals in view; the rest opens on demand. */
+  compact?: boolean;
 }) {
   const known = (key: GoalMetricKey) => key !== 'conversionRate' || hasApproaches || progress[key].reported === true;
-  const columns = metrics.filter(([key]) => progress[key].target !== null).map(([key, label]) => {
-    const actual = progress[key].actual;
+  const goals = order.filter((key) => progress[key].target !== null).map((key) => {
+    const { actual, ratio } = progress[key];
     const target = progress[key].target!;
     // A rate does not accumulate over the period, so it has no daily pace.
     const pace = key === 'conversionRate' ? null : getGoalPace(actual, target, elapsed, daysLeft);
-    const status = pace ? pace.status : actual >= target ? 'DONE' as const : 'BEHIND' as const;
-    return { key, label, actual, target, pace, status, share: known(key) ? actual / target : 0 };
+    const reached = actual >= target && known(key);
+    const status = reached ? 'DONE' as const : daysLeft === 0 ? 'ENDED' as const : pace ? pace.status : 'BELOW' as const;
+    const share = known(key) ? ratio ?? actual / target : 0;
+    const beyond = actual - target;
+    const detail = reached && beyond > 0
+      ? key === 'conversionRate' ? `${points.format(beyond)} pontos acima da meta` : `${formatGoalValue(key, beyond)} acima da meta`
+      : pace && pace.remaining > 0 && daysLeft > 0 ? `faltam ${formatGoalValue(key, pace.remaining)}, ${formatGoalValue(key, pace.perDay)} por dia` : null;
+    return { key, target, actual, share, status: statuses[status], detail };
   });
-  const tiles = metrics.filter(([key]) => progress[key].target === null);
+  const main = goals.slice(0, 3);
+  const others = goals.slice(3);
+  const free = order.filter((key) => progress[key].target === null);
 
-  return <div className="flex flex-col gap-4">
-    <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-white/45">
-      <span>{Math.round(elapsed * 100)}% do período · {daysLeft} {daysLeft === 1 ? 'dia restante' : 'dias restantes'}</span>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {Object.values(statusStyle).map(({ color, text, Icon }) => <span key={text} className="flex items-center gap-1"><Icon size={12} weight="fill" color={color} aria-hidden="true" />{text}</span>)}
-        <span className="flex items-center gap-1"><span aria-hidden="true" className="w-4 border-t-2 border-dashed border-white/80" />ritmo de hoje</span>
+  const words = (goal: (typeof goals)[number]) => {
+    const { Icon, text, tone } = goal.status;
+    return <>
+      <span className="block text-headline font-semibold tabular-nums text-ink [overflow-wrap:anywhere]">
+        {known(goal.key) ? formatGoalValue(goal.key, goal.actual) : '—'} <span className="font-normal text-ink-3">de {formatGoalValue(goal.key, goal.target)}</span>
       </span>
-    </p>
+      <span className="flex items-start gap-1.5 text-caption text-ink-2">
+        <Icon size={14} weight="fill" className={`mt-0.5 shrink-0 ${tone}`} aria-hidden="true" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">{`${known(goal.key) ? `${Math.round(goal.share * 100)}%` : '—'} · ${text}`}</span>
+      </span>
+      {goal.detail ? <span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">{goal.detail}</span> : null}
+    </>;
+  };
 
-    {columns.length > 0 && <figure aria-label="Quanto de cada meta já foi alcançado">
-      <div className="flex gap-2">
-        <div aria-hidden="true" className="relative mt-6 h-44 w-8 shrink-0 text-right text-[10px] tabular-nums text-white/35">
-          {[100, 75, 50, 25, 0].map((tick) => <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${100 - tick}%` }}>{tick}%</span>)}
+  const rest = <>
+    {others.length > 0 ? <ul className="grid gap-4 border-t border-line pt-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+      {others.map((goal) => <li key={goal.key} className="flex items-start gap-3">
+        <Rings size={40} width={6} rings={[{ ratio: goal.share }]} className="mt-1" />
+        <div className="min-w-0 flex-1">
+          <span className="block text-caption font-semibold text-ink-3">{goalMetricLabels[goal.key]}</span>
+          {words(goal)}
         </div>
-        <div className="relative min-w-0 flex-1 pt-6">
-          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 top-6">
-            {[0, 25, 50, 75, 100].map((tick) => <span key={tick} className={`absolute inset-x-0 border-t ${tick === 0 ? 'border-white/20' : 'border-white/[0.07]'}`} style={{ bottom: `${tick}%` }} />)}
-          </div>
-          <ol className="relative flex h-44 items-end gap-2">
-            {columns.map((column) => {
-              const percent = Math.round(column.share * 100);
-              const height = Math.min(100, column.share * 100);
-              const summary = `${column.label}: ${known(column.key) ? format(column.key, column.actual) : '—'} de ${format(column.key, column.target)} (${percent}%)`
-                + (column.pace && column.pace.remaining > 0 ? `. Faltam ${format(column.key, column.pace.remaining)}, ${format(column.key, column.pace.perDay)} por dia.` : '');
-              return <li key={column.key} title={summary} aria-label={`${summary}. ${statusStyle[column.status].text}.`} className="relative flex h-full min-w-0 flex-1 justify-center rounded-t-md hover:bg-white/[0.04]">
-                <span aria-hidden="true" className="absolute bottom-0 h-full w-full max-w-11 rounded-t-[4px] bg-white/[0.035]" />
-                {column.share > 0 && <span aria-hidden="true" className="absolute bottom-0 w-full max-w-11 rounded-t-[4px]" style={{ height: `${Math.max(1.5, height)}%`, background: statusStyle[column.status].color }} />}
-                <span aria-hidden="true" className="absolute text-xs font-semibold tabular-nums text-white" style={{ bottom: `calc(${height}% + 4px)` }}>{known(column.key) ? `${percent}%` : '—'}</span>
-              </li>;
-            })}
-          </ol>
-          {elapsed > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-6 h-44">
-            <span className="absolute inset-x-0 border-t-2 border-dashed border-white/70" style={{ bottom: `${elapsed * 100}%` }} />
-          </span>}
-        </div>
-      </div>
-      <ol aria-hidden="true" className="ml-10 mt-2 flex gap-2">
-        {columns.map((column) => <li key={column.key} className="flex min-w-0 flex-1 flex-col items-center text-center">
-          <span className="w-full truncate text-[11px] text-white/70"><span className="sm:hidden">{shortLabels[column.key] ?? column.label}</span><span className="hidden sm:inline">{column.label}</span></span>
-          <span className="whitespace-nowrap text-[11px] tabular-nums text-white/40"><strong className="font-semibold text-white">{known(column.key) ? format(column.key, column.actual) : '—'}</strong>/{format(column.key, column.target)}</span>
-          {/* Status is never colour alone. */}
-          {(() => { const { Icon, color } = statusStyle[column.status]; return <Icon className="mt-1" size={12} weight="fill" color={color} />; })()}
-        </li>)}
-      </ol>
-    </figure>}
+      </li>)}
+    </ul> : null}
 
-    {tiles.length > 0 && <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {tiles.map(([key, label]) => <div key={key} className="rounded-lg bg-white/[0.025] px-3 py-2">
-        <dt className="truncate text-[11px] text-white/45">{label} · sem meta</dt>
-        <dd className="mt-0.5 text-base font-semibold text-white">{known(key) ? format(key, progress[key].actual) : '—'}</dd>
+    {free.length > 0 ? <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 @md:grid-cols-3">
+      {free.map((key) => <div key={key} className="min-w-0">
+        <dt className="text-caption text-ink-3">{goalMetricLabels[key]} · Sem meta</dt>
+        <dd className="text-headline font-semibold tabular-nums text-ink [overflow-wrap:anywhere]">{known(key) ? formatGoalValue(key, progress[key].actual) : '—'}</dd>
       </div>)}
-    </dl>}
+    </dl> : null}
+  </>;
+
+  return <div className="@container flex flex-col gap-5">
+    {showTime && <p className="text-caption text-ink-3">{Math.round(elapsed * 100)}% do período · {daysLeft} {daysLeft === 1 ? 'dia restante' : 'dias restantes'}</p>}
+
+    {main.length > 0 ? <div className="flex flex-col items-center gap-5 @md:flex-row @md:items-center @md:gap-7">
+      <Rings rings={main.map((goal) => ({ ratio: goal.share }))} />
+      <ul className="grid w-full min-w-0 flex-1 gap-4">
+        {main.map((goal, index) => <li key={goal.key} className="flex items-start gap-3">
+          <RingKey index={index} count={main.length} />
+          <div className="min-w-0 flex-1">
+            <span className="block text-caption font-semibold text-ink-3">{goalMetricLabels[goal.key]}</span>
+            {words(goal)}
+          </div>
+        </li>)}
+      </ul>
+    </div> : <p className="text-body text-ink-3">Nenhuma meta definida neste período.</p>}
+
+    {compact && others.length + free.length > 0 ? <details className="border-t border-line">
+      <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink md:min-h-9">Ver as outras {others.length + free.length} metas e indicadores</summary>
+      <div className="flex flex-col gap-5 pt-1">{rest}</div>
+    </details> : rest}
+
+    {known('conversionRate') && progress.conversionRate.actual > 100 ? <p className="text-caption text-ink-3">{conversionAbove100}</p> : null}
   </div>;
 }

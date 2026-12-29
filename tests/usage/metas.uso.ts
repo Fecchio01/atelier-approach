@@ -3,9 +3,50 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 
 import { expect, open, test } from './support/fixtures';
 
-test('metas', async ({ page, capture }) => {
+for (const theme of ['dark', 'light'] as const) {
+  for (const role of ['dono', 'vendedor'] as const) {
+    test.describe(`${role}, ${theme}`, () => {
+      test.use({ persona: `aurora.${role}` });
+
+      test(`metas (${role}, ${theme})`, async ({ page, capture }) => {
+        await page.context().addCookies([{ name: 'arvello_theme', value: theme, domain: '127.0.0.1', path: '/' }]);
+        await open(page, '/metas');
+        const weekly = page.getByRole('tabpanel', { name: 'Semanal' });
+        await expect(weekly.getByRole('button', { name: 'Salvar metas' })).toHaveCount(role === 'dono' ? 1 : 0);
+        await expect(weekly.getByRole('textbox', { name: 'Meta para receita de vendas' })).toHaveCount(role === 'dono' ? 1 : 0);
+        await capture(`metas-${role}-${theme}`, { strict: true });
+        await page.getByRole('button', { name: 'Opções das metas semanais' }).click();
+        await expect(page.getByRole('menuitem', { name: 'Importar metas de PDF' })).toHaveCount(role === 'dono' ? 1 : 0);
+        await expect(page.getByRole('menuitem', { name: 'Encerrar ciclo' })).toHaveCount(role === 'dono' ? 1 : 0);
+        await capture(`metas-${role}-menu-${theme}`);
+        if (role === 'vendedor') return;
+        await page.getByRole('menuitem', { name: 'Importar metas de PDF' }).click();
+        await expect(weekly.getByRole('heading', { name: 'Importar metas de PDF' })).toBeVisible();
+        await capture(`metas-importar-${theme}`, { strict: true });
+        await page.getByRole('button', { name: 'Opções das metas semanais' }).click();
+        await page.getByRole('menuitem', { name: 'Encerrar ciclo' }).click();
+        await expect(page.getByRole('dialog', { name: 'Encerrar ciclo semanal?' })).toBeVisible();
+        await capture(`metas-encerrar-${theme}`, { strict: true });
+        await page.getByRole('button', { name: 'Cancelar' }).click();
+        await page.getByRole('tab', { name: 'Mensal', exact: true }).click();
+        await capture(`metas-mensal-${theme}`, { strict: true });
+        await page.getByRole('tabpanel', { name: 'Mensal' }).getByRole('button', { name: 'Editar Vídeos publicados' }).click();
+        await capture(`metas-indicador-${theme}`, { strict: true });
+        // Leave the choice as it was for the scenarios that follow.
+        await page.getByRole('tab', { name: 'Semanal', exact: true }).click();
+      });
+    });
+  }
+}
+
+test('salvar uma meta junto dos campos vale no painel', async ({ page }) => {
   await open(page, '/metas');
-  await capture('metas');
+  const weekly = page.getByRole('tabpanel', { name: 'Semanal' });
+  await weekly.getByRole('spinbutton', { name: 'Meta para interesses' }).fill('11');
+  await weekly.getByRole('button', { name: 'Salvar metas' }).click();
+  await expect(weekly.getByRole('status').filter({ hasText: /salv/i })).toBeVisible();
+  await open(page, '/');
+  await expect(page.getByText(/\d+ de 11$/).first()).toBeVisible();
 });
 
 /** A results report covering the running month, from day 1 to today in Brasília. */
@@ -62,7 +103,11 @@ test('metas se atualiza sem recarregar depois de importar e de remover o lote', 
 
   await goTo(page, isMobile, 'Relatórios');
   page.once('dialog', (dialog) => void dialog.accept());
+  // Going back before the app has redrawn itself would race the refresh.
+  const redrawn = page.waitForResponse((response) => response.request().headers().rsc === '1' && new URL(response.url()).pathname === '/relatorios')
+    .then((response) => response.finished());
   await batch.getByRole('button', { name: 'Remover lote' }).click();
+  await redrawn;
   await expect(batch).toHaveCount(0);
 
   // The browser's back button brings back a page the app had already drawn.

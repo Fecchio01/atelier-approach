@@ -40,7 +40,6 @@ test('weekly and monthly goal tabs keep separate drafts and save their team targ
     await expect(weeklyTab).toHaveAttribute('aria-selected', 'true');
     const weeklyApproachesTarget = weeklyPanel.getByLabel('Meta para abordagens', { exact: true });
     await expect(weeklyApproachesTarget).toBeHidden();
-    await weeklyPanel.getByRole('button', { name: 'Editar meta para abordagens' }).click();
     await expect(weeklyApproachesTarget).toBeVisible();
     await weeklyApproachesTarget.fill('321');
     await weeklyPanel.getByRole('button', { name: 'Salvar metas' }).click();
@@ -118,7 +117,6 @@ test('weekly and monthly goal tabs keep separate drafts and save their team targ
     await monthlyPanel.getByLabel('Dia de início do ciclo mensal').fill('14');
     const monthlyApproachesTarget = monthlyPanel.getByLabel('Meta para abordagens', { exact: true });
     await expect(monthlyApproachesTarget).toBeHidden();
-    await monthlyPanel.getByRole('button', { name: 'Editar meta para abordagens' }).click();
     await expect(monthlyApproachesTarget).toBeVisible();
     await monthlyApproachesTarget.fill('777');
     await monthlyPanel.getByRole('button', { name: 'Adicionar indicador' }).click();

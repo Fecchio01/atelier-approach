@@ -40,7 +40,8 @@ describe('theme choice', () => {
     expect(followsTheme('/equipe/pessoa')).toBe(true);
     expect(followsTheme('/equipes')).toBe(false);
     expect(followsTheme('/crm')).toBe(false);
-    expect(followsTheme('/')).toBe(false);
+    expect(followsTheme('/')).toBe(true);
+    expect(followsTheme('/metas')).toBe(true);
   });
 });
 
