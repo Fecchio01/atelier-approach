@@ -21,6 +21,10 @@ vi.mock('@/lib/db', () => ({ prisma: {
   agentAutomationSettings: { findUnique: vi.fn(async () => null) }
 } }));
 
+// The appearance control reads the theme cookie and refreshes the browser chrome.
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), redirect: vi.fn() }));
+
 vi.mock('@/lib/company-values', () => ({ getCompanyFormValues: vi.fn(async () => null) }));
 
 import SettingsPage from '../../app/(app)/configuracoes/page';

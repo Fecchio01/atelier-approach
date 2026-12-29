@@ -30,7 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     }
   }
 
-  return <main className="grid min-h-dvh bg-[#080c0e] text-white lg:grid-cols-[minmax(0,1.08fr)_minmax(390px,0.92fr)]">
+  return <main data-theme-legacy className="grid min-h-dvh bg-[#080c0e] text-white lg:grid-cols-[minmax(0,1.08fr)_minmax(390px,0.92fr)]">
     <section className="relative isolate hidden overflow-hidden border-r border-white/10 px-[clamp(3rem,6vw,7rem)] pb-12 pt-12 lg:flex lg:flex-col">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-80" style={{ background: 'radial-gradient(circle at 12% 12%, rgba(167,216,26,.16), transparent 30%), linear-gradient(120deg, transparent 65%, rgba(167,216,26,.045) 65.1%, transparent 65.3%), repeating-linear-gradient(0deg, transparent 0, transparent 54px, rgba(255,255,255,.035) 55px)' }} />
       <div className="flex flex-col items-start gap-2">

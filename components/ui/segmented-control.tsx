@@ -1,0 +1,46 @@
+'use client';
+
+import { useId, useRef, type KeyboardEvent } from 'react';
+import { motion } from 'motion/react';
+
+import { springs } from '../motion-primitives';
+
+/** Two to four exclusive choices, all visible. Arrows move and choose, like radio buttons. */
+export function SegmentedControl<Value extends string>({ label, options, value, onChange }: {
+  label: string;
+  options: readonly { value: Value; label: string }[];
+  value: Value;
+  onChange: (value: Value) => void;
+}) {
+  const thumb = useId();
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function handleKeyDown(event: KeyboardEvent, index: number) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + options.length) % options.length;
+    onChange(options[next].value);
+    buttons.current[next]?.focus();
+  }
+
+  return <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-control bg-surface-2 p-0.5">
+    {options.map((option, index) => {
+      const selected = option.value === value;
+      return <button
+        key={option.value}
+        ref={(element) => { buttons.current[index] = element; }}
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        tabIndex={selected ? 0 : -1}
+        onClick={() => onChange(option.value)}
+        onKeyDown={(event) => handleKeyDown(event, index)}
+        className={`relative min-h-tap rounded-[calc(var(--radius-control)-2px)] px-3 text-body md:min-h-8 ${selected ? 'font-semibold text-ink' : 'text-ink-3 hover:text-ink'}`}
+      >
+        {selected ? <motion.span aria-hidden="true" layoutId={thumb} transition={springs.ui} className="absolute inset-0 rounded-[inherit] bg-surface-3 shadow-raised" /> : null}
+        <span className="relative">{option.label}</span>
+      </button>;
+    })}
+  </div>;
+}
