@@ -94,7 +94,7 @@ type Override = { stage: LeadStage; stageEnteredAt?: string; base?: string };
 
 const stageName = (stage: string) => stageLabels[normalizeFunnelStage(stage)];
 
-export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId, canDelete = true, expectedClients = 0 }: { leads: CrmLead[]; focusedLeadId?: string; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; expectedClients?: number }) {
+export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId, canDelete = true, expectedClients = 0 }: { leads: CrmLead[]; focusedLeadId?: string; focusedProposal?: boolean; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; expectedClients?: number }) {
   const router = useRouter();
   const notify = useToast();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(focusedLeadId ?? null);
@@ -123,13 +123,16 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
   const boardVersionRef = useRef(boardVersion);
   useEffect(() => { boardVersionRef.current = boardVersion; }, [boardVersion]);
   useEffect(() => { setSelectedLeadId(focusedLeadId ?? null); }, [focusedLeadId]);
+  const [proposalRequest, setProposalRequest] = useState(focusedProposal);
+  useEffect(() => { if (focusedProposal) setProposalRequest(true); }, [focusedProposal, focusedLeadId]);
   useEffect(() => {
     // The search window asks for a record without leaving this screen.
     const openCompany = (event: Event) => {
-      const { id } = (event as CustomEvent<{ id: string }>).detail;
+      const { id, proposal } = (event as CustomEvent<{ id: string; proposal?: boolean }>).detail;
       if (!leads.some((lead) => lead.id === id)) return;
       event.preventDefault();
       setSelectedLeadId(id);
+      if (proposal) setProposalRequest(true);
     };
     window.addEventListener('atelier:open-company', openCompany);
     return () => window.removeEventListener('atelier:open-company', openCompany);
@@ -486,7 +489,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
       {dropBar.map(({ stage, label }) => <div key={stage} data-drop-stage={stage} className={`grid min-h-14 place-items-center rounded-control border border-dashed border-line px-2 text-center text-body font-semibold data-[over=true]:border-brand-ink data-[over=true]:bg-brand-soft ${stage === 'DISCARDED' ? 'text-danger' : 'text-ink'}`}>{label}</div>)}
     </div> : null}
     <p role="status" aria-live="assertive" className="sr-only">{draggingId ? `Arrastando ${draggingName}. Solte em uma etapa; a tecla Esc cancela.` : ''}</p>
-    <AnimatePresence>{selectedLead ? <LeadDetailModal key={selectedLead.id} lead={{ ...selectedLead, followUpOriginStage: selectedFollowUpOrigin }} intent={intent} services={services} followUpDelayDays={followUpDelayDays} onClose={() => setSelectedLeadId(null)} onDeleted={(id) => {
+    <AnimatePresence>{selectedLead ? <LeadDetailModal key={selectedLead.id} lead={{ ...selectedLead, followUpOriginStage: selectedFollowUpOrigin }} intent={intent} startProposal={proposalRequest} onProposalStarted={() => setProposalRequest(false)} services={services} followUpDelayDays={followUpDelayDays} onClose={() => setSelectedLeadId(null)} onDeleted={(id) => {
       setRemovedIds((previous) => [...previous, id]);
       setSelectedLeadId(null);
       router.refresh();

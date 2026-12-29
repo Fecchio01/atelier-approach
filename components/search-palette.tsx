@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowLeftIcon, BuildingOfficeIcon, CheckSquareIcon, FileArrowUpIcon, MagnifyingGlassIcon, SignOutIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, BuildingOfficeIcon, CheckSquareIcon, FileArrowUpIcon, FileTextIcon, MagnifyingGlassIcon, SignOutIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react';
 
 import { actionsFor, isSearchShortcut, matchesCommand, type Action } from '@/lib/command-search';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
@@ -13,12 +13,13 @@ import { openSearchEvent } from './search-trigger';
 import { useToast } from './ui/toast';
 
 type Company = { id: string; name: string; phone: string | null; stage: string };
-type Step = { name: 'search' } | { name: 'pick-company' } | { name: 'task'; company: Company };
+type Step = { name: 'search' } | { name: 'pick-company'; purpose: 'task' | 'proposal' } | { name: 'task'; company: Company };
 type Icon = ComponentType<{ size?: number; 'aria-hidden'?: 'true' }>;
 type Option = { key: string; group: string; label: string; detail?: string; Icon: Icon; run: () => void };
 
 const actionIcons: Record<Action['id'], Icon> = {
   task: CheckSquareIcon,
+  proposal: FileTextIcon,
   research: MagnifyingGlassIcon,
   darwin: DarwinAvatar as Icon,
   invite: UserPlusIcon,
@@ -132,11 +133,11 @@ export function SearchPalette({ user, navigate, onSignOut }: {
     }
   }
 
-  function openCompany(company: Company) {
+  function openCompany(company: Company, proposal = false) {
     close();
     // The funnel screen opens the record itself when it already has the company.
-    const request = new CustomEvent('atelier:open-company', { detail: { id: company.id }, cancelable: true });
-    if (window.dispatchEvent(request)) navigate(`/crm?lead=${encodeURIComponent(company.id)}`, 'Funil');
+    const request = new CustomEvent('atelier:open-company', { detail: { id: company.id, proposal }, cancelable: true });
+    if (window.dispatchEvent(request)) navigate(`/crm?lead=${encodeURIComponent(company.id)}${proposal ? '&proposta=nova' : ''}`, 'Funil');
   }
 
   function askDarwin(question?: string) {
@@ -145,8 +146,8 @@ export function SearchPalette({ user, navigate, onSignOut }: {
   }
 
   function runAction(action: Action) {
-    if (action.id === 'task') {
-      reset({ name: 'pick-company' });
+    if (action.id === 'task' || action.id === 'proposal') {
+      reset({ name: 'pick-company', purpose: action.id });
       return;
     }
     if (action.id === 'darwin') return askDarwin();
@@ -161,7 +162,8 @@ export function SearchPalette({ user, navigate, onSignOut }: {
     label: company.name,
     detail: [company.stage, company.phone].filter(Boolean).join(' · '),
     Icon: BuildingOfficeIcon,
-    run: () => step.name === 'pick-company' ? void startTask(company) : openCompany(company)
+    run: () => step.name !== 'pick-company' ? openCompany(company)
+      : step.purpose === 'proposal' ? openCompany(company, true) : void startTask(company)
   }));
   const actionOptions: Option[] = actionsFor(user.role)
     .filter((action) => !text || matchesCommand(text, action))
@@ -227,7 +229,7 @@ export function SearchPalette({ user, navigate, onSignOut }: {
           ref={input}
           type="text"
           role="combobox"
-          aria-label={step.name === 'pick-company' ? 'Empresa da tarefa' : 'Buscar telas, empresas e ações'}
+          aria-label={step.name === 'pick-company' ? `Empresa da ${step.purpose === 'task' ? 'tarefa' : 'proposta'}` : 'Buscar telas, empresas e ações'}
           aria-expanded={options.length > 0}
           aria-controls={`${id}-list`}
           aria-activedescendant={options.length ? optionId(selected) : undefined}
@@ -237,7 +239,7 @@ export function SearchPalette({ user, navigate, onSignOut }: {
           spellCheck={false}
           enterKeyHint="go"
           maxLength={80}
-          placeholder={step.name === 'pick-company' ? 'Tarefa para qual empresa?' : 'Buscar ou perguntar'}
+          placeholder={step.name === 'pick-company' ? `${step.purpose === 'task' ? 'Tarefa' : 'Proposta'} para qual empresa?` : 'Buscar ou perguntar'}
           value={query}
           onChange={(event) => { setQuery(event.target.value); setActive(0); }}
           onKeyDown={handleKeyDown}

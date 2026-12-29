@@ -10,10 +10,10 @@ import { getCurrentUser } from '@/lib/auth';
 import { canManage } from '@/lib/roles';
 import { getCurrentOrganization } from '@/lib/organizations';
 
-export default async function CrmPage({ searchParams }: { searchParams: Promise<{ lead?: string; notice?: string }> }) {
+export default async function CrmPage({ searchParams }: { searchParams: Promise<{ lead?: string; proposta?: string; notice?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
-  const { lead: focusedLeadId, notice } = await searchParams;
+  const { lead: focusedLeadId, proposta, notice } = await searchParams;
   await processCrmLifecycleForPageRequest();
   const [leads, services, followUpDelayDays, boardVersion, members] = await Promise.all([getCrmBoardLeads(),
   prisma.serviceCatalogItem.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
@@ -46,7 +46,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     <section className="mx-auto max-w-[1840px] space-y-5 p-page pt-6 md:pt-10">
       <PageHeading title="Funil" description="Arraste para mudar de etapa. Toque para abrir a ficha." />
       {notice === 'duplicate' ? <p role="alert" className="rounded-card bg-brand-soft px-4 py-3 text-body text-ink">Esta empresa já está no funil.</p> : null}
-      <KanbanBoard leads={serializedLeads} focusedLeadId={focusedLeadId} services={services.map(({ id, name, price, billingType }) => ({ id, name, price: price.toString(), billingType }))} followUpDelayDays={followUpDelayDays} boardVersion={boardVersion} members={teamMembers} currentMemberId={user.id} canDelete={canManage(user)} expectedClients={organization?.existingClients ?? 0} />
+      <KanbanBoard leads={serializedLeads} focusedLeadId={focusedLeadId} focusedProposal={Boolean(proposta)} services={services.map(({ id, name, price, billingType }) => ({ id, name, price: price.toString(), billingType }))} followUpDelayDays={followUpDelayDays} boardVersion={boardVersion} members={teamMembers} currentMemberId={user.id} canDelete={canManage(user)} expectedClients={organization?.existingClients ?? 0} />
     </section>
   );
 }
