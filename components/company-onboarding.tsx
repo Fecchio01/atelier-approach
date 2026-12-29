@@ -1,13 +1,13 @@
 'use client';
 
 import { plural } from '@/lib/labels';
-import Link from 'next/link';
 import { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ArrowLeftIcon, ArrowRightIcon, BuildingsIcon, ChartLineUpIcon, CheckCircleIcon, MapPinIcon, RocketLaunchIcon, TargetIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, ArrowRightIcon, BuildingsIcon, CaretRightIcon, ChartLineUpIcon, CheckCircleIcon, MapPinIcon, RocketLaunchIcon, TargetIcon } from '@phosphor-icons/react';
 
 import { finishOnboarding } from '@/app/configurar-empresa/actions';
 import { isUnreadableMoney, parseCities, parseList, parseMoney } from '@/lib/company-fields';
+import { BrandFields, defaultBrandDraft, type BrandDraft } from './brand-fields';
 import { BrandLogo } from './brand-logo';
 import { DarwinAvatar } from './darwin-avatar';
 
@@ -27,6 +27,7 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
   const [done, setDone] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [brand, setBrand] = useState<BrandDraft | null>(null);
   const [form, setForm] = useState({ name: '', niche: '', offering: '', targets: '', cities: '', capital: '', profit: '', perDay: '10', clients: '' });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => { setError(''); setForm((current) => ({ ...current, [key]: event.target.value })); };
 
@@ -51,7 +52,8 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
     const result = await finishOnboarding({
       name: form.name, niche: form.niche, offering: form.offering, targets: parseList(form.targets), cities: parseCities(form.cities),
       startingCapital: parseMoney(form.capital), monthlyProfit: parseMoney(form.profit),
-      prospectsPerDay: Math.round(Number(form.perDay)), existingClients: form.clients.trim() ? Math.round(Number(form.clients)) : null
+      prospectsPerDay: Math.round(Number(form.perDay)), existingClients: form.clients.trim() ? Math.round(Number(form.clients)) : null,
+      ...(brand ? { brand } : {})
     }).catch(() => ({ ok: false, message: 'Não consegui salvar agora. Tente de novo.' }));
     setSaving(false);
     if (result.ok) setDone(true);
@@ -75,7 +77,9 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
             <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: .15, type: 'spring', stiffness: 200, damping: 12 }}><CheckCircleIcon size={76} weight="duotone" className="mx-auto text-[var(--atelier-green)]" /></motion.div>
             <h1 className="mt-5 text-3xl font-semibold tracking-[-0.04em]">{form.name} está pronta</h1>
             <p className="mt-3 text-sm leading-6 text-white/60">O Darwin vai procurar <strong className="text-white">{plural(Number(form.perDay), 'empresa', 'empresas')} por dia</strong> ({parseList(form.targets).join(', ')}). A primeira pesquisa roda no próximo horário programado.</p>
-            <Link href="/" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[var(--atelier-green)] px-6 font-semibold text-[#101507]">Abrir o painel <ArrowRightIcon size={18} /></Link>
+            {/* A full load, so the page arrives with the company's colours. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[var(--atelier-green)] px-6 font-semibold text-[#101507]">Abrir o painel <ArrowRightIcon size={18} /></a>
           </motion.div> : <form onSubmit={(event) => { event.preventDefault(); void next(); }} noValidate>
             <AnimatePresence mode="wait" initial={false} custom={direction}>
               <motion.div key={step} custom={direction} initial={{ opacity: 0, x: 48 * direction }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -48 * direction }} transition={{ duration: .24, ease: [.22, .61, .36, 1] }}>
@@ -87,7 +91,15 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
                 <p className="mt-2 text-sm leading-6 text-white/55">{current.hint}</p>
 
                 <div className="mt-5 space-y-4">
-                  {step === 0 && <label className="block text-sm font-medium">Nome da empresa<input autoFocus className={field} value={form.name} onChange={set('name')} maxLength={80} /></label>}
+                  {step === 0 && <>
+                    <label className="block text-sm font-medium">Nome da empresa<input autoFocus className={field} value={form.name} onChange={set('name')} maxLength={80} /></label>
+                    <details className="group min-w-0">
+                      <summary className="flex min-h-tap cursor-pointer list-none items-center gap-2 text-body font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+                        <CaretRightIcon size={14} aria-hidden="true" className="transition-transform group-open:rotate-90 motion-reduce:transition-none" /> Cores e logo (opcional)
+                      </summary>
+                      <div className="mt-2"><BrandFields draft={brand ?? defaultBrandDraft} onChange={setBrand} /></div>
+                    </details>
+                  </>}
                   {step === 1 && <>
                     <label className="block text-sm font-medium">Nicho<input autoFocus className={field} value={form.niche} onChange={set('niche')} maxLength={120} placeholder="Ex.: marketing digital" /></label>
                     <label className="block text-sm font-medium">O que vocês fazem<textarea className={`${field} py-3`} rows={3} value={form.offering} onChange={set('offering')} maxLength={600} placeholder="Ex.: criamos sites e cuidamos do Instagram de pequenos negócios" /><span className="mt-1 block text-xs font-normal text-white/40">Vende para franquias ou grandes redes? Escreva aqui. Sem isso o Darwin não sugere redes.</span></label>

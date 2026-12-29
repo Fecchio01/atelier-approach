@@ -839,6 +839,13 @@ model Organization {
   prospectsPerDay Int       @default(10)
   existingClients Int?
   onboardedAt     DateTime?
+  /// Lowercase #rrggbb. Empty means the default brand.
+  brandPrimary    String?
+  brandSecondary  String?
+  /// A data URL, stored the same way as the profile photo.
+  logo            String?   @db.Text
+  /// "dark", "light" or "mixed": which page colour would swallow the logo.
+  logoTone        String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }

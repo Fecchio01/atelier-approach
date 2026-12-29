@@ -25,6 +25,7 @@ vi.mock('@/lib/db', () => ({ prisma: {
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), redirect: vi.fn() }));
 
+vi.mock('@/lib/company-brand', () => ({ getCompanyBrand: vi.fn(async () => ({ primary: '#a7d81a', secondary: null, logo: null })) }));
 vi.mock('@/lib/company-values', () => ({ getCompanyFormValues: vi.fn(async () => null) }));
 
 import SettingsPage from '../../app/(app)/configuracoes/page';
