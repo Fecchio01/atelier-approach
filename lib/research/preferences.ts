@@ -39,6 +39,16 @@ export function isCityLocked(criteria: unknown) {
   return Boolean(criteria && typeof criteria === 'object' && (criteria as { lockCity?: unknown }).lockCity === true);
 }
 
+/**
+ * A city named in a chat request is never left; the routine may go on to other cities.
+ * Requests saved before `pinnedCity` existed are told apart by their key.
+ */
+export function isCityPinned(campaign: { criteria?: unknown; idempotencyKey?: string | null }) {
+  const pinned = (campaign.criteria as { pinnedCity?: unknown } | null)?.pinnedCity;
+  if (typeof pinned === 'boolean') return pinned;
+  return isCityLocked(campaign.criteria) && Boolean(campaign.idempotencyKey?.includes(':plan-'));
+}
+
 export function meetsRequirements(
   business: { phone?: string | null; whatsapp?: string | null; instagram?: string | null; website?: string | null },
   requirements: ContactRequirement[]
