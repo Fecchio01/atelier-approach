@@ -88,6 +88,29 @@ describe('daily research plan', () => {
     expect(db.campaigns[0]).toMatchObject({ status: 'QUEUED', criteria: { replacesRoutine: true } });
   });
 
+  it('runs a request on its day with the daily research turned off', async () => {
+    db.settings!.prospectingEnabled = false;
+    await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: tomorrow, items: [{ niche: 'barbearia', count: 3 }] }]);
+    expect(db.started).toEqual([]);
+    vi.useFakeTimers({ now: Date.parse(`${tomorrow}T12:00:00-03:00`) });
+    try {
+      await cron();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(db.started).toEqual(['c1']);
+    // The routine stays off: only the requested search exists.
+    expect(db.campaigns).toHaveLength(1);
+  });
+
+  it.each([['today', today], ['tomorrow', tomorrow]])('warns, before confirming, that a request for %s will not run while paused', async (_when, date) => {
+    db.settings!.paused = true;
+    const reply = await applyDarwinActions([{ type: 'PLAN_RESEARCH', date, items: [{ niche: 'barbearia', count: 3 }] }]);
+    expect(reply).toMatch(/^A automação está pausada: esta pesquisa não vai rodar/);
+    expect(reply).not.toMatch(/Pronto|Comecei|Programei|Os resultados aparecem/);
+    expect(db.started).toEqual([]);
+  });
+
   it('refuses dates in the past and changes several settings at once', async () => {
     expect(await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: '2020-01-01', items: [{ niche: 'academia' }] }])).toContain('Só consigo');
     await applyDarwinActions([{ type: 'SET_PAUSED', enabled: true }, { type: 'SET_DAILY_LIMIT', limit: 15 }, { type: 'SET_DAILY_CLOSE', hour: 20 }]);
