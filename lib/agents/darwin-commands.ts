@@ -282,7 +282,7 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
           maxCandidates: item.count,
           maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
           // A request for a later day replaces that day's routine; one for today is added to it.
-          criteria: { automatic: true, phoneOnly: false, digitalPresence: false, replacesRoutine: daysAhead > 0, require: current.require, lockCity: Boolean(asked) },
+          criteria: { automatic: true, phoneOnly: false, digitalPresence: false, replacesRoutine: daysAhead > 0, require: current.require, lockCity: Boolean(asked), pinnedCity: Boolean(item.city && item.state), otherCities: current.cities },
           checkpoint: { areas: plan.areas },
           release: plan.release
         }

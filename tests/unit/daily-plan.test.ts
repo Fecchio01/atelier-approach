@@ -117,4 +117,18 @@ describe('daily research plan', () => {
     expect(db.crm.followUpDelayDays).toBe(5);
     expect(await applyDarwinActions([{ type: 'SHOW_SETTINGS' }])).toContain('Campinas/SP');
   });
+
+  it('marks only a request naming a city as tied to it', async () => {
+    await applyDarwinActions([{ type: 'SET_CITIES', cities: [{ city: 'Campinas', state: 'SP' }, { city: 'Santos', state: 'SP' }] }]);
+    await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: tomorrow, items: [{ niche: 'barbearia', count: 3, city: 'Recife', state: 'PE' }, { niche: 'academia', count: 2 }] }]);
+    expect(db.campaigns.map((row) => row.criteria.pinnedCity)).toEqual([true, false]);
+  });
+
+  it('keeps the other chosen cities for the routine to move on to', async () => {
+    await applyDarwinActions([{ type: 'SET_CITIES', cities: [{ city: 'Campinas', state: 'SP' }, { city: 'Santos', state: 'SP' }] }]);
+    await cron();
+    const row = db.campaigns[0];
+    expect(row.criteria.pinnedCity).toBe(false);
+    expect(row.criteria.otherCities).toEqual([{ city: row.city === 'Santos' ? 'Campinas' : 'Santos', state: 'SP' }]);
+  });
 });

@@ -36,6 +36,12 @@ const CITY_CYCLE = [
   ['Rio Branco', 'AC'], ['Boa Vista', 'RR'], ['Macapá', 'AP']
 ] as const;
 
+/** Every city of the national rotation, starting after the given one. */
+export function rotationCitiesAfter(city: string) {
+  const start = CITY_CYCLE.findIndex(([name]) => normalize(name) === normalize(city)) + 1;
+  return [...CITY_CYCLE.slice(start), ...CITY_CYCLE.slice(0, start)].map(([name, state]) => ({ city: name as string, state: state as string }));
+}
+
 export function getSaoPauloDateKey(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
