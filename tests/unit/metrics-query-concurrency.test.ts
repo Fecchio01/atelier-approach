@@ -4,9 +4,9 @@ import { getTeamGoalActualsByPeriod } from '../../lib/metrics';
 
 describe('dashboard metric query concurrency', () => {
   it('limits the lead scan to legacy won leads in the requested period', async () => {
-    let leadQuery: unknown;
+    const leadQueries: unknown[] = [];
     const database = {
-      lead: { findMany: async (query: unknown) => { leadQuery = query; return []; } },
+      lead: { findMany: async (query: unknown) => { leadQueries.push(query); return []; } },
       activity: { findMany: async () => [] },
       stageHistory: { findMany: async () => [] },
       saleEvent: { findMany: async () => [] },
@@ -17,7 +17,8 @@ describe('dashboard metric query concurrency', () => {
 
     await getTeamGoalActualsByPeriod([period], new Date('2026-10-07T12:00:00.000Z'), database);
 
-    expect(leadQuery).toMatchObject({
+    // The first read is the sales one; the approach count has its own.
+    expect(leadQueries[0]).toMatchObject({
       where: {
         stage: 'WON',
         wonAt: { gte: period.start, lt: period.end },
@@ -47,7 +48,7 @@ describe('dashboard metric query concurrency', () => {
     const result = getTeamGoalActualsByPeriod([period], now, database);
     await Promise.resolve();
 
-    expect(started).toEqual(['leads', 'activities', 'stageHistory', 'saleEvents', 'followUps', 'imports']);
+    expect(started).toEqual(['leads', 'activities', 'stageHistory', 'saleEvents', 'followUps', 'leads', 'imports']);
     resolvers.forEach((resolve) => resolve());
     await expect(result).resolves.toHaveLength(1);
   });

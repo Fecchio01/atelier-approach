@@ -97,18 +97,14 @@ describe('dashboard trend data', () => {
     }, 'week');
 
     expect(trend).toHaveLength(7);
-    expect(trend[0]).toMatchObject({ approaches: 3, interests: 1 });
+    expect(trend[0]).toMatchObject({ approaches: 1, interests: 1 });
   });
 
   test('summarizes a monthly cycle into readable seven-day groups', () => {
-    const trend = getDashboardTrend([{
-      id: 'monthly-lead', stage: 'CONTACTED', saleValue: null, mrr: null, followUps: [],
-      activities: [
-        { actorId: 'ana', type: 'CONTACT', createdAt: new Date('2026-10-02T15:00:00.000Z') },
-        { actorId: 'ana', type: 'CONTACT', createdAt: new Date('2026-10-10T15:00:00.000Z') },
-        { actorId: 'ana', type: 'CONTACT', createdAt: new Date('2026-10-31T15:00:00.000Z') }
-      ]
-    }], {
+    const trend = getDashboardTrend(['2026-10-02', '2026-10-10', '2026-10-31'].map((day) => ({
+      id: day, stage: 'CONTACTED', saleValue: null, mrr: null, followUps: [],
+      activities: [{ actorId: 'ana', type: 'CONTACT' as const, createdAt: new Date(`${day}T15:00:00.000Z`) }]
+    })), {
       start: new Date('2026-10-01T03:00:00.000Z'), end: new Date('2026-11-01T03:00:00.000Z')
     }, 'month');
 

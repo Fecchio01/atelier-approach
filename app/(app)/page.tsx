@@ -33,6 +33,7 @@ import { prisma } from '@/lib/db';
 import { getDailyReportForDate } from '@/lib/daily-reports';
 import { getMemberProfiles } from '@/lib/member-profile';
 import { getDashboardTrend } from '@/lib/dashboard-trend';
+import { loadApproaches } from '@/lib/approach-events';
 import { getDashboardMetrics, getTeamGoalProgress, getTeamGoalTargets, type MetricLead } from '@/lib/metrics';
 import { getDashboardLifecycleWarnings } from '@/lib/dashboard-lifecycle-warnings';
 import { getDashboardPendingActions } from '@/lib/dashboard-pending-actions';
@@ -69,15 +70,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const period: Period = params.period === 'day' || params.period === 'month' ? params.period : 'week';
   const now = new Date();
   const today = getLocalDayWindow(now);
-  const fetchWindow = getDashboardDataFetchWindow(now);
   const pendingActionsCutoff = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   const meetingReminderCutoff = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   await processCrmLifecycleForPageRequest(undefined, now);
-  const [user, settings, profiles, dailyReport, goals, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates, recentFollowUpDates] = await Promise.all([
-    getCurrentUser(),
+  // Saved cycles define what has to be read, however long they are.
+  const [settings, goals] = await Promise.all([
     prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
-    getMemberProfiles(),
-    getDailyReportForDate(now),
     prisma.goal.findMany({
     where: {
       ownerId: teamOwnerId,
@@ -88,16 +86,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     },
     select: {
       periodKind: true, periodStart: true, periodEnd: true,
-      approachesTarget: true, interestsTarget: true, meetingsTarget: true,
+      approachesTarget: true, interestsTarget: true, meetingsTarget: true, proposalsSentTarget: true,
       salesTarget: true, revenueTarget: true, mrrTarget: true,
       followUpsCompletedTarget: true, conversionRateTarget: true
     },
     orderBy: { periodStart: 'desc' }
-    }),
+    })
+  ]);
+  const monthlyStartDay = settings?.monthlyStartDay ?? 1;
+  const weeklyGoal = goals.find((goal) => goal.periodKind === 'WEEKLY' && goal.periodStart <= now && goal.periodEnd > now);
+  const weeklyPeriod: GoalPeriodWindow = weeklyGoal
+    ? { kind: 'WEEKLY', start: weeklyGoal.periodStart, end: weeklyGoal.periodEnd }
+    : getGoalPeriodWindow('WEEKLY', now, monthlyStartDay);
+  const monthlyGoal = goals.find((goal) => goal.periodKind === 'MONTHLY' && goal.periodStart <= now && goal.periodEnd > now);
+  const monthlyPeriod: GoalPeriodWindow = monthlyGoal
+    ? { kind: 'MONTHLY', start: monthlyGoal.periodStart, end: monthlyGoal.periodEnd }
+    : getGoalPeriodWindow('MONTHLY', now, monthlyStartDay);
+  const fetchWindow = getDashboardDataFetchWindow(now, [weeklyPeriod, monthlyPeriod]);
+  const [user, profiles, dailyReport, leads, activities, stageHistory, saleEvents, followUps, upcomingFollowUps, lifecycleWarnings, actionLeads, boardVersion, nextFollowUpDates, recentFollowUpDates] = await Promise.all([
+    getCurrentUser(),
+    getMemberProfiles(),
+    getDailyReportForDate(now),
     prisma.lead.findMany({ select: {
-      id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true, syncedAt: true,
-      _count: { select: { saleEvents: true } },
-      prospectCandidate: { select: { feedback: { select: { outcome: true, updatedById: true, updatedAt: true } } } }
+      id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true,
+      _count: { select: { saleEvents: true } }
     } }),
     prisma.activity.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, type: true, createdAt: true, note: true }, orderBy: { createdAt: 'asc' } }),
     prisma.stageHistory.findMany({ where: { createdAt: { gte: fetchWindow.from, lt: fetchWindow.to } }, select: { leadId: true, actorId: true, fromStage: true, toStage: true, createdAt: true } }),
@@ -138,15 +150,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     })
   ]);
 
-  const monthlyStartDay = settings?.monthlyStartDay ?? 1;
-  const weeklyGoal = goals.find((goal) => goal.periodKind === 'WEEKLY' && goal.periodStart <= now && goal.periodEnd > now);
-  const weeklyPeriod: GoalPeriodWindow = weeklyGoal
-    ? { kind: 'WEEKLY', start: weeklyGoal.periodStart, end: weeklyGoal.periodEnd }
-    : getGoalPeriodWindow('WEEKLY', now, monthlyStartDay);
-  const monthlyGoal = goals.find((goal) => goal.periodKind === 'MONTHLY' && goal.periodStart <= now && goal.periodEnd > now);
-  const monthlyPeriod: GoalPeriodWindow = monthlyGoal
-    ? { kind: 'MONTHLY', start: monthlyGoal.periodStart, end: monthlyGoal.periodEnd }
-    : getGoalPeriodWindow('MONTHLY', now, monthlyStartDay);
   const rangeOf = (value: Period) => ({ ...selectDashboardWindow(value, now, weeklyPeriod, monthlyPeriod), now });
   const dayRange = rangeOf('day');
   const [dayImports, weeklyImports, monthlyImports] = await Promise.all([
@@ -161,6 +164,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const saleEventsInPeriods = saleEvents.filter(({ occurredAt }) => occurredAt >= dataFrom && occurredAt < dataTo);
   const completedFollowUpsInPeriods = followUps.filter((followUp) => followUp.state !== 'COMPLETED' || Boolean(followUp.completedAt && followUp.completedAt >= dataFrom && followUp.completedAt < dataTo));
 
+  const approaches = await loadApproaches({ from: dataFrom, to: dataTo });
   const byLead = <T extends { leadId: string }>(rows: T[]) => {
     const result = new Map<string, T[]>();
     for (const row of rows) result.set(row.leadId, [...(result.get(row.leadId) ?? []), row]);
@@ -169,16 +173,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const activitiesByLead = byLead(activitiesInPeriods);
   const historyByLead = byLead(stageHistoryInPeriods);
   const salesByLead = byLead(saleEventsInPeriods);
+  const approachesByLead = byLead(approaches);
   const followUpsByLead = byLead([...completedFollowUpsInPeriods, ...upcomingFollowUps]);
   const metricLeads: MetricLead[] = leads.map((lead) => ({
     ...lead,
     hasSaleHistory: lead._count?.saleEvents > 0,
-    candidatePromotion: lead.prospectCandidate?.feedback ? {
-      outcome: lead.prospectCandidate.feedback.outcome,
-      actorId: lead.prospectCandidate.feedback.updatedById,
-      updatedAt: lead.prospectCandidate.feedback.updatedAt,
-      leadSyncedAt: lead.syncedAt
-    } : null,
+    approaches: approachesByLead.get(lead.id) ?? [],
     activities: (activitiesByLead.get(lead.id) ?? []).map(({ actorId, type, createdAt, note }) => ({ actorId, type, createdAt, note })),
     stageHistory: historyByLead.get(lead.id) ?? [],
     saleEvents: salesByLead.get(lead.id) ?? [],

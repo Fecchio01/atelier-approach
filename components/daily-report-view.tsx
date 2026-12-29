@@ -5,9 +5,11 @@ import { DailyCloseControl } from './daily-close-control';
 import { ReportPdfDownload } from './report-pdf-download';
 import { ReportPeriodNavigation } from './report-period-navigation';
 import type { DailyReportArchiveItem, DailyReportRecord } from '@/lib/daily-reports';
+import { formatPercent } from '@/lib/dashboard-charts';
 import { ReportsMotionCard, ReportsMotionSurface } from './reports-motion-surface';
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
+
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long' });
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
 const activityLabels: Record<ActivityType, string> = {
@@ -91,7 +93,7 @@ export function DailyReportView({
           <Metric label="Receita vendida" value={money(summary!.revenue)} />
           <Metric label="MRR" value={money(summary!.mrr)} />
           <Metric label="Follow-ups concluídos" value={summary!.followUpsCompleted} />
-          <Metric label="Conversão" value={`${summary!.conversionRate}%`} />
+          <Metric label="Conversão" value={formatPercent(summary!.conversionRate)} />
         </div>
       </section>
 

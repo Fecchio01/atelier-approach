@@ -6,6 +6,7 @@ import { getMemberProfiles } from '../../../lib/member-profile';
 import { getTeamGoalProgress, getTeamGoalTargets, type GoalMetricKey } from '../../../lib/metrics';
 import { normalizeFunnelStage, stageLabels } from '../../../lib/funnel';
 import { getGoalPeriodWindow } from '../../../lib/goal-periods';
+import { formatPercent } from '../../../lib/dashboard-charts';
 import { prisma } from '../../../lib/db';
 import type { ActivityType, Channel } from '@prisma/client';
 
@@ -147,10 +148,10 @@ function createDailyPdfSections(snapshot: DailyReportSnapshot): ReportPdfSection
       `Receita vendida: ${moneyFormatter.format(summary.revenue)}`,
       `MRR: ${moneyFormatter.format(summary.mrr)}`,
       `Follow-ups concluídos: ${summary.followUpsCompleted}`,
-      `Conversão: ${numberFormatter.format(summary.conversionRate)}%`
+      `Conversão: ${formatPercent(summary.conversionRate)}`
     ] },
     { title: 'Atividades por canal', lines: summary.channels.map((item) =>
-      `${channelLabels[item.channel]}: ${item.approaches} abordagens, ${item.wins} ganhos, ${numberFormatter.format(item.conversionRate * 100)}% de conversão`
+      `${channelLabels[item.channel]}: ${item.approaches} abordagens, ${item.wins} ganhos, ${formatPercent(item.conversionRate * 100)} de conversão`
     ) },
     { title: 'Desempenho da equipe', lines: summary.members.map((member) =>
       `${member.memberName ?? member.memberId}: ${member.approaches} abordagens, ${member.interests} interesses, ${member.meetings} reuniões, ${member.wins} vendas, ${moneyFormatter.format(member.revenue)} em receita, ${moneyFormatter.format(member.mrr)} de MRR`
@@ -194,13 +195,13 @@ async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyM
       `Interesses: ${report.goalActuals.interests}`,
       `Reuniões e retornos: ${report.goalActuals.meetings}`,
       `Ganhos: ${report.conversion.wins}`,
-      `Conversão: ${report.conversion.approaches || report.conversion.rateSource === 'reported' ? `${numberFormatter.format(report.conversion.reportedRate ?? report.conversion.rate * 100)}%` : 'sem abordagens'}`,
+      `Conversão: ${report.conversion.approaches || report.conversion.rateSource === 'reported' ? report.conversion.reportedRate !== undefined ? `${numberFormatter.format(report.conversion.reportedRate)}%` : formatPercent(report.goalActuals.conversionRate) : 'sem abordagens'}`,
       `Receita vendida: ${moneyFormatter.format(report.revenue.sales)}`,
       `MRR: ${moneyFormatter.format(report.revenue.mrr)}`,
       `Follow-ups: ${report.followUps.pending} pendentes, ${report.followUps.completed} concluídos, ${report.followUps.cancelled} cancelados, ${report.followUps.overdue} vencidos`
     ] },
     { title: 'Por canal', lines: report.channels.map((item) =>
-      `${channelLabels[item.channel]}: ${item.approaches} abordagens, ${item.wins} ganhos, ${Math.round(item.conversionRate * 100)}% de conversão`
+      `${channelLabels[item.channel]}: ${item.approaches} abordagens, ${item.wins} ganhos, ${formatPercent(item.conversionRate * 100)} de conversão`
     ) },
     { title: 'Funil atual', lines: report.funnel.map((item) =>
       `${stageLabels[normalizeFunnelStage(item.stage)]}: ${item.leads} empresas`
