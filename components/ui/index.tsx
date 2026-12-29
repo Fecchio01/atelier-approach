@@ -8,7 +8,7 @@ import { CircleNotchIcon } from '@phosphor-icons/react/dist/ssr';
 
 const variants = {
   /** One per screen: the thing the person came to do. */
-  primary: 'bg-brand text-on-brand hover:brightness-110',
+  primary: 'bg-brand text-on-brand hover:bg-brand-hover',
   secondary: 'bg-surface-3 text-ink hover:brightness-110',
   quiet: 'text-brand-ink hover:bg-brand-soft',
   danger: 'bg-danger text-on-danger hover:brightness-110'
@@ -89,7 +89,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function PageHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
   return <header data-testid="page-heading" className="flex flex-col gap-4 pb-2 sm:flex-row sm:items-end sm:justify-between">
     <div className="max-w-3xl">
-      <p className="text-caption font-semibold text-ink-3">{eyebrow}</p>
+      <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)]">{eyebrow}</p>
       <h1 className="mt-1 text-largetitle font-bold text-ink">{title}</h1>
       <p className="mt-2 text-body text-ink-3">{description}</p>
     </div>

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { SessionGuard } from '@/components/session-guard';
 import { AppShell } from '@/components/app-shell';
 import { getCurrentUser, signOut } from '@/lib/auth';
+import { getRequestBrand } from '@/lib/request-brand';
 
 async function logout() {
   'use server';
@@ -20,5 +21,8 @@ export default async function AppLayout({ children }: Readonly<{ children: React
     ? `/api/profile/avatar/${user.imageVersion}`
     : user.image;
 
-  return <><SessionGuard /><AppShell user={{ name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell></>;
+  const brand = await getRequestBrand();
+  const logo = brand?.logo ? { url: brand.logo.url, tone: brand.logo.tone, companyName: brand.companyName } : null;
+
+  return <><SessionGuard /><AppShell logo={logo} user={{ name: user.name || 'Membro', email: user.email || '', image: avatar }} onSignOut={logout}>{children}</AppShell></>;
 }
