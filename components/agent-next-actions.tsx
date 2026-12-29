@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/labels';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowClockwiseIcon, ArrowRightIcon, CheckIcon, CircleNotchIcon } from '@phosphor-icons/react';
@@ -100,7 +101,7 @@ export function AgentNextActions() {
     {payload && <div aria-label="Resumo de hoje" className="mt-4 rounded-xl border border-white/[0.08] bg-black/10 p-3 sm:p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Resumo de hoje</p>
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <div><dt className="text-xs text-white/45">Pesquisa Darwin</dt><dd className="mt-1 font-medium text-white/85">{researchStatus[payload.summary.research.status] ?? payload.summary.research.status} · {payload.summary.research.candidates} empresas</dd></div>
+        <div><dt className="text-xs text-white/45">Pesquisa Darwin</dt><dd className="mt-1 font-medium text-white/85">{researchStatus[payload.summary.research.status] ?? payload.summary.research.status} · {plural(payload.summary.research.candidates, 'empresa', 'empresas')}</dd></div>
         <div><dt className="text-xs text-white/45">Identidade pendente</dt><dd className="mt-1 font-medium text-white/85">{payload.summary.identityPending}</dd></div>
         <div><dt className="text-xs text-white/45">Follow-ups vencidos</dt><dd className="mt-1 font-medium text-white/85">{payload.summary.overdueFollowUps}</dd></div>
         <div><dt className="text-xs text-white/45">Sugestões acionáveis</dt><dd className="mt-1 font-medium text-white/85">{payload.summary.actionableSuggestions}</dd></div>

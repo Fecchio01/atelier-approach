@@ -1,5 +1,6 @@
+import { activityLabels, channelLabels, memberLabel, plural } from '@/lib/labels';
+import { formatReportNote } from '@/lib/report-notes';
 import Link from 'next/link';
-import type { ActivityType, Channel } from '@prisma/client';
 
 import { DailyCloseControl } from './daily-close-control';
 import { ReportPdfDownload } from './report-pdf-download';
@@ -10,26 +11,6 @@ import { ReportsMotionCard, ReportsMotionSurface } from './reports-motion-surfac
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long' });
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
-const activityLabels: Record<ActivityType, string> = {
-  CONTACT: 'Abordagem registrada',
-  STAGE_CHANGE: 'Etapa atualizada',
-  FOLLOW_UP_SCHEDULED: 'Follow-up agendado',
-  FOLLOW_UP_COMPLETED: 'Follow-up concluído',
-  FOLLOW_UP_CANCELLED: 'Follow-up cancelado',
-  SALE_WON: 'Negócio ganho',
-  SALE_FINANCIALS_UPDATED: 'Valores da venda atualizados',
-  SALE_REVERSED: 'Venda revertida',
-  LEAD_REOPENED: 'Empresa reaberta',
-  DISCARDED: 'Empresa descartada',
-  CRM_TASK_CREATED: 'Ação criada',
-  CRM_TASK_UPDATED: 'Ação atualizada',
-  CRM_TASK_COMPLETED: 'Ação concluída',
-  CRM_TASK_CANCELLED: 'Ação cancelada'
-};
-const channelLabels: Record<Channel, string> = {
-  WHATSAPP: 'WhatsApp', PHONE: 'Telefone', EMAIL: 'E-mail', INSTAGRAM: 'Instagram', IN_PERSON: 'Presencial', OTHER: 'Outro'
-};
-
 function localDateParam(value: Date) {
   const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
@@ -79,7 +60,7 @@ export function DailyReportView({
 
     {report ? <>
       <p className="mt-6 text-sm text-white/60">Fechado em <strong className="text-white">{timeFormatter.format(report.closedAt)}</strong></p>
-      {report.snapshot.imports && <p className="mt-2 text-xs text-[var(--atelier-green)]">Este retrato inclui {report.snapshot.imports.batchCount} lote{report.snapshot.imports.batchCount === 1 ? '' : 's'} de resultados importados que já existiam no momento do fechamento. Os totais não são atribuídos a membros ou canais.</p>}
+      {report.snapshot.imports && <p className="mt-2 text-xs text-[var(--atelier-green)]">Este retrato inclui {plural(report.snapshot.imports.batchCount, 'lote', 'lotes')} de resultados importados que já existiam no momento do fechamento. Os totais não são atribuídos a membros ou canais.</p>}
       <section aria-labelledby="daily-summary-title" className="mt-5">
         <h2 id="daily-summary-title" className="mb-3 text-lg font-semibold">Resumo do dia</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
@@ -100,7 +81,7 @@ export function DailyReportView({
           <h2 className="text-lg font-semibold">Atividades por canal</h2>
           <ul className="mt-3 divide-y divide-white/[0.08]">
             {summary!.channels.length ? summary!.channels.map((channel) => <li key={channel.channel} className="flex items-center justify-between gap-3 py-3 text-sm">
-              <span>{channelLabels[channel.channel]}</span><span className="text-white/60">{channel.approaches} abordagem{channel.approaches === 1 ? '' : 's'} · {channel.wins} ganho{channel.wins === 1 ? '' : 's'}</span>
+              <span>{channelLabels[channel.channel]}</span><span className="text-white/60">{plural(channel.approaches, 'abordagem', 'abordagens')} · {plural(channel.wins, 'ganho', 'ganhos')}</span>
             </li>) : <li className="py-3 text-sm text-white/50">Nenhuma abordagem por canal registrada.</li>}
           </ul>
         </ReportsMotionCard>
@@ -108,7 +89,7 @@ export function DailyReportView({
           <h2 className="text-lg font-semibold">Desempenho da equipe</h2>
           <ul className="mt-3 divide-y divide-white/[0.08]">
             {summary!.members.length ? summary!.members.map((member) => <li key={member.memberId} className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-              <span className="min-w-0 truncate">{member.memberName ?? member.memberId}</span><span className="text-white/60 sm:shrink-0 sm:text-right">{member.approaches} abord. · {member.interests} interesses · {money(member.revenue)}</span>
+              <span className="min-w-0 truncate">{memberLabel(member.memberId, member.memberName)}</span><span className="text-white/60 sm:shrink-0 sm:text-right">{member.approaches} abord. · {plural(member.interests, 'interesse', 'interesses')} · {money(member.revenue)}</span>
             </li>) : <li className="py-3 text-sm text-white/50">Nenhuma atividade registrada por membro.</li>}
           </ul>
         </ReportsMotionCard>
@@ -121,8 +102,8 @@ export function DailyReportView({
             <time dateTime={action.occurredAt} className="shrink-0 text-xs tabular-nums text-white/45">{timeFormatter.format(new Date(action.occurredAt))}</time>
             <div className="min-w-0 text-sm">
               <p className="break-words font-medium text-white">{activityLabels[action.type]} · {action.leadName}</p>
-              <p className="mt-1 text-xs text-white/50">{[action.actorName, action.channel ? channelLabels[action.channel] : null].filter(Boolean).join(' · ') || 'Responsável não identificado'}</p>
-              {action.note ? <p className="mt-2 break-words text-sm text-white/65">{action.note}</p> : null}
+              <p className="mt-1 text-xs text-white/50">{[action.actorId ? memberLabel(action.actorId, action.actorName) : action.actorName, action.channel ? channelLabels[action.channel] : null].filter(Boolean).join(' · ') || 'Responsável não identificado'}</p>
+              {action.note ? <p className="mt-2 break-words text-sm text-white/65">{formatReportNote(action.note)}</p> : null}
             </div>
           </li>) : <li className="py-4 text-sm text-white/50">Nenhuma atividade registrada antes do fechamento.</li>}
         </ol>
@@ -137,7 +118,7 @@ export function DailyReportView({
         {recent.length ? recent.map((item) => {
           const itemDate = localDateParam(item.dayStart);
           return <li key={item.id}><Link href={`/relatorios?period=day&date=${itemDate}`} aria-current={itemDate === date ? 'page' : undefined} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-white/[0.08] px-3 py-2 text-sm transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-[var(--atelier-green)]">
-            <span className="font-medium">{dateFormatter.format(item.dayStart)}</span><span className="text-xs text-white/50">{item.approaches} abordagens</span>
+            <span className="font-medium">{dateFormatter.format(item.dayStart)}</span><span className="text-xs text-white/50">{plural(item.approaches, 'abordagem', 'abordagens')}</span>
           </Link></li>;
         }) : <li className="py-2 text-sm text-white/50">Nenhum dia fechado ainda.</li>}
       </ul>

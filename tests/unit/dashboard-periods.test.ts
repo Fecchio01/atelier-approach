@@ -144,7 +144,7 @@ describe('dashboard trend data', () => {
     expect(html).toContain('data-testid="dashboard-interests-segment-0"');
     expect(html).toContain('data-testid="dashboard-interests-point-0"');
     expect(html).not.toContain('linha contínua');
-    expect(html).toContain('seg 05: 2 abordagens e 1 interesses');
+    expect(html).toContain('seg 05: 2 abordagens e 1 interesse');
     expect(html).toContain('Passe o cursor pelo gráfico para traçar os resultados.');
     expect(html).toContain('Interesses</span>');
     expect(html).not.toContain('stroke-dasharray="7 5"');

@@ -15,6 +15,7 @@ import { getSelectedServiceSummary, type CommercialServiceOption } from '@/lib/c
 import { parseMoney, toPlainMoney } from '@/lib/company-fields';
 import { priceInCents } from '@/lib/service-sales';
 import { formatReportNote } from '@/lib/report-notes';
+import { activityLabels, channelLabels } from '@/lib/labels';
 import { formatMeetingDateTimeLocal } from '@/lib/meeting-scheduling';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
 import { LeadProposalsPanel } from './lead-proposals-panel';
@@ -26,15 +27,9 @@ type DetailTab = 'CONTACT' | 'HISTORY' | 'SALE' | 'PROPOSAL' | 'CADENCE';
 const columns = mainFunnelStages.filter((stage) => stage !== 'WON').map((stage) => ({ stage, title: stageLabels[stage] }));
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-const channelLabels: Record<string, string> = {
-  WHATSAPP: 'WhatsApp', PHONE: 'Telefone', EMAIL: 'E-mail', INSTAGRAM: 'Instagram', IN_PERSON: 'Presencial', OTHER: 'Outro'
-};
-
-const activityLabels: Record<string, string> = {
-  CONTACT: 'Contato', STAGE_CHANGE: 'Etapa alterada', FOLLOW_UP_SCHEDULED: 'Follow-up agendado',
-  FOLLOW_UP_COMPLETED: 'Follow-up concluído', FOLLOW_UP_CANCELLED: 'Follow-up cancelado', SALE_WON: 'Negócio ganho',
-  LEAD_REOPENED: 'Lead reaberto', SALE_REVERSED: 'Venda revertida', DISCARDED: 'Lead descartado', SALE_FINANCIALS_UPDATED: 'Valores da venda atualizados',
-  CRM_TASK_CREATED: 'Ação criada', CRM_TASK_UPDATED: 'Ação atualizada', CRM_TASK_COMPLETED: 'Ação concluída', CRM_TASK_CANCELLED: 'Ação cancelada'
+const historyChannels: Record<string, string> = channelLabels;
+const historyLabels: Record<string, string> = {
+  ...activityLabels, CONTACT: 'Contato', STAGE_CHANGE: 'Etapa alterada'
 };
 
 function dateTimeLabel(value: string) {
@@ -144,7 +139,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           setLead(fresh.lead);
           setStageDraft(normalizeFunnelStage(fresh.lead.stage));
         } catch {
-          setError(`${message} Não foi possível carregar os detalhes atuais. Feche e abra o lead novamente.`);
+          setError(`${message} Não foi possível carregar os detalhes atuais. Feche e abra a empresa novamente.`);
         } finally {
           router.refresh();
         }
@@ -424,7 +419,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
         {activeTab === 'HISTORY' ? <section className="grid gap-4">{lead.activities.length ? (
           <ol className="grid max-h-60 gap-3 overflow-y-auto rounded-xl border border-white/[0.09] bg-black/10 p-4 text-sm text-white/70" aria-label="Histórico de atividades">
             {lead.activities.map((activity) => <li key={activity.id} className="rounded-md border border-white/10 p-2">
-              <div className="flex flex-wrap gap-x-2 text-xs text-white/55"><strong className="text-white/80">{activityLabels[activity.type] ?? activity.type}</strong>{activity.channel ? <span>{channelLabels[activity.channel] ?? activity.channel}</span> : null}<time dateTime={activity.createdAt}>{dateTimeLabel(activity.createdAt)}</time></div>
+              <div className="flex flex-wrap gap-x-2 text-xs text-white/55"><strong className="text-white/80">{historyLabels[activity.type] ?? activity.type}</strong>{activity.channel ? <span>{historyChannels[activity.channel] ?? activity.channel}</span> : null}<time dateTime={activity.createdAt}>{dateTimeLabel(activity.createdAt)}</time></div>
               <p className="mt-1 break-words text-xs text-white/55">{activity.actorName ?? 'Membro da equipe'}</p>
               <p className="mt-1 break-words">{formatReportNote(activity.note)}</p>
             </li>)}

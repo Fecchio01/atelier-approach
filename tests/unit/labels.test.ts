@@ -24,4 +24,9 @@ describe('wording on screen and in the PDF', () => {
   test('an older note that stored a stage code is shown in words', () => {
     expect(formatReportNote('Negócio reaberto para IN_CONVERSATION; venda revertida.')).toBe('Negócio reaberto para Em conversa; venda revertida.');
   });
+
+  test('an older note that says "lead" is shown as a company', () => {
+    expect(formatReportNote('Lead reaberto para CONTACTED.')).toBe('Empresa reaberta para Abordado.');
+    expect(formatReportNote('Lead descartado.')).toBe('Empresa descartada.');
+  });
 });

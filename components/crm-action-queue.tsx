@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/labels';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRightIcon, CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, ClockIcon, ListBulletsIcon, PencilSimpleIcon, PlusIcon, XCircleIcon } from '@phosphor-icons/react';
@@ -395,7 +396,7 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
           <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#11171c] px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">{activeDayKey ? formatCrmCalendarDayKey(activeDayKey, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Data inválida'}</p>
-              <p className="mt-0.5 text-xs text-white/45">{selectedDayItems.length} ações</p>
+              <p className="mt-0.5 text-xs text-white/45">{plural(selectedDayItems.length, 'ação', 'ações')}</p>
             </div>
             {activeDayKey ? <button type="button" onClick={() => openCreateForDay(activeDayKey)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--atelier-green)]/35 px-3 text-xs font-semibold text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/10"><PlusIcon size={14} aria-hidden="true" />Nova ação</button> : null}
           </div>

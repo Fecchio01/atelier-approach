@@ -2,6 +2,8 @@ import { stageLabels } from './funnel';
 
 export function formatReportNote(note: string | null) {
   if (!note) return '';
+  // Stored notes keep the wording of when they were written.
+  note = note.replace(/^Lead descartado/, 'Empresa descartada').replace(/^Lead reaberto/, 'Empresa reaberta');
 
   const stageChange = note.match(/^Etapa alterada para ([A-Z_]+)\.$/);
   if (stageChange) {

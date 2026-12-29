@@ -1,3 +1,4 @@
+import { channelConversion, channelLabels, memberLabel, plural } from '@/lib/labels';
 import Link from 'next/link';
 
 import { TeamGoalProgress } from '@/components/team-goal-progress';
@@ -108,7 +109,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     getDailyReportForDate(now)
   ]);
   const recommendations = buildRecommendations(report);
-  const nameFor = (memberId: string) => profiles.find((profile) => profile.id === memberId)?.name ?? memberId;
+  const nameFor = (memberId: string) => memberLabel(memberId, profiles.find((profile) => profile.id === memberId)?.name);
   const progress = getTeamGoalProgress(report.goalActuals, getTeamGoalTargets(selectedGoal));
   const parsedCustomGoals = parseCustomGoalMetrics(selectedGoal?.customGoals);
   const customGoals = parsedCustomGoals.ok ? parsedCustomGoals.goals : [];
@@ -126,7 +127,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     </nav>
     {start && !requestedGoal ? <p role="status" className="mt-5 text-sm text-amber-200">Esse ciclo salvo não foi encontrado. Exibindo o período atual.</p> : null}
     <p className="mt-5 text-sm text-white/65">Período analisado: <strong className="text-white">{dateRangeLabel(selectedWindow)}</strong>{selectedGoal ? ' · meta salva' : ' · sem meta configurada'}</p>
-    {report.imports.batchCount > 0 && <p role="status" className="mt-2 text-xs text-[var(--atelier-green)]">Totais da equipe incluem {report.imports.batchCount} lote{report.imports.batchCount === 1 ? '' : 's'} de resultados importados neste intervalo. Os valores não são atribuídos a membros ou canais.</p>}
+    {report.imports.batchCount > 0 && <p role="status" className="mt-2 text-xs text-[var(--atelier-green)]">Totais da equipe incluem {plural(report.imports.batchCount, 'lote', 'lotes')} de resultados importados neste intervalo. Os valores não são atribuídos a membros ou canais.</p>}
     <div className="mt-5"><ResultImporter customGoals={customGoals} /></div>
 
     <ReportsMotionCard as="section" aria-labelledby="goal-comparison-title" className="mt-6 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-6">
@@ -136,25 +137,25 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
     <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <Metric label="Abordagens" value={String(report.conversion.approaches)} detail="Atividades no período" />
-      <Metric label="Interesses" value={String(report.goalActuals.interests)} detail="Leads que chegaram a Qualificado" />
+      <Metric label="Interesses" value={String(report.goalActuals.interests)} detail="Empresas que chegaram a Qualificado" />
       <Metric label="Reuniões" value={String(report.goalActuals.meetings)} detail="Avanços para reunião" />
-      <Metric label="Ganhos" value={String(report.conversion.wins)} detail="Eventos WON no período" />
+      <Metric label="Ganhos" value={String(report.conversion.wins)} detail="Negócios ganhos no período" />
       <Metric label="Conversão" value={report.conversion.approaches || report.conversion.rateSource === 'reported' ? report.conversion.reportedRate !== undefined ? percentPrecise(report.conversion.reportedRate) : percent(report.conversion.rate) : '—'} detail={report.conversion.rateSource === 'reported' ? 'Informada no PDF de resultados' : 'Ganhos ÷ abordagens'} />
-      <Metric label="Receita vendida" value={money(report.revenue.sales)} detail="Valores de eventos WON no período" />
-      <Metric label="MRR" value={money(report.revenue.mrr)} detail="MRR de eventos WON no período" />
+      <Metric label="Receita vendida" value={money(report.revenue.sales)} detail="Valores dos negócios ganhos no período" />
+      <Metric label="MRR" value={money(report.revenue.mrr)} detail="MRR dos negócios ganhos no período" />
       <Metric label="Follow-ups concluídos" value={String(report.followUps.completed)} detail="Contados pela data de conclusão" />
-      <Metric label="Follow-ups pendentes" value={String(report.followUps.pending)} detail={`${report.followUps.overdue} vencido${report.followUps.overdue === 1 ? '' : 's'} · ${report.followUps.cancelled} cancelado${report.followUps.cancelled === 1 ? '' : 's'}`} />
+      <Metric label="Follow-ups pendentes" value={String(report.followUps.pending)} detail={`${plural(report.followUps.overdue, 'vencido', 'vencidos')} · ${plural(report.followUps.cancelled, 'cancelado', 'cancelados')}`} />
     </div>
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
-      <ReportTable title="Por canal" headers={['Canal', 'Abordagens', 'Ganhos', 'Conversão']} rows={report.channels.map((item) => [item.channel, item.approaches, item.wins, percent(item.conversionRate)])} empty="Nenhuma abordagem registrada neste período." />
-      <ReportTable title="Funil atual" headers={['Etapa', 'Leads']} rows={report.funnel.map((item) => [stageLabels[normalizeFunnelStage(item.stage)], item.leads])} empty="Nenhum lead no CRM." />
+      <ReportTable title="Por canal" headers={['Canal', 'Abordagens', 'Ganhos', 'Conversão']} rows={report.channels.map((item) => [channelLabels[item.channel], item.approaches, item.wins, channelConversion(item)])} empty="Nenhuma abordagem registrada neste período." />
+      <ReportTable title="Funil atual" headers={['Etapa', 'Empresas']} rows={report.funnel.map((item) => [stageLabels[normalizeFunnelStage(item.stage)], item.leads])} empty="Nenhuma empresa no CRM." />
     </div>
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
       <ReportTable title="Por membro" headers={['Membro', 'Abordagens', 'Interesses', 'Reuniões', 'Vendas', 'Receita']} rows={report.members.map((item) => [nameFor(item.memberId), item.approaches, item.interests, item.meetings, item.wins, money(item.sales)])} empty="Nenhuma atividade registrada neste período." />
       <ReportsMotionCard as="section" className="rounded-2xl border border-white/15 bg-[var(--atelier-surface)] p-4 sm:p-6"><h2 className="text-xl font-semibold">Situação dos follow-ups</h2><dl className="mt-5 grid grid-cols-2 gap-3 text-sm"><div className="rounded-lg border border-white/10 p-3"><dt className="text-white/60">Pendentes</dt><dd className="mt-1 text-2xl font-semibold">{report.followUps.pending}</dd></div><div className="rounded-lg border border-white/10 p-3"><dt className="text-white/60">Concluídos</dt><dd className="mt-1 text-2xl font-semibold">{report.followUps.completed}</dd></div><div className="rounded-lg border border-white/10 p-3"><dt className="text-white/60">Cancelados</dt><dd className="mt-1 text-2xl font-semibold">{report.followUps.cancelled}</dd></div><div className="rounded-lg border border-red-300/25 bg-red-300/10 p-3"><dt className="text-white/60">Vencidos</dt><dd className="mt-1 text-2xl font-semibold">{report.followUps.overdue}</dd></div></dl></ReportsMotionCard>
     </div>
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
-      <ReportsMotionCard as="section" className="rounded-2xl border border-white/15 bg-[var(--atelier-surface)] p-4 sm:p-6"><h2 className="text-xl font-semibold">Resumo de anotações</h2><p className="mt-1 text-sm text-white/60">{report.notes.total} anotação{report.notes.total === 1 ? '' : 'ões'} registrada{report.notes.total === 1 ? '' : 's'} no período.</p><ul className="mt-5 grid gap-3">{report.notes.recent.length ? report.notes.recent.slice(0, 8).map((note, index) => <li className="rounded-lg border border-white/10 px-3 py-2 text-sm" key={`${note}-${index}`}>{note}</li>) : <li className="text-sm text-white/55">Nenhuma anotação registrada.</li>}</ul></ReportsMotionCard>
+      <ReportsMotionCard as="section" className="rounded-2xl border border-white/15 bg-[var(--atelier-surface)] p-4 sm:p-6"><h2 className="text-xl font-semibold">Resumo de anotações</h2><p className="mt-1 text-sm text-white/60">{plural(report.notes.total, 'anotação registrada', 'anotações registradas')} no período.</p><ul className="mt-5 grid gap-3">{report.notes.recent.length ? report.notes.recent.slice(0, 8).map((note, index) => <li className="rounded-lg border border-white/10 px-3 py-2 text-sm" key={`${note}-${index}`}>{note}</li>) : <li className="text-sm text-white/55">Nenhuma anotação registrada.</li>}</ul></ReportsMotionCard>
       <ReportsMotionCard as="section" className="rounded-2xl border border-white/15 bg-[var(--atelier-surface)] p-4 sm:p-6"><h2 className="text-xl font-semibold">Pontos de atenção</h2><p className="mt-1 text-sm text-white/60">Regras transparentes baseadas somente nas contagens exibidas; não são previsões.</p><ul className="mt-5 grid gap-3">{recommendations.length ? recommendations.map((recommendation) => <li className="rounded-lg border border-white/10 px-3 py-3 text-sm" key={recommendation.metric}><strong>{recommendation.message}</strong><span className="mt-1 block text-white/60">Base: {recommendation.basis}</span></li>) : <li className="text-sm text-white/55">Nenhum ponto de atenção disparado pelas regras atuais.</li>}</ul></ReportsMotionCard>
     </div>
   </ReportsMotionSurface>;

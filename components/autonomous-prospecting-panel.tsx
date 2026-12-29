@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/labels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowClockwiseIcon, ArrowSquareOutIcon, CircleNotchIcon, MapPinIcon } from '@phosphor-icons/react';
 import { DarwinCompanion, type DarwinMode } from './darwin-companion';
@@ -250,7 +251,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
 
     <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 xl:grid-cols-4">
       <StatusItem label="Automação" value={stateLabel} />
-      <StatusItem label="Limite de hoje" value={`${todayLimit} empresas`} />
+      <StatusItem label="Limite de hoje" value={plural(todayLimit, 'empresa', 'empresas')} />
       <StatusItem label="Ativas hoje" value={`${Math.min(todayLimit, activeCount)} / ${todayLimit}`} />
       <StatusItem label="Última execução" value={latest ? formatDate(latest.createdAt) : 'Aguardando a execução diária'} />
     </div>
@@ -302,7 +303,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
           {campaignError ? <p role="status" className="mt-3 rounded-lg border border-amber-200/15 bg-amber-100/[0.04] p-3 text-xs leading-5 text-amber-100">{campaignError}</p> : null}
           {activeCandidates.length ? <>
             <ul className="mt-4 divide-y divide-white/[0.08]">{activeCandidates.map(renderCandidate)}</ul>
-          </> : campaign.status === 'RUNNING' || campaign.status === 'QUEUED' ? <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-sm text-white/55">O Darwin está procurando até {campaignLimit} empresas; elas aparecem aqui assim que forem encontradas.</p> : null}
+          </> : campaign.status === 'RUNNING' || campaign.status === 'QUEUED' ? <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-sm text-white/55">O Darwin está procurando até {plural(campaignLimit, 'empresa', 'empresas')}; elas aparecem aqui assim que forem encontradas.</p> : null}
           {showDiscarded && discardedCandidates.length ? <div className="mt-4 rounded-lg border border-white/[0.08] p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-white/45">Descartadas nesta pesquisa</p>
             <ul className="mt-3 divide-y divide-white/[0.08]">{discardedCandidates.map(renderCandidate)}</ul>

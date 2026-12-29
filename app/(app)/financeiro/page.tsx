@@ -21,7 +21,7 @@ export default async function FinancePage() {
   const now = new Date();
   const settings = await prisma.teamGoalSettings.findUnique({ where: { id: 'team' }, select: { monthlyStartDay: true } });
   const startDay = settings?.monthlyStartDay ?? 1;
-  const windows = [];
+  const windows: ReturnType<typeof getGoalPeriodWindow>[] = [];
   let cursor = getGoalPeriodWindow('MONTHLY', now, startDay);
   windows.unshift(cursor);
   for (let index = 0; index < 5; index += 1) {

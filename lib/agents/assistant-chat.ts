@@ -1,3 +1,4 @@
+import { plural } from '@/lib/labels';
 import { parseMoney } from '@/lib/company-fields';
 import { forbiddenMessage } from '@/lib/roles';
 import { getCurrentOrganization } from '@/lib/organizations';
@@ -293,7 +294,7 @@ function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
     const updateNote = result.status === 'created'
       ? ' Abordagens seguem o limite diário de prospecção.'
       : ' Recalculei os indicadores com os dados disponíveis e apliquei as correções informadas.';
-    return `${name}: ${savedLabel} ${result.metricsSaved} campo(s) na área Metas${targets.length ? ` — ${targets.join(' · ')}` : ''}.${updateNote}${projectionNote}${estimateNote}${custom}${evidenceNote}`;
+    return `${name}: ${savedLabel} ${plural(result.metricsSaved, 'campo', 'campos')} na área Metas${targets.length ? ` — ${targets.join(' · ')}` : ''}.${updateNote}${projectionNote}${estimateNote}${custom}${evidenceNote}`;
   });
   return periods.join(' ');
 }
@@ -593,7 +594,7 @@ function buildLocalReply(message: string, input: {
   const state = !input.researchAvailable
     ? `Não consegui consultar o status da pesquisa de hoje (${today}); tente novamente em instantes.`
     : input.research
-    ? `A pesquisa de hoje (${today}) está ${researchStatusLabel(input.research.status)} e registrou ${input.research.candidateCount} candidata(s).`
+    ? `A pesquisa de hoje (${today}) está ${researchStatusLabel(input.research.status)} e registrou ${plural(input.research.candidateCount, 'candidata', 'candidatas')}.`
     : input.automation?.paused
       ? 'A automação de pesquisa está pausada para a equipe.'
       : input.automation?.enabled === false

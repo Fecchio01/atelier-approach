@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/labels';
 import Link from 'next/link';
 import { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
@@ -73,7 +74,7 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
           {done ? <motion.div className="text-center" initial={{ opacity: 0, scale: .92 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 18 }}>
             <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: .15, type: 'spring', stiffness: 200, damping: 12 }}><CheckCircleIcon size={76} weight="duotone" className="mx-auto text-[var(--atelier-green)]" /></motion.div>
             <h1 className="mt-5 text-3xl font-semibold tracking-[-0.04em]">{form.name} está pronta</h1>
-            <p className="mt-3 text-sm leading-6 text-white/60">O Darwin vai procurar <strong className="text-white">{form.perDay} empresas por dia</strong> ({parseList(form.targets).join(', ')}). A primeira pesquisa roda no próximo horário programado.</p>
+            <p className="mt-3 text-sm leading-6 text-white/60">O Darwin vai procurar <strong className="text-white">{plural(Number(form.perDay), 'empresa', 'empresas')} por dia</strong> ({parseList(form.targets).join(', ')}). A primeira pesquisa roda no próximo horário programado.</p>
             <Link href="/" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[var(--atelier-green)] px-6 font-semibold text-[#101507]">Abrir o painel <ArrowRightIcon size={18} /></Link>
           </motion.div> : <form onSubmit={(event) => { event.preventDefault(); void next(); }} noValidate>
             <AnimatePresence mode="wait" initial={false} custom={direction}>
