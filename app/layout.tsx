@@ -1,32 +1,39 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
+import { parseTheme, themeCookie, themeViewport } from '@/lib/theme';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: 'Arvelo Approach',
-  applicationName: 'Arvelo Approach',
-  description: 'Plataforma comercial Arvelo',
-  icons: {
-    icon: [
-      { url: '/brand/arvello_approach_sem_nome_fundo_preto.png?v=7', type: 'image/png' }
-    ],
-    apple: [{ url: '/icons/arvelo-approach-apple.png?v=7', sizes: '180x180', type: 'image/png' }]
-  },
-  manifest: null,
-  appleWebApp: {
-    capable: true,
+const chosenTheme = async () => parseTheme((await cookies()).get(themeCookie)?.value);
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
     title: 'Arvelo Approach',
-    statusBarStyle: 'black-translucent'
-  }
-};
+    applicationName: 'Arvelo Approach',
+    description: 'Plataforma comercial Arvelo',
+    icons: {
+      icon: [
+        { url: '/brand/arvello_approach_sem_nome_fundo_preto.png?v=7', type: 'image/png' }
+      ],
+      apple: [{ url: '/icons/arvelo-approach-apple.png?v=7', sizes: '180x180', type: 'image/png' }]
+    },
+    manifest: null,
+    appleWebApp: {
+      capable: true,
+      title: 'Arvelo Approach',
+      // The translucent status bar writes in white, which only reads on black.
+      statusBarStyle: await chosenTheme() === 'dark' ? 'black-translucent' : 'default'
+    }
+  };
+}
 
-export const viewport: Viewport = {
-  themeColor: '#070a0d',
-  colorScheme: 'dark'
-};
+export async function generateViewport(): Promise<Viewport> {
+  return themeViewport(await chosenTheme());
+}
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Written by the server so the first paint is already in the chosen colours.
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" data-theme={await chosenTheme()}>
       <head>
         <link rel="manifest" href="/manifest-v7.webmanifest" />
         <link rel="apple-touch-startup-image" href="/launch/ios-390x844.png?v=7" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />

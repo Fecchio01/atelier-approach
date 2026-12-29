@@ -26,7 +26,9 @@ export const motionTokens = {
 
 export const springs = {
   gentle: { type: 'spring', stiffness: 260, damping: 26 },
-  snappy: { type: 'spring', stiffness: 340, damping: 30 }
+  snappy: { type: 'spring', stiffness: 340, damping: 30 },
+  /** The default for interface parts: settles without bouncing and can be redirected mid-way. */
+  ui: { type: 'spring', bounce: 0, duration: 0.35 }
 } as const;
 
 export type MotionSpeed = keyof typeof motionTokens.duration;

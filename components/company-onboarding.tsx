@@ -62,7 +62,7 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
   const Icon = current.icon;
 
   return <MotionConfig reducedMotion="user">
-    <main className="flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#080c0e] px-5 py-10 text-white" style={{ backgroundImage: 'radial-gradient(circle at 50% -10%, rgba(167,216,26,.16), transparent 55%)' }}>
+    <main data-theme-legacy className="flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-black px-5 py-10 text-white">
       <BrandLogo className="mb-8 w-[150px]" priority />
       <div className="w-full max-w-[560px]">
         {!done && <div className="mb-5" role="progressbar" aria-label="Progresso da configuração" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>

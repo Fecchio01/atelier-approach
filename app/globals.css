@@ -1,19 +1,214 @@
 @import "tailwindcss";
 
+/*
+ * Design base. Guide: docs/design.md.
+ * Components use the Tailwind names declared in @theme below (bg-surface-1,
+ * text-ink-3...), never raw colours.
+ */
+
+/* Brand inputs: the only values a company changes, set on <html>. */
+:root {
+  --brand-primary: #a7d81a;
+  --brand-on-primary: #101507;
+  /* The brand used as text: it has to stay readable on black and on white. */
+  --brand-text-dark: var(--brand-primary);
+  --brand-text-light: color-mix(in oklab, var(--brand-primary) 50%, #000000);
+}
+
+/* theme:dark */
+:root,
+[data-theme-legacy] {
+  color-scheme: dark;
+  --ui-canvas: #000000;
+  --ui-surface-1: #161618;
+  --ui-surface-2: #222225;
+  --ui-surface-3: #313135;
+  --ui-ink: #f5f5f7;
+  --ui-ink-2: #d4d4d9;
+  --ui-ink-3: #b4b4ba;
+  --ui-ink-4: #9d9da3;
+  --ui-line: rgba(255, 255, 255, 0.11);
+  --ui-brand: var(--brand-primary);
+  --ui-on-brand: var(--brand-on-primary);
+  --ui-brand-ink: var(--brand-text-dark);
+  --ui-brand-soft: color-mix(in srgb, var(--brand-primary) 14%, transparent);
+  --ui-danger: #ff7a72;
+  --ui-on-danger: #2a0503;
+  --ui-warning: #ffb340;
+  --ui-success: #3ddc6a;
+  --ui-info: #6cc4ff;
+  --ui-material: rgba(22, 22, 24, 0.72);
+  --ui-material-thick: rgba(28, 28, 31, 0.9);
+  --ui-scrim: rgba(0, 0, 0, 0.6);
+  --ui-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ui-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.3), 0 16px 48px rgba(0, 0, 0, 0.55);
+  --ui-logo-on-dark: block;
+  --ui-logo-on-light: none;
+}
+
+/* theme:light */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ui-canvas: #f5f5f7;
+  --ui-surface-1: #ffffff;
+  --ui-surface-2: #ededf0;
+  --ui-surface-3: #e5e5ea;
+  --ui-ink: #1d1d1f;
+  --ui-ink-2: #38383b;
+  --ui-ink-3: #515156;
+  --ui-ink-4: #626267;
+  --ui-line: rgba(60, 60, 67, 0.16);
+  --ui-brand: var(--brand-primary);
+  --ui-on-brand: var(--brand-on-primary);
+  --ui-brand-ink: var(--brand-text-light);
+  --ui-brand-soft: color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  --ui-danger: #b3140c;
+  --ui-on-danger: #ffffff;
+  --ui-warning: #7a4700;
+  --ui-success: #12622a;
+  --ui-info: #07589c;
+  --ui-material: rgba(255, 255, 255, 0.72);
+  --ui-material-thick: rgba(250, 250, 252, 0.9);
+  --ui-scrim: rgba(0, 0, 0, 0.32);
+  --ui-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.05);
+  --ui-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.08), 0 16px 48px rgba(0, 0, 0, 0.16);
+  --ui-logo-on-dark: none;
+  --ui-logo-on-light: block;
+}
+
+/* theme:auto-light */
+@media (prefers-color-scheme: light) {
+  :root[data-theme='auto'] {
+    color-scheme: light;
+    --ui-canvas: #f5f5f7;
+    --ui-surface-1: #ffffff;
+    --ui-surface-2: #ededf0;
+    --ui-surface-3: #e5e5ea;
+    --ui-ink: #1d1d1f;
+    --ui-ink-2: #38383b;
+    --ui-ink-3: #515156;
+    --ui-ink-4: #626267;
+    --ui-line: rgba(60, 60, 67, 0.16);
+    --ui-brand: var(--brand-primary);
+    --ui-on-brand: var(--brand-on-primary);
+    --ui-brand-ink: var(--brand-text-light);
+    --ui-brand-soft: color-mix(in srgb, var(--brand-primary) 22%, transparent);
+    --ui-danger: #b3140c;
+    --ui-on-danger: #ffffff;
+    --ui-warning: #7a4700;
+    --ui-success: #12622a;
+    --ui-info: #07589c;
+    --ui-material: rgba(255, 255, 255, 0.72);
+    --ui-material-thick: rgba(250, 250, 252, 0.9);
+    --ui-scrim: rgba(0, 0, 0, 0.32);
+    --ui-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.05);
+    --ui-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.08), 0 16px 48px rgba(0, 0, 0, 0.16);
+    --ui-logo-on-dark: none;
+    --ui-logo-on-light: block;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--ui-canvas);
+  --color-surface-1: var(--ui-surface-1);
+  --color-surface-2: var(--ui-surface-2);
+  --color-surface-3: var(--ui-surface-3);
+  --color-ink: var(--ui-ink);
+  --color-ink-2: var(--ui-ink-2);
+  --color-ink-3: var(--ui-ink-3);
+  --color-ink-4: var(--ui-ink-4);
+  --color-line: var(--ui-line);
+  --color-brand: var(--ui-brand);
+  --color-on-brand: var(--ui-on-brand);
+  --color-brand-ink: var(--ui-brand-ink);
+  --color-brand-soft: var(--ui-brand-soft);
+  --color-danger: var(--ui-danger);
+  --color-on-danger: var(--ui-on-danger);
+  --color-warning: var(--ui-warning);
+  --color-success: var(--ui-success);
+  --color-info: var(--ui-info);
+  --color-scrim: var(--ui-scrim);
+
+  /* Type scale. 13px is the smallest size on any screen. */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.385;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.467;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.3;
+  --text-headline--letter-spacing: -0.01em;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.22;
+  --text-title--letter-spacing: -0.015em;
+  --text-largetitle: 2.125rem;
+  --text-largetitle--line-height: 1.12;
+  --text-largetitle--letter-spacing: -0.022em;
+
+  /* Spaces beyond the 4px steps: screen margin, gap between groups, touch target. */
+  --spacing-page: clamp(1rem, 3vw, 2rem);
+  --spacing-section: 2rem;
+  --spacing-tap: 2.75rem;
+
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+  --radius-sheet: 1.5rem;
+
+  --shadow-raised: var(--ui-shadow-raised);
+  --shadow-float: var(--ui-shadow-float);
+}
+
+/* Translucent layers, only for what floats over content. */
+@utility material-bar {
+  background-color: var(--ui-material);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+@utility material-sheet {
+  background-color: var(--ui-material-thick);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  backdrop-filter: blur(32px) saturate(180%);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root,
+  :root[data-theme],
+  [data-theme-legacy] {
+    --ui-material: var(--ui-surface-1);
+    --ui-material-thick: var(--ui-surface-1);
+  }
+
+  .material-bar,
+  .material-sheet {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme],
+  [data-theme-legacy] {
+    --ui-ink-3: var(--ui-ink-2);
+    --ui-ink-4: var(--ui-ink-2);
+    --ui-line: color-mix(in srgb, var(--ui-ink) 45%, transparent);
+  }
+}
+
+/* Old names, still used by screens not yet converted. They remain black ones. */
 :root {
   --atelier-black: #070a0d;
-  --atelier-green: #a7d81a;
-  --atelier-green-hover: #b7e646;
-  --atelier-surface: #11161b;
-  --atelier-surface-raised: #171e24;
+  --atelier-green: var(--brand-primary);
+  --atelier-green-hover: color-mix(in srgb, var(--brand-primary) 85%, #ffffff);
+  --atelier-surface: #141417;
+  --atelier-surface-raised: #1d1d20;
   --atelier-line: rgba(255, 255, 255, 0.09);
   --atelier-motion-duration: 220ms;
   --atelier-press-duration: 90ms;
   --atelier-motion-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
   --atelier-floating-border: rgba(255, 255, 255, 0.12);
-  --atelier-floating-surface: rgba(17, 22, 27, 0.84);
+  --atelier-floating-surface: rgba(22, 22, 24, 0.84);
   --atelier-floating-solid-surface: var(--atelier-surface);
-  --atelier-canvas-background: radial-gradient(ellipse 72rem 42rem at 48% 0%, rgba(49, 77, 58, 0.42) 0%, rgba(26, 42, 33, 0.28) 38%, transparent 78%), linear-gradient(180deg, #0b100e 0%, var(--atelier-black) 72%);
 }
 
 * {
@@ -23,8 +218,8 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: var(--atelier-canvas-background);
-  color: #fff;
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
   line-height: 1.5;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-optical-sizing: auto;
@@ -32,16 +227,20 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+@layer base {
+  [data-theme-legacy] { color: #fff; }
+}
+
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
 
 ::selection {
-  background: var(--atelier-green);
-  color: var(--atelier-black);
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
 }
 
 :focus-visible {
-  outline: 2px solid var(--atelier-green);
+  outline: 2px solid var(--ui-brand-ink);
   outline-offset: 2px;
 }
 
@@ -57,12 +256,11 @@ button, a[href], [role="button"], summary {
 }
 
 button:active, a[href]:active, [role="button"]:active, summary:active {
-  transform: scale(0.985);
+  transform: scale(0.97);
   transition-duration: var(--atelier-press-duration);
 }
 
 input, select, textarea {
-  color-scheme: dark;
   transition-property: color, background-color, border-color, box-shadow;
   transition-duration: var(--atelier-motion-duration);
   transition-timing-function: var(--atelier-motion-easing);
@@ -70,17 +268,15 @@ input, select, textarea {
 
 .atelier-floating,
 [data-atelier-floating],
-dialog {
+dialog:not([data-ui]) {
   border-color: var(--atelier-floating-border);
   background-color: var(--atelier-floating-surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-[data-atelier-design="apple"] :is(section, article)[class*="rounded-xl"][class*="border"] {
+[data-atelier-design="apple"] [data-theme-legacy] :is(section, article)[class*="rounded-xl"][class*="border"] {
   border-radius: 1rem;
   border-color: rgba(255, 255, 255, 0.095);
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 46%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 10px 28px rgba(0, 0, 0, 0.09);
   transition: border-color var(--atelier-motion-duration) var(--atelier-motion-easing),
     box-shadow var(--atelier-motion-duration) var(--atelier-motion-easing),
     transform var(--atelier-motion-duration) var(--atelier-motion-easing);
@@ -91,7 +287,6 @@ dialog {
   background-color: var(--atelier-floating-surface);
   -webkit-backdrop-filter: blur(16px) saturate(145%);
   backdrop-filter: blur(16px) saturate(145%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 32px rgba(0, 0, 0, 0.12);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -109,6 +304,8 @@ dialog {
   }
 
   button:active, a[href]:active, [role="button"]:active, summary:active { transform: none !important; }
+  /* Without movement, the press is still answered at once. */
+  button:active, a[href]:active, [role="button"]:active, summary:active { opacity: 0.7; }
 }
 
 @media (prefers-contrast: more) {
@@ -130,6 +327,43 @@ dialog {
   }
 }
 
+/* Sheet (components/ui/sheet.tsx). CSS transitions, so closing mid-way turns back from where it is. */
+.ui-sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 250ms ease, overlay 350ms allow-discrete, display 350ms allow-discrete;
+}
+.ui-sheet[open] { display: flex; opacity: 1; }
+.ui-sheet::backdrop { background: var(--ui-scrim, rgba(0, 0, 0, 0.5)); }
+.ui-sheet-panel { transform: translateY(100%); transition: transform 350ms cubic-bezier(0.32, 0.72, 0, 1); }
+.ui-sheet[open] .ui-sheet-panel { transform: none; }
+@starting-style {
+  .ui-sheet[open] { opacity: 0; }
+  .ui-sheet[open] .ui-sheet-panel { transform: translateY(100%); }
+}
+@media (min-width: 768px) {
+  .ui-sheet { align-items: center; }
+  .ui-sheet-panel, .ui-sheet:not([open]) .ui-sheet-panel { transform: scale(0.96); }
+  .ui-sheet[open] .ui-sheet-panel { transform: none; }
+  @starting-style { .ui-sheet[open] .ui-sheet-panel { transform: scale(0.96); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-sheet .ui-sheet-panel { transform: none !important; transition: none; }
+}
+
 .goal-target-number { appearance: textfield; }
 .goal-target-number::-webkit-outer-spin-button,
 .goal-target-number::-webkit-inner-spin-button { appearance: none; margin: 0; }
@@ -139,12 +373,12 @@ dialog {
 .atelier-scrollbar-accent { scrollbar-color: color-mix(in srgb, var(--atelier-green) 74%, #263420) rgba(255,255,255,.035); scrollbar-width: thin; }
 .atelier-scrollbar-accent::-webkit-scrollbar { height: 9px; width: 9px; }
 .atelier-scrollbar-accent::-webkit-scrollbar-track { border-radius: 999px; background: rgba(255,255,255,.035); }
-.atelier-scrollbar-accent::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: rgba(167,216,26,.72); background-clip: padding-box; }
+.atelier-scrollbar-accent::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--brand-primary) 72%, transparent); background-clip: padding-box; }
 .atelier-scrollbar-accent::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--atelier-green) 74%, #263420); background-clip: padding-box; }
 .atelier-scrollbar-accent::-webkit-scrollbar-thumb:hover { background: var(--atelier-green); background-clip: padding-box; }
 .atelier-scrollbar-hidden-x { scrollbar-width: none; }
 .atelier-scrollbar-hidden-x::-webkit-scrollbar { display: none; }
-.atelier-app-canvas { min-height: 100dvh; background: var(--atelier-canvas-background); }
+.atelier-app-canvas { min-height: 100dvh; background: var(--ui-canvas); }
 .atelier-route-enter { animation: atelier-route-enter 240ms var(--atelier-motion-easing) both; }
 @keyframes atelier-route-enter { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .atelier-route-enter { animation: none; } }
