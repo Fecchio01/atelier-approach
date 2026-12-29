@@ -88,4 +88,8 @@ export async function open(page: Page, url: string) {
   const response = await page.goto(url);
   expect(response?.status(), url).toBeLessThan(400);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  // While a screen streams in, React keeps a hidden copy of it; reading then finds everything twice.
+  await expect(page.locator('body > div[hidden][id^="S:"]')).toHaveCount(0);
+  // A finished build shows the screen before it can answer; nobody acts in that instant, a script does.
+  await expect.poll(() => page.getByRole('heading', { level: 1 }).first().evaluate((heading) => Object.keys(heading).some((key) => key.startsWith('__reactFiber')))).toBe(true);
 }

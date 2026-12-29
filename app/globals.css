@@ -7,6 +7,7 @@
  */
 
 /* Brand inputs: the only values a company changes, set on <html>. */
+/* theme:inputs */
 :root {
   --brand-primary: #a7d81a;
   --brand-on-primary: #101507;
@@ -22,6 +23,26 @@
   /* Secondary colour. Without one there is no marker and the eyebrow stays grey. */
   --brand-accent-dark: transparent;
   --brand-accent-light: transparent;
+}
+
+/*
+ * Entry screens (sign in, sign up, invitation, first setup) belong to the product, whoever is
+ * signed in on the device. A company's colours sit on <html style>, so only !important wins.
+ */
+/* theme:entry */
+:root:has([data-default-brand]) {
+  --brand-primary: #a7d81a !important;
+  --brand-on-primary: #101507 !important;
+  --brand-hover-mix: #ffffff !important;
+  --brand-primary-light: var(--brand-primary) !important;
+  --brand-on-primary-light: var(--brand-on-primary) !important;
+  --brand-hover-mix-light: var(--brand-hover-mix) !important;
+  --brand-text-dark: var(--brand-primary) !important;
+  --brand-text-light: color-mix(in oklab, var(--brand-primary) 50%, #000000) !important;
+  --brand-accent-dark: transparent !important;
+  --brand-accent-light: transparent !important;
+  --brand-eyebrow-dark: initial !important;
+  --brand-eyebrow-light: initial !important;
 }
 
 /* theme:dark */
@@ -291,6 +312,9 @@ p { text-wrap: pretty; }
   outline: 2px solid var(--ui-brand-ink);
   outline-offset: 2px;
 }
+
+/* A window that only receives focus so the keyboard starts inside it: no ring to draw. */
+.ui-quiet-focus:focus-visible { outline: none; }
 
 button, a[href], [role="button"], input, select, textarea, summary {
   -webkit-tap-highlight-color: transparent;

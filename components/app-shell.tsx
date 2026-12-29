@@ -21,6 +21,14 @@ import { DarwinPresenceProvider } from './darwin-presence';
 import { ToastProvider } from './ui/toast';
 import { followsTheme } from '@/lib/theme';
 
+/**
+ * Holds the screen while it streams in. Placed straight inside the element, content that is still
+ * arriving makes React lose its place when it resumes, and the screen is drawn twice (error 418).
+ */
+function Screen({ children }: { children: React.ReactNode }) {
+  return children;
+}
+
 export function AppShell({ children, user, logo, onSignOut }: { children: React.ReactNode; logo?: ShellLogo | null; user: { id?: string; role?: string | null; name: string; email: string; image?: string | null }; onSignOut: () => Promise<void> }) {
   const pathname = usePathname();
   const [pendingNavigation, setPendingNavigation] = useState<{ href: string; label: string } | null>(null);
@@ -120,7 +128,7 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
       />
       <ReportPeriodNavigationProvider>
         {/* Screens not yet on the new colours stay black, whatever the theme. */}
-        <div key={pathname} data-theme-legacy={converted ? undefined : true} className={`atelier-route-enter min-w-0 flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 ${converted ? '' : 'bg-canvas'}`}>{children}</div>
+        <div key={pathname} data-theme-legacy={converted ? undefined : true} className={`atelier-route-enter min-w-0 flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 ${converted ? '' : 'bg-canvas'}`}><Screen>{children}</Screen></div>
       </ReportPeriodNavigationProvider>
     </div>
     </main>

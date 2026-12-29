@@ -22,12 +22,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [held, setHeld] = useState(false);
   // Everything outside an open modal window is inert, so the notice goes inside it.
   const [host, setHost] = useState<Element | null>(null);
+  // A window that keeps a place for notices gets them there, where they cover none of its buttons.
+  const [slot, setSlot] = useState<Element | null>(null);
   useEffect(() => {
-    const modal = notice ? [...document.querySelectorAll('dialog:modal')].pop() ?? null : null;
-    setHost(modal);
-    const release = () => setHost(null);
-    modal?.addEventListener('close', release);
-    return () => modal?.removeEventListener('close', release);
+    let modal: Element | null = null;
+    const place = () => {
+      modal?.removeEventListener('close', place);
+      modal = notice ? [...document.querySelectorAll('dialog:modal')].pop() ?? null : null;
+      modal?.addEventListener('close', place);
+      const reserved = modal?.querySelector('[data-toast-slot]') ?? null;
+      setSlot(reserved);
+      setHost(reserved ?? modal);
+    };
+    place();
+    return () => modal?.removeEventListener('close', place);
   }, [notice]);
 
   const notify = useCallback((next: Notice) => { setHeld(false); setNotice({ ...next, id: Date.now() }); }, []);
@@ -39,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [notice, held]);
 
   const region = (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-50 flex justify-center px-3 md:bottom-6">
+    <div role="status" aria-live="polite" className={slot ? 'flex justify-center' : 'pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-50 flex justify-center px-3 md:bottom-6'}>
       <AnimatePresence mode="popLayout">
         {notice ? <motion.div
           key={notice.id}
@@ -51,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           onPointerLeave={() => setHeld(false)}
           onFocus={() => setHeld(true)}
           onBlur={() => setHeld(false)}
-          className="material-sheet pointer-events-auto flex min-h-14 max-w-md items-center gap-3 rounded-card py-1.5 pl-4 pr-1.5 text-body text-ink shadow-float"
+          className={`material-sheet pointer-events-auto flex min-h-14 ${slot ? 'mb-[max(0.75rem,env(safe-area-inset-bottom))] mt-2 ' : ''}max-w-md items-center gap-3 rounded-card py-1.5 pl-4 pr-1.5 text-body text-ink shadow-float`}
         >
           <span className="min-w-0 py-1">{notice.message}</span>
           {notice.onUndo ? <Button variant="quiet" onClick={() => { setNotice(null); notice.onUndo!(); }}>Desfazer</Button> : null}

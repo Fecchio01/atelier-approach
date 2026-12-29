@@ -25,6 +25,7 @@ const variable = (page: Page, name: string) => page.evaluate((property) => getCo
 async function openBrandSettings(page: Page) {
   await open(page, '/configuracoes');
   await page.getByRole('tab', { name: /Comercial/ }).click();
+  await page.getByRole('radio', { name: 'Marca' }).click();
   const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Cores e logo' }) }).last();
   await expect(card).toBeVisible();
   return card;

@@ -3,6 +3,7 @@ import { isApifyGooglePlacesEnabled } from '@/lib/research/apify-google-places';
 import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_NATIONAL_SEARCH_VERSION, getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { readSearchTerms } from '@/lib/research/niche-terms';
 import { FSQ_SEARCH_VERSION, isCityPinned } from '@/lib/research/preferences';
+import { isRoutineKey } from '@/lib/research/daily-plan';
 
 /** How many more times a short list is taken up again on its day. */
 export const MAX_RESUME_ROUNDS = 6;
@@ -131,4 +132,59 @@ export function describeShortfall(campaign: CampaignPlace, checkpoint: SourceChe
     return { reason: 'PARTIAL', message: `O Darwin consultou as fontes ${where} e ${total}${next}` };
   }
   return { reason: 'EXHAUSTED', message: `O Darwin consultou as fontes ${where} e não há mais empresas novas deste nicho: ${total}` };
+}
+
+export type ShortfallExplanation = {
+  reason: ShortfallReason | 'PAID_LIMIT' | 'STOPPED';
+  title: string;
+  /** What happens on its own from here; null when the title already says it. */
+  next: string | null;
+  /** Whether asking for a new round now would search anything. */
+  canRetry: boolean;
+};
+
+const STOPPED_AUTOMATION = 'As automações estão pausadas: ele não tenta de novo até alguém retomar.';
+const NO_MORE_TRIES = 'As tentativas de hoje terminaram.';
+
+/** The same causes as `describeShortfall`, in the words the screen uses. */
+export function explainShortfall(
+  campaign: CampaignPlace & { status: string; error: string | null; checkpoint: unknown },
+  found: number,
+  { paused = false, routineEnabled = true, now = new Date() }: { paused?: boolean; routineEnabled?: boolean; now?: Date } = {}
+): ShortfallExplanation | null {
+  const stopped = paused || (!routineEnabled && isRoutineKey(campaign.idempotencyKey ?? ''));
+  if (campaign.status === 'FAILED') {
+    return { reason: 'STOPPED', title: campaign.error ?? 'A pesquisa parou antes de terminar.', next: stopped ? STOPPED_AUTOMATION : null, canRetry: false };
+  }
+  if (campaign.status !== 'COMPLETED' || found >= campaign.maxCandidates) return null;
+
+  const checkpoint = (campaign.checkpoint ?? {}) as SourceCheckpoint;
+  const refusal = resumeRefusal(campaign, now.getTime());
+  const canRetry = !stopped && refusal === null;
+  const sameDayNextHour = getSaoPauloDateKey(now) === getSaoPauloDateKey(new Date(now.getTime() + 60 * 60_000));
+  const next = stopped ? STOPPED_AUTOMATION
+    : !sameDayNextHour || refusal === 'search_exhausted' || refusal === 'rounds_exhausted' ? NO_MORE_TRIES
+      : refusal === 'resumed_recently' ? 'O Darwin tentou há pouco e volta a procurar na próxima hora.'
+        : 'O Darwin tenta de novo sozinho na próxima hora.';
+
+  const down = [
+    checkpoint.geocoderUnavailable ? 'o serviço que localiza as cidades'
+      : checkpoint.fsqUnavailable || checkpoint.openBaseUnavailable || checkpoint.nationalAreaFailure ? 'uma das listas de empresas' : null,
+    checkpoint.apifyFailed ? 'o Google Maps' : null
+  ].filter((name): name is string => name !== null);
+  if (down.length) {
+    const names = down.join(' e ');
+    return { reason: 'SOURCE_DOWN', title: `${names[0].toUpperCase()}${names.slice(1)} não ${down.length > 1 ? 'responderam' : 'respondeu'}.`, next, canRetry };
+  }
+  if (checkpoint.paidLimitReached) {
+    return { reason: 'PAID_LIMIT', title: 'O limite de buscas pagas de hoje acabou.', next: stopped ? STOPPED_AUTOMATION : 'Amanhã o Darwin volta a pesquisar.', canRetry: false };
+  }
+
+  const cities = checkpoint.fsqCities?.length ?? 0;
+  const where = checkpoint.nationalFallbackUsed ? 'em várias regiões do Brasil'
+    : cities > 1 ? `em ${cities} cidades` : `em ${campaign.city ?? campaign.region}`;
+  const exhausted = (readShortfall(checkpoint) ?? (hasSearchLeft(campaign, checkpoint) ? 'PARTIAL' : 'EXHAUSTED')) === 'EXHAUSTED';
+  return exhausted
+    ? { reason: 'EXHAUSTED', title: `Não há mais empresas novas de ${campaign.niche} ${where}.`, next: 'Para trazer outras, mude o nicho ou a cidade.', canRetry: false }
+    : { reason: 'PARTIAL', title: `O Darwin ainda não terminou de procurar ${where}.`, next, canRetry };
 }

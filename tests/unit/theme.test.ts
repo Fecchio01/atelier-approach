@@ -37,10 +37,11 @@ describe('theme choice', () => {
 
   test('only converted screens leave the black scope', () => {
     expect(followsTheme('/equipe')).toBe(true);
+    expect(followsTheme('/configuracoes')).toBe(true);
     expect(followsTheme('/equipe/pessoa')).toBe(true);
     expect(followsTheme('/equipes')).toBe(false);
-    expect(followsTheme('/pesquisa')).toBe(false);
-    expect(followsTheme('/')).toBe(false);
+    for (const screen of ['/', '/metas', '/pesquisa', '/agentes']) expect(followsTheme(screen)).toBe(true);
+    for (const screen of ['/financeiro', '/relatorios']) expect(followsTheme(screen)).toBe(false);
   });
 });
 
@@ -61,6 +62,14 @@ describe('colour tokens', () => {
   test('automatic mode paints exactly the same light colours as the light choice', () => {
     expect(Object.keys(tokens('light')).length).toBeGreaterThan(15);
     expect(tokens('auto-light')).toEqual(tokens('light'));
+  });
+
+  test('the entry screens paint the product colours whatever company is signed in', () => {
+    const defaults = tokens('inputs');
+    const forced = tokens('entry');
+    expect(Object.keys(forced).sort()).toEqual([...Object.keys(defaults), '--brand-eyebrow-dark', '--brand-eyebrow-light'].sort());
+    for (const [name, value] of Object.entries(defaults)) expect(forced[name]).toBe(`${value} !important`);
+    expect(forced['--brand-eyebrow-dark']).toBe('initial !important');
   });
 
   test('success does not follow the brand colour', () => {

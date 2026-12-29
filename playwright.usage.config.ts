@@ -14,6 +14,9 @@ const blank = Object.fromEntries([
   'AUTH_INTERNAL_EMAIL', 'AUTH_INTERNAL_PASSWORD', 'AUTH_INTERNAL_SECONDARY_EMAIL', 'AUTH_INTERNAL_SECONDARY_PASSWORD'
 ].map((name) => [name, '']));
 
+// USAGE_BUILD names a finished `next build` folder: lighter than the dev server, and it is what goes live.
+const built = process.env.USAGE_BUILD;
+
 export default defineConfig({
   testDir: './tests/usage',
   testMatch: '**/*.uso.ts',
@@ -42,7 +45,7 @@ export default defineConfig({
     { name: 'cel', use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } }
   ],
   webServer: {
-    command: `node scripts/copy-pdfjs-assets.mjs && ./node_modules/.bin/next dev --hostname 127.0.0.1 --port ${port}`,
+    command: `node scripts/copy-pdfjs-assets.mjs && ./node_modules/.bin/next ${built ? 'start' : 'dev'} --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/login`,
     timeout: 180_000,
     reuseExistingServer: false,
@@ -52,7 +55,8 @@ export default defineConfig({
       DATABASE_URL: usageDatabaseUrl(),
       AUTH_SECRET: 'local-usage-tests-only',
       // Already ignored by git and listed in tsconfig.json.
-      NEXT_DIST_DIR: '.next-e2e',
+      NEXT_DIST_DIR: built || '.next-e2e',
+      AUTH_TRUST_HOST: 'true',
       NEXT_TELEMETRY_DISABLED: '1',
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(guard)}`.trim()
     }

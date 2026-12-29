@@ -115,6 +115,7 @@ notify({ message: 'Empresa movida.', onUndo: desfazer });
 ```
 
 - Desfazer no lugar de confirmar. Folha de confirmação só para o que não volta.
+- Janela grande com conteúdo que rola (a ficha): reserve `<div data-toast-slot />` abaixo do conteúdo; o aviso entra ali e não cobre botões.
 - Movimento: `springs.ui` (`components/motion-primitives.tsx`), sem quique e interrompível. O `MotionConfig` do app já respeita movimento reduzido. Animação em CSS usa `transition`, não `@keyframes`, e precisa de versão com `prefers-reduced-motion`.
 - O toque responde ao pressionar (regra global em `:active`); não precisa repetir por componente.
 
@@ -147,6 +148,6 @@ Nenhum botão flutua sobre a tela: o Darwin abre pelo ícone junto da busca (com
 ou pela própria busca. O modelo em 3D aparece só em `/agentes`.
 Componente usado em telas convertidas e não convertidas pode usar os nomes novos: dentro do escopo antigo eles valem preto.
 
-Fora da estrutura (entrada, cadastro, convite, primeira configuração) o `data-theme-legacy` está no próprio `<main>`: retire o atributo ao converter. A conversa do Darwin (`agent-chat.tsx`) também o tem.
+Entrada, cadastro, convite e primeira configuração já seguem o tema, sempre nas cores do produto: o `<main>` delas leva `data-default-brand`.
 
 Quando a última tela for convertida: apague `convertedScreens`, `followsTheme`, o seletor `[data-theme-legacy]` e o bloco "Old names" do CSS.

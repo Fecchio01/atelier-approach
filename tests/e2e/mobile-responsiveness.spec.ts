@@ -191,7 +191,6 @@ test('keeps goals and reports usable without page overflow on phones', async ({ 
     await expect(weeklyTab).toBeVisible();
     await expect(monthlyTab).toBeVisible();
     const weeklyTarget = weeklyPanel.getByLabel('Meta para abordagens', { exact: true });
-    await weeklyPanel.getByRole('button', { name: 'Editar meta para abordagens' }).click();
     await expect(weeklyTarget).toBeVisible();
     await expect(weeklyPanel.getByRole('button', { name: 'Salvar metas' })).toBeVisible();
     await expectNoViewportOverflow(page);
@@ -214,7 +213,6 @@ test('keeps goals and reports usable without page overflow on phones', async ({ 
     await monthlyTab.click();
     await expect(monthlyPanel.getByLabel('Dia de início do ciclo mensal')).toBeVisible();
     const monthlyTarget = monthlyPanel.getByLabel('Meta para abordagens', { exact: true });
-    await monthlyPanel.getByRole('button', { name: 'Editar meta para abordagens' }).click();
     await expect(monthlyTarget).toBeVisible();
     await expectNoViewportOverflow(page);
 

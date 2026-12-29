@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
     crmTask: { findMany: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     followUp: { findMany: vi.fn() },
     memberProfile: { findMany: vi.fn(), findUnique: vi.fn() },
-    lead: { findUnique: vi.fn() },
+    lead: { findUnique: vi.fn(), findMany: vi.fn() },
     activity: { create: vi.fn() },
     $transaction: vi.fn()
   }
@@ -49,6 +49,7 @@ describe('shared CRM task routes', () => {
 
   test('lists shared tasks together with pending follow-ups and public member choices', async () => {
     mocks.prisma.crmTask.findMany.mockResolvedValue([{ ...task, lead: { id: 'lead-1', name: 'Oficina Central' } }]);
+    mocks.prisma.lead.findMany.mockResolvedValue([]);
     mocks.prisma.followUp.findMany.mockResolvedValue([{
       id: 'follow-1', leadId: 'lead-2', dueDate: new Date('2026-10-23T11:00:00.000Z'), ownerId: 'member-2',
       note: 'Retornar ligação', state: 'PENDING', returnStage: 'QUALIFIED',

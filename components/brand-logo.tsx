@@ -6,7 +6,7 @@ export function BrandLogo({ className = 'w-[150px]', priority = false }: { class
         margin trims the empty bands of the artwork. */}
     <Image
       src="/brand/arvello_approach_com_nome_transparente.png"
-      alt="Arvello"
+      alt="Arvello Approach"
       width={1600}
       height={600}
       priority={priority}
@@ -15,7 +15,7 @@ export function BrandLogo({ className = 'w-[150px]', priority = false }: { class
     />
     <Image
       src="/brand/arvello_approach_com_nome_escuro.png"
-      alt="Arvello"
+      alt="Arvello Approach"
       width={1600}
       height={600}
       priority={priority}

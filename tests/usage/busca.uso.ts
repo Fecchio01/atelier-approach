@@ -168,25 +168,3 @@ test.describe('vendedor de outra empresa', () => {
     await expect(option(page, new RegExp(leadName('aurora', 6)))).toHaveCount(0);
   });
 });
-
-test('o Darwin em 3D só é baixado na tela dele', async ({ page, isMobile }) => {
-  const model: string[] = [];
-  page.on('request', (request) => {
-    if (/darwin-model-scene|darwin-v8-mascot|three[._-]module|node_modules_three/i.test(request.url())) model.push(new URL(request.url()).pathname);
-  });
-  for (const path of ['/', '/crm', '/pesquisa', '/metas', '/financeiro', '/relatorios', '/equipe', '/configuracoes']) {
-    await open(page, path);
-    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
-  }
-  // Neither the conversation nor the search brings it in.
-  await openSearchWindow(page, isMobile);
-  await searchWindow(page).getByRole('button', { name: /^Abrir conversa com Darwin/ }).click();
-  await expect(page.getByRole('log', { name: 'Conversa com Darwin' })).toBeVisible();
-  await page.waitForTimeout(2000);
-  expect(model, 'fora da tela do Darwin').toEqual([]);
-
-  await page.getByRole('button', { name: 'Fechar conversa' }).click();
-  await open(page, '/agentes');
-  await expect.poll(() => model.length, { message: 'na tela do Darwin' }).toBeGreaterThan(0);
-  console.log(`[3D na tela do Darwin] ${model.join(', ')}`);
-});

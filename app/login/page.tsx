@@ -6,6 +6,7 @@ import { ChartLineUpIcon, MagnifyingGlassIcon, SquaresFourIcon } from '@phosphor
 import { signIn } from '@/lib/auth';
 import { BrandLogo } from '@/components/brand-logo';
 import { LoginSubmitButton } from '@/components/login-submit-button';
+import { Field } from '@/components/ui';
 
 const steps = [
   { icon: MagnifyingGlassIcon, title: 'Encontre', description: 'Pesquise empresas por região e nicho.' },
@@ -30,58 +31,49 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     }
   }
 
-  return <main data-theme-legacy className="grid min-h-dvh bg-[#080c0e] text-white lg:grid-cols-[minmax(0,1.08fr)_minmax(390px,0.92fr)]">
-    <section className="relative isolate hidden overflow-hidden border-r border-white/10 px-[clamp(3rem,6vw,7rem)] pb-12 pt-12 lg:flex lg:flex-col">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-80" style={{ background: 'radial-gradient(circle at 12% 12%, rgba(167,216,26,.16), transparent 30%), linear-gradient(120deg, transparent 65%, rgba(167,216,26,.045) 65.1%, transparent 65.3%), repeating-linear-gradient(0deg, transparent 0, transparent 54px, rgba(255,255,255,.035) 55px)' }} />
-      <div className="flex flex-col items-start gap-2">
+  const error = params.error === 'credentials' ? 'E-mail ou senha não conferem. Tente novamente.'
+    : params.error === 'blocked' ? 'Muitas tentativas de entrada. Aguarde 15 minutos e tente de novo.'
+    : null;
+
+  return <main data-default-brand className="grid min-h-dvh bg-canvas text-ink lg:grid-cols-2">
+    <section className="flex flex-col px-5 pt-6 sm:px-10 lg:bg-surface-1 lg:p-16">
+      <div className="mx-auto w-full max-w-[26rem] lg:flex lg:flex-1 lg:flex-col">
         <BrandLogo className="w-[150px]" priority />
-      </div>
-
-      <div className="mt-16 max-w-xl lg:my-auto lg:py-14">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[var(--atelier-green)]">Pesquisa · Funil · Resultados</p>
-        <h1 className="mt-6 max-w-[12ch] text-balance text-[clamp(3.2rem,5.8vw,6.6rem)] font-semibold leading-[0.98] tracking-[-0.075em]">Seu próximo negócio começa aqui.</h1>
-        <p className="mt-7 max-w-[48ch] text-base leading-7 text-white/60">Da primeira pesquisa ao fechamento, acompanhe cada oportunidade com clareza.</p>
-      </div>
-
-      <div className="mt-12 grid max-w-2xl gap-3 sm:grid-cols-3 lg:mt-0">
-        {steps.map((step, index) => <div key={step.title} className="border-t border-white/15 pt-4"><div className="flex items-center gap-2 text-[var(--atelier-green)]"><step.icon size={18} weight="duotone" /><span className="text-[10px] font-semibold tabular-nums tracking-[0.2em]">0{index + 1}</span></div><h2 className="mt-3 text-sm font-semibold">{step.title}</h2><p className="mt-1 text-xs leading-5 text-white/45">{step.description}</p></div>)}
+        <div className="mt-6 lg:my-auto lg:py-12">
+          <p className="text-caption font-semibold text-brand-ink">Pesquisa · Funil · Resultados</p>
+          <h1 className="mt-2 text-title font-bold lg:max-w-[12ch] lg:text-[3.25rem] lg:leading-[1.08] lg:tracking-[normal]">Seu próximo negócio começa aqui.</h1>
+          <p className="mt-2 text-body text-ink-3 lg:mt-4 lg:text-headline lg:font-normal">Da primeira pesquisa ao fechamento, acompanhe cada oportunidade com clareza.</p>
+        </div>
+        <ul className="mt-4 grid grid-cols-3 gap-2 lg:mt-0 lg:grid-cols-1 lg:gap-4">
+          {steps.map((step) => <li key={step.title} className="flex min-w-0 flex-col items-center gap-1 rounded-control bg-surface-1 px-1 py-2 text-center lg:flex-row lg:items-start lg:gap-3 lg:bg-transparent lg:p-0 lg:text-left">
+            <step.icon size={20} weight="duotone" aria-hidden="true" className="shrink-0 text-brand-ink" />
+            <div>
+              <h2 className="text-caption font-semibold lg:text-body">{step.title}</h2>
+              <p className="hidden text-body text-ink-3 lg:block">{step.description}</p>
+            </div>
+          </li>)}
+        </ul>
       </div>
     </section>
 
-    <section className="relative flex min-h-dvh items-start justify-center overflow-hidden px-5 py-8 sm:items-center sm:px-10 sm:py-12 lg:min-h-0 lg:px-[clamp(2.5rem,6vw,7rem)]" aria-labelledby="login-title">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_0%,rgba(167,216,26,.1),transparent_45%)] lg:hidden" />
-      <div className="relative w-full max-w-[440px]">
-        <div className="mb-6 flex items-center lg:hidden"><BrandLogo className="w-[150px]" priority /></div>
+    <section className="flex items-start justify-center px-5 py-6 sm:px-10 lg:items-center lg:py-16" aria-labelledby="login-title">
+      <div className="w-full max-w-[26rem]">
+        <div className="rounded-sheet bg-surface-1 p-5 shadow-raised sm:p-8 lg:bg-transparent lg:p-0 lg:shadow-none">
+          <p className="text-caption font-semibold text-brand-ink">Bem-vindo de volta</p>
+          <h2 id="login-title" className="mt-1 text-title font-bold lg:text-largetitle">Entrar na plataforma</h2>
+          <p className="mt-2 text-body text-ink-3">Use seu e-mail e sua senha para continuar de onde parou.</p>
 
-        <div className="mb-6 lg:hidden">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[var(--atelier-green)]">Pesquisa · Funil · Resultados</p>
-          <h1 className="mt-3 max-w-[15ch] text-balance text-[clamp(1.85rem,8vw,2.35rem)] font-semibold leading-[1.04] tracking-[-0.065em]">Seu próximo negócio começa aqui.</h1>
-          <p className="mt-2 max-w-[42ch] text-sm leading-5 text-white/55">Da primeira pesquisa ao fechamento, acompanhe cada oportunidade com clareza.</p>
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {steps.map((step) => <div key={step.title} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.025] px-2 py-2.5">
-              <step.icon size={17} weight="duotone" className="text-[var(--atelier-green)]" />
-              <h2 className="mt-1.5 truncate text-[11px] font-semibold text-white/85">{step.title}</h2>
-            </div>)}
-          </div>
-        </div>
+          {error && <p role="alert" className="mt-5 rounded-control bg-danger/10 px-4 py-3 text-body text-danger">{error}</p>}
+          {params.password === 'updated' && <p role="status" className="mt-5 rounded-control bg-brand-soft px-4 py-3 text-body text-brand-ink">Senha atualizada. Entre com a nova senha.</p>}
 
-        <div className="rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:p-7 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-          <div className="mb-5 flex items-center gap-2 text-xs font-medium text-white/55 lg:mb-10"><span className="size-2 rounded-full bg-[var(--atelier-green)] shadow-[0_0_18px_rgba(167,216,26,.55)]" /> Acesso à plataforma</div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--atelier-green)]">Bem-vindo de volta</p>
-          <h2 id="login-title" className="mt-3 text-[clamp(1.75rem,7vw,2.2rem)] font-semibold tracking-[-0.055em] lg:text-5xl">Entrar na plataforma</h2>
-          <p className="mt-3 max-w-[37ch] text-sm leading-5 text-white/55 lg:mt-4 lg:leading-6">Use seu e-mail e sua senha para continuar de onde parou.</p>
-
-          {params.error === 'credentials' && <p role="alert" className="mt-5 rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-100 lg:mt-7">E-mail ou senha não conferem. Tente novamente.</p>}
-          {params.error === 'blocked' && <p role="alert" className="mt-5 rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-100 lg:mt-7">Muitas tentativas de entrada. Aguarde 15 minutos e tente de novo.</p>}
-          {params.password === 'updated' && <p role="status" className="mt-5 rounded-xl border border-[var(--atelier-green)]/25 bg-[var(--atelier-green)]/10 px-4 py-3 text-sm text-[var(--atelier-green)] lg:mt-7">Senha atualizada. Entre com a nova senha.</p>}
-
-          <form action={authenticate} className="mt-6 space-y-4 lg:mt-9 lg:space-y-5">
-            <label className="block text-sm font-medium" htmlFor="email">E-mail<input className="mt-2 block min-h-[52px] w-full rounded-xl border border-white/15 bg-[var(--atelier-surface-raised)] px-4 text-base text-white outline-none placeholder:text-white/25 focus:border-[var(--atelier-green)] lg:min-h-12 lg:text-sm" id="email" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com" required /></label>
-            <label className="block text-sm font-medium" htmlFor="password">Senha<input className="mt-2 block min-h-[52px] w-full rounded-xl border border-white/15 bg-[var(--atelier-surface-raised)] px-4 text-base text-white outline-none placeholder:text-white/25 focus:border-[var(--atelier-green)] lg:min-h-12 lg:text-sm" id="password" name="password" type="password" autoComplete="current-password" placeholder="Sua senha" required /></label>
+          <form action={authenticate} className="mt-6 space-y-4">
+            <Field label="E-mail" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com" required />
+            {/* The password recovery link sits below this field. */}
+            <Field label="Senha" name="password" type="password" autoComplete="current-password" placeholder="Sua senha" required />
             <LoginSubmitButton />
           </form>
-          <p className="mt-4 text-center text-sm text-white/55">Ainda não tem conta? <Link className="font-semibold text-[var(--atelier-green)]" href="/cadastro">Criar minha empresa</Link></p>
-          <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-5 text-white/40 lg:mt-8 lg:pt-6">Seu perfil e a troca de senha ficam disponíveis dentro da plataforma.</p>
+          <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1 text-body text-ink-3">Ainda não tem conta? <Link className="inline-flex min-h-tap items-center px-1 font-semibold text-brand-ink" href="/cadastro">Criar minha empresa</Link></p>
+          <p className="mt-2 border-t border-line pt-4 text-caption text-ink-3">Seu perfil e a troca de senha ficam disponíveis dentro da plataforma.</p>
         </div>
       </div>
     </section>

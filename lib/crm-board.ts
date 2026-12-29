@@ -2,8 +2,19 @@ import type { Prisma } from '@prisma/client';
 
 import { cardNextAction } from './crm-card';
 import { prisma } from './db';
+import { isDiscardReason, type Discard } from './discard-reasons';
 
-export function getCrmBoardLeads(database: Prisma.TransactionClient | typeof prisma = prisma) {
+/** The reason of each company still in the trash, from its latest discard. */
+async function trashReasons(database: Prisma.TransactionClient | typeof prisma, ids: string[]) {
+  const lines = ids.length ? await database.activity.findMany({
+    where: { type: 'DISCARDED', leadId: { in: ids } },
+    orderBy: { createdAt: 'desc' }, distinct: ['leadId'],
+    select: { leadId: true, discardReason: true, discardNote: true }
+  }) : [];
+  return new Map(lines.map((line) => [line.leadId, isDiscardReason(line.discardReason) ? { reason: line.discardReason, note: line.discardNote } satisfies Discard : null]));
+}
+
+export async function getCrmBoardLeads(database: Prisma.TransactionClient | typeof prisma = prisma) {
   return database.lead.findMany({
     select: {
       id: true,
@@ -43,15 +54,19 @@ export function getCrmBoardLeads(database: Prisma.TransactionClient | typeof pri
       }
     },
     orderBy: { id: 'desc' }
-  }).then((leads) => leads.map((lead) => {
-    const nextAction = cardNextAction(lead);
-    return {
-      ...lead,
-      followUpOriginStage: lead.followUps[0]?.returnStage ?? null,
-      nextAction,
-      nextActionAt: nextAction?.at ?? null,
-      // A closed sale is worth what was sold; until then, what the latest proposal asks.
-      cardValue: lead.stage === 'WON' ? { saleValue: lead.saleValue, mrr: lead.mrr } : lead.proposals?.[0]?.versions[0] ?? null
-    };
-  }));
+  }).then(async (leads) => {
+    const reasons = await trashReasons(database, leads.filter((lead) => lead.stage === 'DISCARDED').map((lead) => lead.id));
+    return leads.map((lead) => {
+      const nextAction = cardNextAction(lead);
+      return {
+        ...lead,
+        discard: reasons.get(lead.id) ?? null,
+        followUpOriginStage: lead.followUps[0]?.returnStage ?? null,
+        nextAction,
+        nextActionAt: nextAction?.at ?? null,
+        // A closed sale is worth what was sold; until then, what the latest proposal asks.
+        cardValue: lead.stage === 'WON' ? { saleValue: lead.saleValue, mrr: lead.mrr } : lead.proposals?.[0]?.versions[0] ?? null
+      };
+    });
+  });
 }

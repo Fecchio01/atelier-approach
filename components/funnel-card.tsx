@@ -7,6 +7,8 @@ import { daysInStage, daysInStageLabel, formatCardValue } from '@/lib/crm-card';
 import { displayCompanyName } from '@/lib/display-name';
 import { normalizeFunnelStage, stageLabels, type FunnelStage } from '@/lib/funnel';
 import { planMove } from '@/lib/crm-move';
+import { dateTimeLabel } from '@/lib/contact-outcome';
+import { discardReasonText } from '@/lib/discard-reasons';
 import { Menu, type MenuItem } from './ui/menu';
 import type { CrmLead } from './kanban-board';
 
@@ -59,9 +61,10 @@ export const FunnelCard = memo(function FunnelCard({ lead, ownerName, now, pendi
       <span className="block min-h-6 break-words pr-8 text-body font-semibold leading-snug text-ink">{name}</span>
       <span id={`lead-${lead.id}-facts`} className="mt-1 grid gap-1 text-caption text-ink-3">
         {pending ? <span role="status" className="font-semibold text-brand-ink">Salvando etapa…</span> : null}
+        {stage === 'DISCARDED' && lead.discard ? <span className="break-words font-medium text-ink-2">Motivo: {discardReasonText(lead.discard)}</span> : null}
         {stage === 'FOLLOW_UP' && origin ? <span>Veio de {stageLabels[normalizeFunnelStage(origin)]}</span> : null}
         {action
-          ? <span className={`break-words font-medium ${late ? 'text-danger' : 'text-ink-2'}`}>{action.label}<span suppressHydrationWarning className="block">{date.format(new Date(action.at))}{late ? ' · atrasada' : ''}</span></span>
+          ? <span className={`break-words font-medium ${late ? 'text-danger' : 'text-ink-2'}`}>{action.label}<span suppressHydrationWarning className="block">{action.label === 'Reunião' ? dateTimeLabel(new Date(action.at)) : date.format(new Date(action.at))}{late ? ' · atrasada' : ''}</span></span>
           : <span className="text-ink-4">Sem próxima ação</span>}
         {value || ownerName ? <span className="flex flex-wrap gap-x-2">
           {value ? <span className="font-semibold tabular-nums text-ink">{value}</span> : null}

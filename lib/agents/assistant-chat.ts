@@ -589,19 +589,18 @@ function buildLocalReply(message: string, input: {
 }) {
   const lowerMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const now = new Date();
-  const today = getSaoPauloDateKey(now);
   const currentHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(now));
   const state = !input.researchAvailable
-    ? `Não consegui consultar o status da pesquisa de hoje (${today}); tente novamente em instantes.`
+    ? `Não consegui consultar o andamento da pesquisa de hoje; tente novamente em instantes.`
     : input.research
-    ? `A pesquisa de hoje (${today}) está ${researchStatusLabel(input.research.status)} e registrou ${plural(input.research.candidateCount, 'candidata', 'candidatas')}.`
+    ? `A pesquisa de hoje está ${researchStatusLabel(input.research.status)} e trouxe ${plural(input.research.candidateCount, 'empresa', 'empresas')}.`
     : input.automation?.paused
       ? 'A automação de pesquisa está pausada para a equipe.'
       : input.automation?.enabled === false
         ? 'A pesquisa automática está desativada nas configurações da equipe.'
         : input.automation && currentHour < Number(input.automation.scheduledTime.slice(0, 2))
           ? `A pesquisa de hoje ainda não começou; está programada para ${input.automation.scheduledTime} (Brasília).`
-          : `Não há uma campanha da pesquisa autônoma registrada para hoje (${today}); a execução pode não ter iniciado.`;
+          : `A pesquisa de hoje ainda não aparece aqui; pode não ter começado.`;
   const weekly = input.weekly;
   const lead = input.lead;
   if (lead) {
@@ -627,14 +626,14 @@ function buildLocalReply(message: string, input: {
     return 'Para analisar uma empresa específica, abra o chat pelo card dela no funil ou na fila de próximas ações. Assim consulto o cadastro certo sem adivinhar qual empresa você quis dizer.';
   }
   const report = input.reportAvailable && weekly
-    ? `No relatório semanal: ${weekly.approaches} abordagens, ${weekly.wins} vendas e conversão de ${weekly.conversionPercent ?? 'não informada'}%; ${weekly.followUpsPending} follow-ups pendentes, ${weekly.followUpsCompleted} concluídos e ${weekly.followUpsOverdue} atrasados.`
+    ? `Nesta semana: ${plural(weekly.approaches, 'abordagem', 'abordagens')}, ${plural(weekly.wins, 'venda', 'vendas')}${weekly.conversionPercent == null ? '' : ` e conversão de ${weekly.conversionPercent}%`}. Retornos: ${plural(weekly.followUpsPending, 'pendente', 'pendentes')}, ${plural(weekly.followUpsCompleted, 'concluído', 'concluídos')} e ${plural(weekly.followUpsOverdue, 'atrasado', 'atrasados')}.`
     : 'Não consegui consultar o relatório semanal agora; não vou estimar os números.';
   const alerts = weekly?.recommendations.length
     ? `Pontos de atenção registrados: ${weekly.recommendations.map(({ message }) => message).join(' ')} `
     : '';
   if (/pesquis|rodou|execu[cç][aã]o/.test(lowerMessage)) {
     const candidates = input.research?.candidates.length
-      ? ` Algumas candidatas: ${input.research.candidates.slice(0, 4).map((candidate) => `${candidate.name}${candidate.identityReviewNeeded ? ' (identidade pendente de revisão)' : ''}`).join('; ')}.`
+      ? ` Algumas delas: ${input.research.candidates.slice(0, 4).map((candidate) => `${candidate.name}${candidate.identityReviewNeeded ? ' (identidade pendente de revisão)' : ''}`).join('; ')}.`
       : '';
     return `${state}${candidates} ${input.research?.status === 'FAILED' ? 'A execução precisa ser verificada; não vou tratar a falha como pesquisa concluída.' : ''}`.trim();
   }

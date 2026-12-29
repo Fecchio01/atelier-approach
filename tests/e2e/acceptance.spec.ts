@@ -50,11 +50,11 @@ test('accumulates, deduplicates and reorders progressive search batches', async 
   await page.goto('/pesquisa');
   await page.getByLabel('Região / estado').selectOption('São Paulo, SP');
   await page.getByRole('button', { name: 'Pesquisar' }).click();
-  await expect(page.getByText('1 prospect novo, em ordem de prioridade.')).toBeVisible();
+  await expect(page.getByText('1 empresa nova, em ordem de prioridade.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Carregar mais empresas' }).click();
   await expect(page.getByRole('button', { name: 'Buscando mais empresas…' })).toBeVisible();
-  await expect(page.getByText('2 prospects novos, em ordem de prioridade.')).toBeVisible();
+  await expect(page.getByText('2 empresas novas, em ordem de prioridade.')).toBeVisible();
 
   expect(continuationUrl).toContain('searchId=batch%20%2F%201%3F');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Segunda empresa', 'Primeira empresa atualizada']);
@@ -121,7 +121,7 @@ test('ignores a delayed continuation after a newer search starts', async ({ page
   await continuationFinished;
   await expect(page.getByText('Empresa atrasada')).not.toBeVisible();
   await expect(page.getByText('Empresa da busca nova')).toBeVisible();
-  await expect(page.getByText('1 prospect novo, em ordem de prioridade.')).toBeVisible();
+  await expect(page.getByText('1 empresa nova, em ordem de prioridade.')).toBeVisible();
 });
 
 test('asks for a new search when the progressive search session expires', async ({ page }) => {
@@ -162,7 +162,7 @@ test('communicates an unavailable OpenStreetMap search accessibly', async ({ pag
   await page.getByRole('button', { name: 'Pesquisar' }).click();
 
   await expect(page.locator('p[role="alert"]')).toHaveText('A pesquisa está indisponível no momento. Tente novamente em alguns instantes.');
-  await expect(page.getByText('Nenhum novo prospect encontrado para esta busca.')).not.toBeVisible();
+  await expect(page.getByText('Nenhuma empresa nova nesta busca')).not.toBeVisible();
 });
 
 test('renders missing external contact data and helpful empty-search guidance', async ({ page }) => {

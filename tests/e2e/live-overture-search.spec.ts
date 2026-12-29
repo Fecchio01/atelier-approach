@@ -68,7 +68,7 @@ test('mobile search shows Overture places and searches Maps by business/address 
   expect(next.businesses.length).toBeGreaterThanOrEqual(5);
   const firstIds = new Set(first.businesses.map((business: { osmId: string }) => business.osmId));
   expect(next.businesses.every((business: { osmId: string; source: string }) => business.source === 'Overture' && !firstIds.has(business.osmId))).toBe(true);
-  await expect(page.getByText(`${first.businesses.length + next.businesses.length} prospects novos, em ordem de prioridade.`)).toBeVisible();
+  await expect(page.getByText(`${first.businesses.length + next.businesses.length} empresas novas, em ordem de prioridade.`)).toBeVisible();
 
   await page.getByLabel('Região / estado').selectOption('Rio de Janeiro, RJ');
   const stateResponsePromise = page.waitForResponse((response) => response.url().includes('/api/search?') && new URL(response.url()).searchParams.get('region') === 'Rio de Janeiro, RJ', { timeout: 100_000 });

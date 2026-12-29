@@ -21,6 +21,8 @@ import { useCardDrag } from './use-card-drag';
 import { Button, fieldClass } from './ui';
 import { Menu, type MenuItem } from './ui/menu';
 import { useToast } from './ui/toast';
+import { DiscardReasonSheet } from './discard-reason-sheet';
+import type { Discard } from '@/lib/discard-reasons';
 
 export type CrmLead = {
   id: string;
@@ -46,7 +48,8 @@ export type CrmLead = {
   saleValue: string | null;
   mrr: string | null;
   wonAt?: string | null;
-  activities: { id: string; type: string; actorId: string; actorName?: string | null; note: string; channel: string | null; createdAt: string; origin?: 'HUMAN' | 'AGENT' | 'SYSTEM' }[];
+  discard?: Discard | null;
+  activities: { id: string; type: string; actorId: string; actorName?: string | null; discardReason?: string | null; discardNote?: string | null; note: string; channel: string | null; createdAt: string; origin?: 'HUMAN' | 'AGENT' | 'SYSTEM' }[];
   followUps: { id: string; dueDate: string; state: string; returnStage?: LeadStage | null }[];
   detailsLoaded?: boolean;
   nextAction?: { label: string; at: string; ownerId: string | null; done?: boolean } | null;
@@ -105,11 +108,15 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
   const [activeView, setActiveView] = useState<View>('FUNNEL');
   const [clientNotice, setClientNotice] = useState('');
   const [moveError, setMoveError] = useState('');
+  /** A discard waiting for its reason; `from` is the company as the card window knows it. */
+  const [discarding, setDiscarding] = useState<{ lead: CrmLead; fromWindow: boolean } | null>(null);
   const [confirmingTrash, setConfirmingTrash] = useState(false);
   const [emptyTrashBusy, setEmptyTrashBusy] = useState(false);
   const [emptyTrashError, setEmptyTrashError] = useState<string | null>(null);
   const [emptyTrashNotice, setEmptyTrashNotice] = useState<string | null>(null);
   const focusAfterMove = useRef<string | null>(null);
+  // Kept mounted once used, so that closing it hands the focus back.
+  const askedReason = useRef(false);
   const errorBox = useRef<HTMLDivElement>(null);
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
   const pageWasSuspended = useRef(false);
@@ -256,27 +263,36 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     router.refresh();
   }
 
-  async function move(id: string, target: FunnelStage) {
-    const lead = latest.current.currentLeads.find((item) => item.id === id);
-    if (!lead || latest.current.pendingStageIds.includes(id)) return;
+  /**
+   * `from` is given by the company window, which then shows what went wrong itself. A discard first asks
+   * for its reason.
+   */
+  async function move(id: string, target: FunnelStage, from?: CrmLead, discard?: Discard): Promise<string | null> {
+    const lead = from ?? latest.current.currentLeads.find((item) => item.id === id);
+    if (!lead || latest.current.pendingStageIds.includes(id)) return null;
     const plan = planMove(lead.stage, target);
-    if (plan === 'none') return;
+    if (plan === 'none') return null;
     setMoveError('');
-    if (plan !== 'move') {
+    if (!from && plan !== 'move') {
       // The card stays where it is until the person saves; closing the company card gives it back.
       setIntent(plan === 'sale' ? 'SALE' : 'MEETING');
       setSelectedLeadId(id);
-      return;
+      return null;
+    }
+    if (target === 'DISCARDED' && !discard) {
+      askedReason.current = true;
+      setDiscarding({ lead, fromWindow: Boolean(from) });
+      return null;
     }
     const name = displayCompanyName(lead.name);
-    focusAfterMove.current = id;
+    if (!from) focusAfterMove.current = id;
     override(id, { stage: target, stageEnteredAt: new Date().toISOString() });
     setPending(id, true);
-    const result = await send(`/api/leads/${encodeURIComponent(id)}`, 'PATCH', { stage: target, expectedStage: lead.stage, expectedStageEnteredAt: lead.stageEnteredAt }, name);
+    const result = await send(`/api/leads/${encodeURIComponent(id)}`, 'PATCH', { stage: target, expectedStage: lead.stage, expectedStageEnteredAt: lead.stageEnteredAt, ...(discard ? { discardReason: discard.reason, ...(discard.note ? { discardNote: discard.note } : {}) } : {}) }, name);
     setPending(id, false);
     if (typeof result === 'string') {
       override(id, null);
-      setMoveError(`${result} O cartão voltou.`);
+      if (!from) setMoveError(`${result} O cartão voltou.`);
     } else {
       override(id, { stage: result.lead.stage, stageEnteredAt: result.lead.stageEnteredAt });
       const token = result.undo;
@@ -286,6 +302,16 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
       });
     }
     router.refresh();
+    return typeof result === 'string' ? result : null;
+  }
+
+  async function chooseReason(discard: Discard) {
+    const pending = discarding!;
+    setDiscarding(null);
+    // Concluded in one tap: the company window goes away with the company.
+    if (pending.fromWindow) setSelectedLeadId(null);
+    const problem = await move(pending.lead.id, 'DISCARDED', pending.fromWindow ? pending.lead : undefined, discard);
+    if (problem && pending.fromWindow) setMoveError(`${problem} O cartão voltou.`);
   }
 
   // The explanation may be out of sight when the card was far down the page.
@@ -406,7 +432,7 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     {activeView === 'CLIENTS' ? <div id="crm-clients-panel" role="tabpanel" aria-labelledby="crm-clients-tab">
       <ActiveClients clients={activeClients} expected={expectedClients} onOpen={openLead} />
     </div> : activeView === 'ACTIONS' ? <div id="crm-actions-panel" role="tabpanel" aria-labelledby="crm-actions-tab">
-      <CrmActionQueue leads={leads.map(({ id, name }) => ({ id, name }))} members={members} currentMemberId={currentMemberId} onOpenLead={openLead} />
+      <CrmActionQueue leads={leads.map(({ id, name }) => ({ id, name }))} revision={leads.map(({ version, nextAction }) => `${version}:${nextAction?.at}:${nextAction?.label}`).join()} members={members} currentMemberId={currentMemberId} onOpenLead={openLead} />
     </div> : <div id="crm-funnel-panel" role="tabpanel" aria-labelledby="crm-funnel-tab" className="space-y-3">
     <div className="flex items-center gap-2">
       <input
@@ -456,12 +482,10 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
       {confirmingTrash ? <EmptyTrashConfirmation count={trashedLeads.length} busy={emptyTrashBusy} error={emptyTrashError} onCancel={() => setConfirmingTrash(false)} onConfirm={() => void emptyTrash()} /> : null}
     </div>
     </div>}
-    {draggingId ? <div data-drop-bar className="material-sheet fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-50 mx-auto grid max-w-md grid-cols-3 gap-2 rounded-card p-2 shadow-float md:bottom-4">
+    {draggingId ? <div data-drop-bar className="material-sheet fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-[55] mx-auto grid max-w-md grid-cols-3 gap-2 rounded-card p-2 shadow-float md:bottom-4">
       {dropBar.map(({ stage, label }) => <div key={stage} data-drop-stage={stage} className={`grid min-h-14 place-items-center rounded-control border border-dashed border-line px-2 text-center text-body font-semibold data-[over=true]:border-brand-ink data-[over=true]:bg-brand-soft ${stage === 'DISCARDED' ? 'text-danger' : 'text-ink'}`}>{label}</div>)}
     </div> : null}
     <p role="status" aria-live="assertive" className="sr-only">{draggingId ? `Arrastando ${draggingName}. Solte em uma etapa; a tecla Esc cancela.` : ''}</p>
-    {/* The company card is not converted yet: it keeps the black scope, readable in either theme. */}
-    <div data-theme-legacy className="contents">
     <AnimatePresence>{selectedLead ? <LeadDetailModal key={selectedLead.id} lead={{ ...selectedLead, followUpOriginStage: selectedFollowUpOrigin }} intent={intent} services={services} followUpDelayDays={followUpDelayDays} onClose={() => setSelectedLeadId(null)} onDeleted={(id) => {
       setRemovedIds((previous) => [...previous, id]);
       setSelectedLeadId(null);
@@ -469,18 +493,19 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     }} onStagePending={(stage) => {
       override(selectedLead.id, stage ? { stage } : null);
       setPending(selectedLead.id, Boolean(stage));
-    }} onUpdated={(updatedStage) => {
+    }} onMove={(stage, from) => move(from.id, stage, from)} onUpdated={(updatedStage) => {
       setPending(selectedLead.id, false);
       if (!updatedStage) return;
       const stageChanged = normalizeFunnelStage(updatedStage) !== normalizeFunnelStage(selectedLead.stage);
       if (stageChanged) {
         setClientNotice(updatedStage === 'WON' ? `${displayCompanyName(selectedLead.name)} agora está em Clientes ativos.` : '');
         override(selectedLead.id, { stage: updatedStage });
-        setSelectedLeadId(null);
+        // A sale or a move that opened the window is done; otherwise the person stays on the company.
+        if (updatedStage === 'WON' || intent) setSelectedLeadId(null);
       }
       router.refresh();
     }} members={members} currentMemberId={currentMemberId} canDelete={canDelete} /> : null}</AnimatePresence>
-    </div>
+    {askedReason.current ? <DiscardReasonSheet name={discarding ? displayCompanyName(discarding.lead.name) : null} onClose={() => setDiscarding(null)} onChoose={(discard) => void chooseReason(discard)} /> : null}
   </div>;
 }
 

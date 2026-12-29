@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { ArrowCounterClockwiseIcon, WarningCircleIcon } from '@phosphor-icons/react';
 
-import { Button } from '@/components/ui';
+import { Button, buttonClass } from '@/components/ui';
 
 export default function AppError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
@@ -14,6 +14,11 @@ export default function AppError({ reset }: { error: Error & { digest?: string }
     <WarningCircleIcon size={32} aria-hidden="true" className="text-warning" />
     <h1 className="mt-4 text-title font-semibold text-ink">Não foi possível carregar esta página</h1>
     <p className="mt-2 max-w-md text-body text-ink-3">Tente novamente. Se o problema persistir, volte ao painel e abra a seção outra vez.</p>
-    <Button variant="primary" onClick={reset} className="mt-6"><ArrowCounterClockwiseIcon size={17} aria-hidden="true" /> Tentar novamente</Button>
+    <div className="mt-6 flex flex-wrap justify-center gap-2">
+      <Button variant="primary" onClick={reset}><ArrowCounterClockwiseIcon size={17} aria-hidden="true" /> Tentar novamente</Button>
+      {/* A full load clears whatever broke. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a href="/" className={buttonClass('quiet')}>Voltar ao painel</a>
+    </div>
   </section>;
 }

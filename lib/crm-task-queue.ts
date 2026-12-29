@@ -14,7 +14,7 @@ export type CrmTaskCreateInput = {
 };
 
 export type CrmQueueItem = {
-  kind: 'TASK' | 'FOLLOW_UP';
+  kind: 'TASK' | 'FOLLOW_UP' | 'MEETING';
   id: string;
   leadId: string;
   leadName: string;
@@ -92,7 +92,8 @@ function comparePriority(a: CrmTaskPriority, b: CrmTaskPriority): number {
 export function filterAndSortCrmQueue<T extends CrmQueueItem>(items: readonly T[], filters: CrmQueueFilters, now = new Date()): T[] {
   const today = calendarDateKey(now);
   const filtered = items.filter((item) => {
-    if (filters.assigneeId && item.assigneeId !== filters.assigneeId) return false;
+    // A meeting has no owner, so it is everyone's.
+    if (filters.assigneeId && item.kind !== 'MEETING' && item.assigneeId !== filters.assigneeId) return false;
     const dueDate = validDate(item.dueDate);
     if (!dueDate) return false;
     const itemDay = calendarDateKey(dueDate);

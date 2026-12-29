@@ -41,7 +41,7 @@ describe('AppShell brand navigation', () => {
       })
     );
 
-    expect(markup).toContain('alt="Arvello"');
+    expect(markup).toContain('alt="Arvello Approach"');
     expect(markup).toContain('src="/brand/arvello_approach_com_nome_transparente.png"');
     expect(markup).not.toContain('mix-blend-screen');
     // The logo sits on the page itself; only the chat dialog, outside <main>, dims what is behind it.

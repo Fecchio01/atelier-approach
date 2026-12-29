@@ -45,7 +45,6 @@ test('automatically applies PDF goals, closes the review, and persists weekly an
     await page.getByRole('navigation', { name: 'Navegação principal' }).first().getByRole('link', { name: 'Metas' }).click();
     await expect(page).toHaveURL(/\/metas$/);
     const restoredWeeklyPanel = page.locator('#goal-panel-weekly');
-    await restoredWeeklyPanel.getByRole('button', { name: 'Editar meta para abordagens' }).click();
     await expect(restoredWeeklyPanel.getByRole('spinbutton', { name: 'Meta para abordagens' })).toHaveValue('25');
     await restoredWeeklyPanel.getByRole('button', { name: 'Editar Carros' }).click();
     await expect(restoredWeeklyPanel.getByLabel('Meta do indicador 1')).toHaveValue('3');
@@ -105,7 +104,6 @@ test('automatically applies PDF goals, closes the review, and persists weekly an
     await expect(page.getByRole('tab', { name: 'Mensal' })).toHaveAttribute('aria-selected', 'true');
     await expect(monthlyPanelAfterLogin.getByText('Carros', { exact: true })).toBeVisible();
 
-    await monthlyPanel.getByRole('button', { name: 'Editar meta para abordagens' }).click();
     await monthlyPanel.getByLabel('Meta para abordagens').fill('90');
     await monthlyPanel.getByRole('button', { name: 'Salvar metas' }).click();
     await expect(monthlyPanel.getByText('Meta mensal da equipe salva', { exact: false })).toBeVisible();
@@ -121,7 +119,6 @@ test('automatically applies PDF goals, closes the review, and persists weekly an
 
     await page.reload();
     const reloadedWeeklyPanel = page.locator('#goal-panel-weekly');
-    await reloadedWeeklyPanel.getByRole('button', { name: 'Editar meta para abordagens' }).click();
     await expect(reloadedWeeklyPanel.getByRole('spinbutton', { name: 'Meta para abordagens' })).toHaveValue('25');
     await expect(reloadedWeeklyPanel.getByRole('button', { name: 'Voltar ao padrão' })).toHaveCount(0);
   } finally {

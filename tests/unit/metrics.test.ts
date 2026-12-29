@@ -7,6 +7,7 @@ vi.mock('../../lib/member-profile', () => ({ getMemberProfiles: vi.fn(async () =
 // The page refreshes itself through the router, which only exists inside Next.
 vi.mock('../../components/dashboard-shared-sync', () => ({ DashboardSharedSync: () => null }));
 vi.mock('../../lib/daily-reports', () => ({ getDailyReportForDate: vi.fn(async () => null) }));
+vi.mock('../../components/dashboard-actions', () => ({ DashboardActions: () => null }));
 vi.mock('../../components/daily-close-control', () => ({ DailyCloseControl: () => null }));
 vi.mock('../../components/team-goal-progress', () => ({ TeamGoalProgress: () => null }));
 // Every icon renders nothing, whichever ones the dashboard and its charts use.
