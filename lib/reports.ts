@@ -363,7 +363,7 @@ export function buildRecommendations(report: WeeklyMonthlyReport): Recommendatio
     recommendations.push({
       metric: 'conversionRate', direction: 'increase',
       message: 'Nenhum ganho foi registrado no período selecionado.',
-      basis: `0 ganhos para ${plural(report.conversion.approaches, 'abordagem registrada', 'abordagens registradas')} no CRM.`
+      basis: `0 ganhos para ${plural(report.conversion.approaches, 'abordagem registrada', 'abordagens registradas')} no funil.`
     });
   }
   if (report.notes.total === 0) {

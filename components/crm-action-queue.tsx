@@ -278,10 +278,10 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
     setSelectedDayKey(shiftCrmCalendarDayKey(activeDayKey, days));
   };
 
-  return <section aria-label="Ações do CRM" data-testid="crm-action-queue" className="grid min-w-0 gap-4 rounded-2xl border border-white/[0.09] bg-[var(--atelier-surface)] p-4 sm:p-5">
+  return <section aria-label="Ações do funil" data-testid="crm-action-queue" className="grid min-w-0 gap-4 rounded-2xl border border-white/[0.09] bg-[var(--atelier-surface)] p-4 sm:p-5">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
       <div className="min-w-0">
-        <h2 className="text-lg font-semibold tracking-tight text-white">Ações do CRM</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-white">Ações do funil</h2>
         <p className="mt-1 text-sm text-white/50">Tarefas da equipe e follow-ups em uma fila compartilhada.</p>
       </div>
       <button type="button" onClick={() => { if (creating) { setCreating(false); setInitialDueDate(undefined); } else { setCreating(true); setEditingTask(null); setInitialDueDate(undefined); } }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-black hover:brightness-105 active:scale-[0.98]">

@@ -31,7 +31,7 @@ export function analyzeLead(input: LeadModelInput, now = new Date()): LeadAnalys
     !input.website ? 'Site não consta no cadastro.' : null,
     !input.instagram ? 'Instagram não consta no cadastro.' : null,
     !input.address ? 'Endereço não consta no cadastro.' : null,
-    'Nenhum dado foi verificado fora do CRM nesta análise.'
+    'Nenhum dado foi verificado fora do funil nesta análise.'
   ].filter((value): value is string => Boolean(value));
   const availableFields = [input.phone || input.whatsapp, input.website, input.instagram, input.address, input.category].filter(Boolean).length;
   const dueDate = new Date(now.getTime() + 24 * 60 * 60 * 1000);
@@ -42,7 +42,7 @@ export function analyzeLead(input: LeadModelInput, now = new Date()): LeadAnalys
     engine: 'RULES',
     model: null,
     usage: null,
-    summary: `${input.name}: revisar o próximo contato usando os dados já disponíveis no CRM. Esta sugestão não confirma informações externas.`,
+    summary: `${input.name}: revisar o próximo contato usando os dados já disponíveis no funil. Esta sugestão não confirma informações externas.`,
     dataCoverage: Math.round(availableFields / 5 * 100),
     knownFacts,
     unknowns,

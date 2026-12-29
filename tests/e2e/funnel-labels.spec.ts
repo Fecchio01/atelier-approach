@@ -22,7 +22,7 @@ test('shows the Portuguese funnel stage names in the report table', async ({ pag
   await expect(page.getByRole('progressbar', { name: 'Leads em Reunião', exact: true })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Leads em Novo', exact: true })).toHaveCount(0);
   await page.goto('/crm');
-  const columns = page.getByRole('region', { name: 'Funil CRM', exact: true });
+  const columns = page.getByRole('region', { name: 'Funil', exact: true });
   await expect(columns.getByRole('heading')).toHaveText(['Abordado', 'Em conversa', 'Qualificado', 'Proposta enviada', 'Reunião', 'Follow-up']);
   await expect(columns.getByRole('heading', { name: 'Novo', exact: true })).toHaveCount(0);
 });

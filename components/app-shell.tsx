@@ -2,11 +2,15 @@
 
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
-import { CircleNotchIcon, SignOutIcon } from '@phosphor-icons/react';
+import { CircleNotchIcon, MagnifyingGlassIcon, SignOutIcon } from '@phosphor-icons/react';
 import { AppNavigationLink } from './app-navigation-link';
-import { appRoutes as routes, MobileNavigation } from './mobile-navigation';
+import { MobileNavigation } from './mobile-navigation';
+import { destinations, isActive } from './destinations';
+import { DarwinButton } from './darwin-button';
+import { SearchPalette } from './search-palette';
+import { openSearch } from './search-trigger';
 import { ReportPeriodNavigationProvider } from './report-period-navigation-state';
 import { BrandLogo } from './brand-logo';
 import { CompanyLogo, type ShellLogo } from './company-logo';
@@ -17,20 +21,30 @@ import { DarwinPresenceProvider } from './darwin-presence';
 import { ToastProvider } from './ui/toast';
 import { followsTheme } from '@/lib/theme';
 
-export function AppShell({ children, user, logo, onSignOut }: { children: React.ReactNode; logo?: ShellLogo | null; user: { name: string; email: string; image?: string | null }; onSignOut: () => Promise<void> }) {
+export function AppShell({ children, user, logo, onSignOut }: { children: React.ReactNode; logo?: ShellLogo | null; user: { id?: string; role?: string | null; name: string; email: string; image?: string | null }; onSignOut: () => Promise<void> }) {
   const pathname = usePathname();
   const [pendingNavigation, setPendingNavigation] = useState<{ href: string; label: string } | null>(null);
   const pendingNavigationRef = useRef<string | null>(null);
-  const rememberSearchPosition = (href: string, label: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+  const router = useRouter();
+  const [apple, setApple] = useState<boolean | null>(null);
+  useEffect(() => setApple(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+  const startNavigation = (href: string, label: string) => {
     if (href.split('?')[0] === '/configuracoes') window.dispatchEvent(new Event('atelier:open-settings'));
-    if (pendingNavigationRef.current === href) {
-      event.preventDefault();
-      return false;
-    }
+    if (pendingNavigationRef.current === href) return false;
     pendingNavigationRef.current = href;
     if (href.split('?')[0] === '/pesquisa') window.dispatchEvent(new Event('atelier:save-search-scroll'));
     setPendingNavigation({ href, label });
     return true;
+  };
+  const rememberSearchPosition = (href: string, label: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (startNavigation(href, label)) return true;
+    event.preventDefault();
+    return false;
+  };
+  /** The same as following a menu link, for places that are not links. */
+  const navigate = (href: string, label: string) => {
+    if (href === `${window.location.pathname}${window.location.search}` || !startNavigation(href, label)) return;
+    router.push(href, { scroll: href === '/pesquisa' ? false : undefined });
   };
 
   // iOS only shows the pressed state (:active) on pages that listen for touches.
@@ -68,20 +82,30 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
       <AppNavigationLink href="/" label="Painel" onNavigationStart={rememberSearchPosition} aria-label="Arvello — painel" className="flex min-h-[62px] items-center rounded-control px-2">
         {logo ? <CompanyLogo {...logo} className="w-[148px] xl:w-[150px]" /> : <BrandLogo className="w-[148px] xl:w-[150px]" priority />}
       </AppNavigationLink>
-      <nav aria-label="Navegação principal" className="mt-6 grid gap-0.5">
-        {routes.map((route) => {
-          const active = route.href === '/' ? pathname === '/' : pathname.startsWith(route.href);
-          const Icon = route.Icon;
-          return <AppNavigationLink key={route.href} href={route.href} label={route.label} onNavigationStart={rememberSearchPosition} scroll={route.href === '/pesquisa' ? false : undefined} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${active ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
-            <Icon size={19} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
-            <span>{route.label}</span>
-          </AppNavigationLink>;
-        })}
+      <div className="mt-5 flex items-center gap-1">
+        <button type="button" onClick={(event) => openSearch(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" className="flex min-h-tap min-w-0 flex-1 items-center gap-2 rounded-control bg-surface-2 px-2.5 text-body text-ink-3 hover:bg-surface-3 hover:text-ink">
+          <MagnifyingGlassIcon size={18} aria-hidden="true" />
+          <span>Buscar</span>
+          {apple === null ? null : <kbd className="ml-auto whitespace-nowrap font-sans text-caption text-ink-4">{apple ? '⌘K' : 'Ctrl K'}</kbd>}
+        </button>
+        <DarwinButton />
+      </div>
+      <nav aria-label="Navegação principal" className="mt-4 grid gap-0.5">
+        {(['main', 'manage'] as const).map((group) => <div key={group} className="grid gap-0.5 [&+div]:mt-3 [&+div]:border-t [&+div]:border-line [&+div]:pt-3">
+          {destinations.filter((route) => route.group === group).map((route) => {
+            const active = isActive(pathname, route.href);
+            const Icon = route.Icon;
+            return <AppNavigationLink key={route.href} href={route.href} label={route.label} onNavigationStart={rememberSearchPosition} scroll={route.href === '/pesquisa' ? false : undefined} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${active ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
+              <Icon size={19} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
+              <span>{route.label}</span>
+            </AppNavigationLink>;
+          })}
+        </div>)}
       </nav>
       <div className="mt-auto pt-5">
-        <AppNavigationLink href="/configuracoes" label="Meu perfil" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className={`flex items-center gap-2.5 rounded-control p-2 ${pathname.startsWith('/configuracoes') ? 'bg-surface-3' : 'hover:bg-surface-2'}`}>
+        <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className={`flex items-center gap-2.5 rounded-control p-2 ${pathname.startsWith('/configuracoes') ? 'bg-surface-3' : 'hover:bg-surface-2'}`}>
           <ProfileAvatar name={user.name} src={user.image} className="size-9" />
-          <span className="min-w-0"><span className="block truncate text-body font-semibold text-ink">{user.name}</span><span className="block truncate text-caption text-ink-3">Meu perfil</span></span>
+          <span className="min-w-0"><span className="block truncate text-body font-semibold text-ink">{user.name}</span><span className="block truncate text-caption text-ink-3">Configurações</span></span>
         </AppNavigationLink>
         <form action={onSignOut}><button type="submit" className="mt-1 flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-caption text-ink-3 hover:bg-surface-2 hover:text-ink"><SignOutIcon size={17} aria-hidden="true" /> Sair da conta</button></form>
       </div>
@@ -100,7 +124,8 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
       </ReportPeriodNavigationProvider>
     </div>
     </main>
-    <AgentChat compact={converted} />
+    <SearchPalette user={user} navigate={navigate} onSignOut={onSignOut} />
+    <AgentChat />
     <ContactPrompt account={user.email} />
   </ToastProvider></MotionConfig></DarwinPresenceProvider>;
 }

@@ -149,7 +149,7 @@ export async function registerContact(tx: Tx, actor: CrmActor, input: ContactInp
   await lock(tx, leadId);
   const lead = await tx.lead.findUnique({ where: { id: leadId } });
   if (!lead) throw notFound();
-  if (lead.discardedAt || lead.stage === 'DISCARDED') throw new ContactError('Essa empresa está na lixeira do CRM. Recupere-a antes de registrar o contato.', 409);
+  if (lead.discardedAt || lead.stage === 'DISCARDED') throw new ContactError('Essa empresa está na lixeira do funil. Recupere-a antes de registrar o contato.', 409);
 
   const replied = input.outcome === 'REPLIED';
   const activityIds: string[] = [];

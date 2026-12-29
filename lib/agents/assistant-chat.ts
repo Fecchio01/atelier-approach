@@ -624,7 +624,7 @@ function buildLocalReply(message: string, input: {
     return `${lead.name}${lead.category ? ` · ${lead.category}` : ''} está na etapa “${stageLabel}”. ${channels.length ? `Há ${channels.join(', ')}.` : 'Não há canais digitais cadastrados.'} Posso preparar um rascunho de abordagem ou sugerir um próximo passo. Só tenho acesso aos dados cadastrais básicos desta empresa.`;
   }
   if (/empresa|lead|conta|oportunidade/.test(lowerMessage) && !input.lead) {
-    return 'Para analisar uma empresa específica, abra o chat pelo card dela no CRM ou na fila de próximas ações. Assim consulto o cadastro certo sem adivinhar qual empresa você quis dizer.';
+    return 'Para analisar uma empresa específica, abra o chat pelo card dela no funil ou na fila de próximas ações. Assim consulto o cadastro certo sem adivinhar qual empresa você quis dizer.';
   }
   const report = input.reportAvailable && weekly
     ? `No relatório semanal: ${weekly.approaches} abordagens, ${weekly.wins} vendas e conversão de ${weekly.conversionPercent ?? 'não informada'}%; ${weekly.followUpsPending} follow-ups pendentes, ${weekly.followUpsCompleted} concluídos e ${weekly.followUpsOverdue} atrasados.`

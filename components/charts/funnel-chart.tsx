@@ -23,12 +23,12 @@ export function FunnelChart({ main, auxiliary }: { main: FunnelItem[]; auxiliary
   const total = all.reduce((sum, item) => sum + item.leads, 0);
   const maximum = Math.max(1, ...all.map((item) => item.leads));
   return <div className="mt-4 flex flex-1 flex-col gap-4">
-    <p className="flex items-baseline gap-2"><strong className="text-3xl font-semibold tracking-tight text-white">{total}</strong><span className="text-xs text-white/50">{total === 1 ? 'empresa' : 'empresas'} no CRM</span></p>
+    <p className="flex items-baseline gap-2"><strong className="text-3xl font-semibold tracking-tight text-white">{total}</strong><span className="text-xs text-white/50">{total === 1 ? 'empresa' : 'empresas'} no funil</span></p>
     <Bars items={main} maximum={maximum} total={total} color="#7a9e12" />
     {auxiliary.length > 0 && <div className="border-t border-white/[0.07] pt-3">
       <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/35">Fora do caminho principal</p>
       <Bars items={auxiliary} maximum={maximum} total={total} color="#6b7280" />
     </div>}
-    <Link href="/crm" className="mt-auto text-xs font-medium text-[var(--atelier-green)] hover:text-white">Abrir o funil no CRM →</Link>
+    <Link href="/crm" className="mt-auto text-xs font-medium text-[var(--atelier-green)] hover:text-white">Abrir o funil →</Link>
   </div>;
 }

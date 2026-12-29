@@ -121,7 +121,7 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Já existe uma ação Darwin criada para esta empresa hoje. Atualize a lista.' }, { status: 409 });
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-      return Response.json({ error: 'A empresa ou o membro não está mais disponível no CRM.' }, { status: 404 });
+      return Response.json({ error: 'A empresa ou o membro não está mais disponível no funil.' }, { status: 404 });
     }
     throw error;
   }

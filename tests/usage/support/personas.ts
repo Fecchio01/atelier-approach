@@ -6,7 +6,9 @@ export const companies = {
   aurora: { id: 'cliente-aurora', name: 'Aurora Climatização', niche: 'Ar-condicionado', city: 'Campinas - SP', onboarded: true },
   horizonte: { id: 'cliente-horizonte', name: 'Horizonte Contabilidade', niche: 'Contabilidade', city: 'Curitiba - PR', onboarded: true },
   /** Has not finished the first setup yet. */
-  nova: { id: 'cliente-nova', name: 'Empresa Nova', niche: null, city: null, onboarded: false }
+  nova: { id: 'cliente-nova', name: 'Empresa Nova', niche: null, city: null, onboarded: false },
+  /** The one that goes through the first setup, so `nova` stays as it is for the other tests. */
+  estreia: { id: 'cliente-estreia', name: 'Empresa Estreia', niche: null, city: null, onboarded: false }
 } as const;
 
 export type CompanyKey = keyof typeof companies;
@@ -20,7 +22,8 @@ export const personNames: Record<CompanyKey, Record<RoleKey, string>> = {
   arvello: { dono: 'João Demo', gestor: 'Ana Ribeiro', vendedor: 'Bia Costa' },
   aurora: { dono: 'Carla Nunes', gestor: 'Diego Prado', vendedor: 'Elisa Moraes' },
   horizonte: { dono: 'Fábio Teixeira', gestor: 'Gabriela Lima', vendedor: 'Hugo Martins' },
-  nova: { dono: 'Iara Souza', gestor: 'Júlio Ramos', vendedor: 'Lia Duarte' }
+  nova: { dono: 'Iara Souza', gestor: 'Júlio Ramos', vendedor: 'Lia Duarte' },
+  estreia: { dono: 'Olga Pires', gestor: 'Paulo Reis', vendedor: 'Rute Alves' }
 };
 
 export function account(persona: Persona) {

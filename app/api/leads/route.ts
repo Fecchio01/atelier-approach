@@ -120,7 +120,7 @@ export async function POST(request: Request) {
         }
         if (updatedLead) return Response.json({ lead: updatedLead, alreadyInCrm: true }, { status: 200 });
       }
-      return Response.json({ error: 'Esta empresa já está no CRM.', leadId: existingLead?.id, href: existingLead ? `/crm?lead=${existingLead.id}` : '/crm' }, { status: 409 });
+      return Response.json({ error: 'Esta empresa já está no funil.', leadId: existingLead?.id, href: existingLead ? `/crm?lead=${existingLead.id}` : '/crm' }, { status: 409 });
     }
     throw error;
   }
