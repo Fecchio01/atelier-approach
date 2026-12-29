@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { resumeHook, start } from 'workflow/api';
 
-import { prisma } from '@/lib/db';
+// Read outside the company scope: the workflow has to find the company on its own.
+import { unscopedPrisma as prisma } from '@/lib/db';
 import { commercialLeadAnalysis } from './commercial';
 
 describe('commercial workflow pause and resume', () => {
