@@ -147,6 +147,6 @@ Nenhum botão flutua sobre a tela: o Darwin abre pelo ícone junto da busca (com
 ou pela própria busca. O modelo em 3D aparece só em `/agentes`.
 Componente usado em telas convertidas e não convertidas pode usar os nomes novos: dentro do escopo antigo eles valem preto.
 
-Fora da estrutura (entrada, cadastro, convite, primeira configuração) o `data-theme-legacy` está no próprio `<main>`: retire o atributo ao converter. A conversa do Darwin (`agent-chat.tsx`) também o tem.
+Fora da estrutura (entrada, cadastro, convite, primeira configuração) o `data-theme-legacy` está no próprio `<main>`: retire o atributo ao converter.
 
 Quando a última tela for convertida: apague `convertedScreens`, `followsTheme`, o seletor `[data-theme-legacy]` e o bloco "Old names" do CSS.

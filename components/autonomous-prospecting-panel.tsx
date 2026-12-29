@@ -1,5 +1,6 @@
 'use client';
 
+import { contactProps, contactSavedEvent } from '@/lib/contact-outcome';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { WarningCircleIcon } from '@phosphor-icons/react';
@@ -143,11 +144,13 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
     // The page can be restored from App Router state or the browser's back/forward cache.
     // Re-read the persisted campaign whenever the user returns to Darwin.
     void refresh();
+    window.addEventListener(contactSavedEvent, refreshWhenActive);
     window.addEventListener('pageshow', refreshWhenActive);
     window.addEventListener('focus', refreshWhenActive);
     document.addEventListener('visibilitychange', refreshWhenActive);
 
     return () => {
+      window.removeEventListener(contactSavedEvent, refreshWhenActive);
       window.removeEventListener('pageshow', refreshWhenActive);
       window.removeEventListener('focus', refreshWhenActive);
       document.removeEventListener('visibilitychange', refreshWhenActive);
@@ -404,6 +407,9 @@ function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDisca
     ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${company.name}${company.address ? `, ${company.address}` : ''}`)}`;
   const website = safeExternalUrl(company.website);
   const instagram = safeExternalUrl(company.instagram);
+  // Nothing to record for a company set aside, or whose identity is still unconfirmed.
+  const contact = company.leadId ? (company.leadIsDiscarded ? {} : contactProps(company.name, { leadId: company.leadId }))
+    : company.discardedAt || company.status === 'REJECTED' || company.status === 'REVIEW_IDENTITY' ? {} : contactProps(company.name, { candidateId: company.id });
   const contacts = [
     whatsapp ? { label: published ? 'Abrir WhatsApp' : 'WhatsApp', href: whatsapp, name: `WhatsApp de ${company.name}` } : null,
     phone ? { label: 'Ligar', href: `tel:${phone}`, name: `Ligar para ${company.name}` } : null,
@@ -431,7 +437,7 @@ function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDisca
       {company.status === 'REVIEW_IDENTITY' ? <p className="text-caption font-semibold text-warning">Conferir identidade antes de abordar.</p> : null}
       {discarded ? <p className="text-caption text-ink-3">Descartada{company.feedbackReason ? `: ${feedbackReasonLabels[company.feedbackReason].toLocaleLowerCase('pt-BR')}` : ''}.</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {contacts.map((contact, index) => <a key={contact.label} href={contact.href} aria-label={contact.name} {...(contact.href.startsWith('tel:') ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass(lead && index === 0 ? 'primary' : 'secondary')}>{contact.label}</a>)}
+        {contacts.map((link, index) => <a key={link.label} {...(link.href === whatsapp || link.href.startsWith('tel:') ? contact : {})} href={link.href} aria-label={link.name} {...(link.href.startsWith('tel:') ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass(lead && index === 0 ? 'primary' : 'secondary')}>{link.label}</a>)}
         {company.leadId ? <Link href={`/crm?lead=${encodeURIComponent(company.leadId)}`} className={buttonClass('quiet')}>{company.leadIsDiscarded ? 'Na lixeira do funil' : 'Abrir no funil'}</Link>
           : discarded ? company.discardedAt ? <Button variant="quiet" onClick={onRestore}>Restaurar</Button> : null
             : <Button variant="quiet" onClick={onAdd} disabled={promoting}>{promoting ? 'Adicionando…' : 'Adicionar ao funil'}</Button>}

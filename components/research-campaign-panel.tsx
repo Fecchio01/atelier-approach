@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { phoneToWhatsAppHref, toWhatsAppHref } from '../lib/contact-links';
+import { contactProps } from '../lib/contact-outcome';
 
 type Candidate = {
   id: string;
@@ -212,7 +213,7 @@ function CandidateRow({ candidate }: { candidate: Candidate }) {
         <a className="rounded-md border border-white/15 px-3 py-2 text-xs hover:border-white/40" href={mapsHref} target="_blank" rel="noreferrer">Google Maps</a>
         {safeWebsite ? <a className="rounded-md border border-white/15 px-3 py-2 text-xs hover:border-white/40" href={safeWebsite} target="_blank" rel="noreferrer">Site</a> : null}
         {safeInstagram ? <a className="rounded-md border border-white/15 px-3 py-2 text-xs hover:border-white/40" href={safeInstagram} target="_blank" rel="noreferrer">Instagram</a> : null}
-        {safeWhatsapp ? <a className="rounded-md border border-white/15 px-3 py-2 text-xs hover:border-white/40" href={safeWhatsapp} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+        {safeWhatsapp ? <a className="rounded-md border border-white/15 px-3 py-2 text-xs hover:border-white/40" href={safeWhatsapp} target="_blank" rel="noreferrer" {...(candidate.status === 'REJECTED' || candidate.status === 'REVIEW_IDENTITY' ? {} : contactProps(candidate.name, { candidateId: candidate.id }))}>WhatsApp</a> : null}
       </div>
     </li>
   );

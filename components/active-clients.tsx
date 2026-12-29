@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { displayCompanyName } from '@/lib/display-name';
 import { searchCrmLeads } from '@/lib/crm-search';
 import { AddClientDialog } from './add-client-dialog';
+import { Button, EmptyState, Field } from './ui';
 import type { CrmLead } from './kanban-board';
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -26,39 +27,36 @@ export function ActiveClients({ clients, expected = 0, onOpen }: { clients: CrmL
     { label: 'Total vendido', value: money(clients.reduce((sum, lead) => sum + Number(lead.saleValue ?? 0), 0)) }
   ];
 
-  return <section aria-label="Clientes ativos">
-    <dl className="grid gap-3 sm:grid-cols-3">
-      {totals.map(({ label, value }) => <div key={label} className="rounded-xl border border-white/[0.08] bg-[#151b20] p-4">
-        <dt className="text-xs text-white/50">{label}</dt>
-        <dd className="mt-2 text-2xl font-semibold tabular-nums">{value}</dd>
+  return <section aria-label="Clientes ativos" className="space-y-4">
+    <dl className="grid gap-x-6 gap-y-3 rounded-card bg-surface-1 p-4 shadow-raised sm:grid-cols-3">
+      {totals.map(({ label, value }) => <div key={label}>
+        <dt className="text-caption text-ink-3">{label}</dt>
+        <dd className="mt-1 text-title font-semibold tabular-nums text-ink">{value}</dd>
       </div>)}
     </dl>
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-white/55">{missing ? `Você informou ${expected} clientes e cadastrou ${clients.length}. Faltam ${missing}.` : 'Cadastre aqui os clientes que você já tem.'}</p>
-      <button type="button" onClick={() => { setNotice(''); setAdding(true); }} className="min-h-11 rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-black">Adicionar cliente</button>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-body text-ink-3">{missing ? `Você informou ${expected} clientes e cadastrou ${clients.length}. Faltam ${missing}.` : 'Cadastre aqui os clientes que você já tem.'}</p>
+      <Button variant="primary" onClick={() => { setNotice(''); setAdding(true); }}>Adicionar cliente</Button>
     </div>
-    {notice ? <p role="status" className="mt-3 text-sm text-[var(--atelier-green)]">{notice}</p> : null}
-    {clients.length ? <label className="mt-4 grid w-full gap-1.5 text-xs font-medium text-white/55 sm:max-w-md">
-      Buscar clientes
-      <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nome, telefone, WhatsApp, site ou endereço" className="min-h-11 w-full rounded-lg border border-white/[0.12] bg-[#151b20] px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[var(--atelier-green)]/60" />
-    </label> : null}
-    {shown.length || (missing && !query) ? <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    {notice ? <p role="status" className="text-body text-success">{notice}</p> : null}
+    {clients.length ? <Field label="Buscar clientes" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nome, telefone, WhatsApp, site ou endereço" className="sm:max-w-md" /> : null}
+    {shown.length || (missing && !query) ? <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
       {shown.map((lead) => <li key={lead.id}>
-        <button type="button" data-lead-id={lead.id} aria-label={`Abrir detalhes de ${displayCompanyName(lead.name)}`} onClick={() => onOpen(lead.id)} className="grid h-full w-full content-start gap-3 rounded-xl border border-white/[0.08] bg-[#151b20] p-4 text-left hover:border-[var(--atelier-green)]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)]">
-          <span className="line-clamp-2 break-words text-sm font-semibold text-white/90">{displayCompanyName(lead.name)}</span>
-          <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-white/60">
+        <button type="button" data-lead-id={lead.id} aria-label={`Abrir detalhes de ${displayCompanyName(lead.name)}`} onClick={() => onOpen(lead.id)} className="grid h-full w-full content-start gap-2 rounded-card bg-surface-1 p-4 text-left shadow-raised hover:bg-surface-2">
+          <span className="break-words text-body font-semibold text-ink">{displayCompanyName(lead.name)}</span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1 text-caption tabular-nums text-ink-2">
             <span>Venda {money(Number(lead.saleValue ?? 0))}</span>
-            <span className="text-[var(--atelier-green)]">MRR {money(Number(lead.mrr ?? 0))}</span>
+            <span className="text-brand-ink">MRR {money(Number(lead.mrr ?? 0))}</span>
           </span>
-          <span className="text-[11px] text-white/40">{lead.wonAt ? `Cliente desde ${date.format(new Date(lead.wonAt))}` : 'Data do fechamento não registrada'}</span>
+          <span className="text-caption text-ink-4">{lead.wonAt ? `Cliente desde ${date.format(new Date(lead.wonAt))}` : 'Data do fechamento não registrada'}</span>
         </button>
       </li>)}
       {!query && Array.from({ length: Math.min(missing, 12) }, (_, index) => <li key={`missing-${index}`}>
-        <button type="button" onClick={() => { setNotice(''); setAdding(true); }} className="grid h-full min-h-[7rem] w-full place-content-center rounded-xl border border-dashed border-white/15 p-4 text-center text-sm text-white/45 hover:border-[var(--atelier-green)]/50 hover:text-white">
-          Cliente {clients.length + index + 1}<span className="mt-1 text-xs">Preencher dados</span>
+        <button type="button" onClick={() => { setNotice(''); setAdding(true); }} className="grid h-full min-h-28 w-full place-content-center rounded-card border border-dashed border-line p-4 text-center text-body text-ink-3 hover:bg-surface-1 hover:text-ink">
+          Cliente {clients.length + index + 1}<span className="mt-1 text-caption">Preencher dados</span>
         </button>
       </li>)}
-    </ul> : <p className="mt-4 rounded-xl border border-dashed border-white/[0.1] px-4 py-10 text-center text-sm text-white/45">{clients.length ? 'Nenhum cliente encontrado.' : 'Nenhum cliente ainda. Quando você registrar uma venda na empresa, ela aparece aqui.'}</p>}
+    </ul> : <EmptyState title={clients.length ? 'Nenhum cliente encontrado' : 'Nenhum cliente ainda'} description={clients.length ? 'Tente outro nome ou telefone.' : 'Quando você registrar uma venda na empresa, ela aparece aqui.'} />}
     {adding ? <AddClientDialog onClose={() => setAdding(false)} onSaved={(name) => { setAdding(false); setNotice(`${name} foi adicionado.`); router.refresh(); }} /> : null}
   </section>;
 }

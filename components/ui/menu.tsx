@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckIcon, DotsThreeIcon } from '@phosphor-icons/react';
 
@@ -12,15 +12,17 @@ export type MenuItem = {
   /** Set on every item of an exclusive choice; the chosen one gets a check mark. */
   checked?: boolean;
   danger?: boolean;
+  /** Starts a named part of the menu, above this item. */
+  heading?: string;
 };
 
 // Room kept free for the floating bar of the phone layout.
 const bottomReserve = 96;
 
 /** The ••• button: what is used now and then, one touch away. */
-export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
+export function Menu({ label, items, icon }: { label: string; items: MenuItem[]; icon?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; maxHeight?: number }>({ right: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -34,8 +36,12 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   function toggle() {
     const box = trigger.current!.getBoundingClientRect();
     const right = Math.max(8, document.documentElement.clientWidth - box.right);
-    const fits = box.bottom + items.length * 44 + 16 < window.innerHeight - bottomReserve;
-    setPlace(fits ? { top: box.bottom + 4, right } : { bottom: window.innerHeight - box.top + 4, right });
+    const height = items.length * 44 + items.filter((item) => item.heading).length * 30 + 16;
+    const below = window.innerHeight - bottomReserve - box.bottom;
+    // Opens downwards when it fits, otherwise to the roomier side and scrolls inside.
+    setPlace(height < below || below >= box.top
+      ? { top: box.bottom + 4, right, maxHeight: Math.max(below, 160) }
+      : { bottom: window.innerHeight - box.top + 4, right, maxHeight: box.top - 12 });
     setOpen((current) => !current);
   }
 
@@ -76,7 +82,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
 
   return <>
     <button ref={trigger} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink md:size-9">
-      <DotsThreeIcon size={22} weight="bold" aria-hidden="true" />
+      {icon ?? <DotsThreeIcon size={22} weight="bold" aria-hidden="true" />}
     </button>
     <AnimatePresence>
       {open ? <motion.div
@@ -90,10 +96,11 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         exit={{ opacity: 0, scale: 0.95 }}
         transition={springs.ui}
         style={{ ...place, transformOrigin: place.top === undefined ? 'bottom right' : 'top right' }}
-        className="material-sheet fixed z-50 w-60 max-w-[calc(100vw-1rem)] rounded-card p-1.5 shadow-float"
+        className="material-sheet fixed z-50 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-card p-1.5 shadow-float"
       >
-        {items.map((item) => <button
-          key={item.label}
+        {items.map((item) => <Fragment key={item.label}>
+          {item.heading ? <p role="presentation" className="px-3 pb-1 pt-2 text-caption font-semibold text-ink-3">{item.heading}</p> : null}
+          <button
           type="button"
           role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
           aria-checked={item.checked}
@@ -103,7 +110,8 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         >
           {item.label}
           {item.checked ? <CheckIcon size={16} weight="bold" aria-hidden="true" className="text-brand-ink" /> : null}
-        </button>)}
+          </button>
+        </Fragment>)}
       </motion.div> : null}
     </AnimatePresence>
   </>;
