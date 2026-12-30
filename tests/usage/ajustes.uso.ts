@@ -37,7 +37,7 @@ for (const role of ['dono', 'gestor', 'vendedor'] as const) {
         await page.getByRole('tab', { name: 'Comercial' }).click();
         const parts = page.getByRole('radiogroup', { name: 'Parte das configurações comerciais' });
         const manages = role !== 'vendedor';
-        await expect(parts.getByRole('radio')).toHaveText(manages ? ['Empresa', 'Marca', 'Serviços', 'Retorno'] : ['Serviços', 'Retorno']);
+        await expect(parts.getByRole('radio')).toHaveText(manages ? ['Empresa', 'Marca', 'Serviços', 'Mensagens', 'Retorno'] : ['Serviços', 'Retorno']);
         if (manages) {
           await expect(page.getByLabel('Nome da empresa')).toHaveValue('Aurora Climatização');
           await shot('empresa');

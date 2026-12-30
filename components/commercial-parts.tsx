@@ -4,9 +4,9 @@ import { useState, type ReactNode } from 'react';
 
 import { SegmentedControl } from './ui/segmented-control';
 
-type Part = 'company' | 'brand' | 'services' | 'followUp';
+type Part = 'company' | 'brand' | 'services' | 'messages' | 'followUp';
 
-const labels: Record<Part, string> = { company: 'Empresa', brand: 'Marca', services: 'Serviços', followUp: 'Retorno' };
+const labels: Record<Part, string> = { company: 'Empresa', brand: 'Marca', services: 'Serviços', messages: 'Mensagens', followUp: 'Retorno' };
 
 /** The commercial settings one part at a time. A part the person may not change is not offered. */
 export function CommercialParts(content: Record<Part, ReactNode>) {

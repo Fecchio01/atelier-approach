@@ -8,6 +8,7 @@ const BUSINESS_NICHE_LABELS: Record<string, string> = {
   car_wash: 'Lava-jato',
   barber: 'Barbearia',
   barber_shop: 'Barbearia',
+  clinic: 'Clínica',
   barbershop: 'Barbearia',
   beauty_salon: 'Salão de beleza',
   hair_care: 'Salão de beleza',

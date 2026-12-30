@@ -18,7 +18,9 @@ vi.mock('@/lib/db', () => ({ prisma: {
     { id: 'archived', name: 'Implantação antiga', price: '500.00', billingType: 'ONE_TIME', isActive: false }
   ]) },
   crmSettings: { findUnique: vi.fn(async () => ({ followUpDelayDays: 3 })) },
-  agentAutomationSettings: { findUnique: vi.fn(async () => null) }
+  agentAutomationSettings: { findUnique: vi.fn(async () => null) },
+  messageTemplate: { findMany: vi.fn(async () => []) },
+  lead: { findMany: vi.fn(async () => []) }
 } }));
 
 // The appearance control reads the theme cookie and refreshes the browser chrome.

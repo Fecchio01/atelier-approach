@@ -23,7 +23,7 @@ const leadOf = (company: CompanyKey, index: number) => db.lead.findFirstOrThrow(
 /** A ready version, made through the same routes the record uses. */
 async function readyVersion(page: Page, company: CompanyKey, index: number) {
   const lead = await leadOf(company, index);
-  const services = await db.serviceCatalogItem.findMany({ where: { organizationId: companies[company].id }, orderBy: { name: 'asc' } });
+  const services = await db.serviceCatalogItem.findMany({ where: { organizationId: companies[company].id, isActive: true }, orderBy: { name: 'asc' } });
   const validUntil = new Date(Date.now() + 10 * 864e5).toISOString();
   const made = await page.request.post(`/api/leads/${lead.id}/proposals`, { data: {
     items: services.map((service, order) => ({ serviceId: service.id, quantity: order ? 1 : 2 })), validUntil,

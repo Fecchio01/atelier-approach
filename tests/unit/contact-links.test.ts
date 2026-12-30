@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '../../lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref, whatsappMessageHref } from '../../lib/contact-links';
 
 test.each([
   ['0800 123 4567', '08001234567'],
@@ -70,4 +70,13 @@ test('a published phone only becomes a WhatsApp link when it is a Brazilian mobi
 
 test('an explicit WhatsApp link from the source is kept even for a landline number', () => {
   expect(toWhatsAppHref('https://wa.me/555132585634')).toBe('https://wa.me/555132585634');
+});
+
+describe('mensagem pronta no WhatsApp', () => {
+  test('vai para o número da ficha, sem o texto antigo do link', () => {
+    expect(whatsappMessageHref('https://wa.me/5521980001010?text=antigo', null, 'Oi & tudo {bem}?\n👋')).toBe('https://wa.me/5521980001010?text=Oi%20%26%20tudo%20%7Bbem%7D%3F%0A%F0%9F%91%8B');
+    expect(whatsappMessageHref(null, '(21) 98000-1010', 'Oi')).toBe('https://wa.me/5521980001010?text=Oi');
+    expect(whatsappMessageHref(null, '(21) 2620-1010', 'Oi')).toBe('https://wa.me/?text=Oi');
+    expect(whatsappMessageHref('https://wa.link/abc123', '(21) 98000-1010', 'Oi')).toBe('https://wa.me/5521980001010?text=Oi');
+  });
 });

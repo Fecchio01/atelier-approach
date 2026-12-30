@@ -21,6 +21,7 @@ import { discardReasonText, isDiscardReason } from '@/lib/discard-reasons';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
 import { LeadProposalsPanel } from './lead-proposals-panel';
 import { LeadCadencePanel } from './lead-cadence-panel';
+import { MessageComposer } from './message-composer';
 import { Button, buttonClass, fieldClass } from './ui';
 import { Menu } from './ui/menu';
 import { contactProps, contactSavedEvent, dateTimeLabel as nextActionLabel, type ContactSaved } from '@/lib/contact-outcome';
@@ -517,6 +518,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
                 <Icon size={22} aria-hidden="true" />{label}
               </a>)}
             </nav> : <p className="text-caption text-ink-3">Sem contato publicado.</p>}
+            {toWhatsAppHref(lead.whatsapp) ?? phoneToWhatsAppHref(lead.phone) ? <MessageComposer key={lead.id} leadId={lead.id} companyName={name} whatsapp={lead.whatsapp} phone={lead.phone} closed={lead.stage === 'WON' || lead.stage === 'DISCARDED'} /> : null}
             <div className="flex items-center gap-3 rounded-card bg-surface-1 py-2.5 pl-4 pr-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-caption text-ink-3">Próxima ação</p>

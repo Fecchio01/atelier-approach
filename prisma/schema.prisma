@@ -914,3 +914,21 @@ model PaidSearchUsage {
 
   @@id([organizationId, day, bucket])
 }
+
+/// A ready message of a company, for one niche or for all of them. Archived, never erased.
+model MessageTemplate {
+  organizationId String    @default("arvello")
+  id             String    @id @default(cuid())
+  /// Set when the row replaces one of the starting messages, which live in the code.
+  starterKey     String?
+  title          String
+  /// Empty means every niche.
+  niche          String    @default("")
+  body           String    @db.Text
+  archivedAt     DateTime?
+  createdById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([organizationId, starterKey])
+}
