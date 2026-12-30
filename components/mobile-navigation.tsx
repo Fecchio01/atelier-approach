@@ -13,8 +13,9 @@ import { openSearch } from './search-trigger';
 const primaryMobileRoutes = destinations.filter((route) => route.bar);
 const secondaryMobileRoutes = destinations.filter((route) => !route.bar && route.group !== 'account');
 
+// Like the iPhone's tab bar, the labels do not grow with enlarged text: five words must share one row.
 const tabClass = (active: boolean) =>
-  `flex min-h-tap flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 text-caption leading-tight focus-visible:outline-offset-[-2px] ${active ? 'bg-surface-3 font-semibold text-brand-ink' : 'text-ink-3'}`;
+  `flex min-h-tap flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 text-[length:clamp(13px,3.4vw,0.8125rem)] leading-tight focus-visible:outline-offset-[-2px] ${active ? 'bg-surface-3 font-semibold text-brand-ink' : 'text-ink-3'}`;
 
 export function MobileNavigation({
   pathname,
@@ -114,7 +115,7 @@ export function MobileNavigation({
         if (!(event.target instanceof Element) || !event.target.closest('[data-mobile-navigation-panel]')) closeDrawer();
       }}
       data-ui="drawer"
-      className="fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none border-0 bg-transparent p-0 text-ink open:block"
+      className="ui-drawer fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none border-0 bg-transparent p-0 text-ink open:block"
     >
       <div className="flex h-full min-h-0">
         <aside data-mobile-navigation-panel className="material-sheet flex h-full w-[min(20rem,calc(100vw-3.5rem))] min-w-0 flex-col overflow-y-auto rounded-r-sheet px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] shadow-float">
@@ -153,7 +154,7 @@ export function MobileNavigation({
           <div className="mt-auto border-t border-line pt-3">
             <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={onNavigationStart} onClick={closeOnNavigate} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className="flex min-h-14 items-center gap-3 rounded-control px-2 py-2">
               <ProfileAvatar name={user.name} src={user.image} />
-              <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">Configurações · {user.email}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-body font-semibold [overflow-wrap:anywhere]">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">Configurações · {user.email}</span></span>
             </AppNavigationLink>
             <button type="button" aria-haspopup="dialog" onClick={() => { closeDrawer(); openAccounts(); }} className="mt-1 flex min-h-tap w-full items-center gap-3 rounded-control px-3 text-left text-body text-ink-3">
               <ArrowsLeftRightIcon size={18} aria-hidden="true" />
@@ -170,46 +171,5 @@ export function MobileNavigation({
         <div className="min-w-0 flex-1" aria-hidden="true" />
       </div>
     </dialog>
-    <style>{`
-      #mobile-navigation-dialog {
-        opacity: 0;
-        transition: opacity var(--atelier-motion-duration) var(--atelier-motion-easing),
-          display var(--atelier-motion-duration) allow-discrete,
-          overlay var(--atelier-motion-duration) allow-discrete;
-      }
-      #mobile-navigation-dialog[open] { opacity: 1; }
-      #mobile-navigation-dialog::backdrop {
-        background: rgba(0, 0, 0, 0);
-        transition: background-color var(--atelier-motion-duration) var(--atelier-motion-easing);
-      }
-      #mobile-navigation-dialog[open]::backdrop { background: var(--ui-scrim, rgba(0, 0, 0, 0.6)); }
-      #mobile-navigation-dialog [data-mobile-navigation-panel] {
-        transform: translateX(-12px);
-        opacity: 0;
-        transition: transform var(--atelier-motion-duration) var(--atelier-motion-easing),
-          opacity var(--atelier-motion-duration) var(--atelier-motion-easing);
-      }
-      #mobile-navigation-dialog[open] [data-mobile-navigation-panel] {
-        transform: translateX(0);
-        opacity: 1;
-      }
-      @starting-style {
-        #mobile-navigation-dialog[open] { opacity: 0; }
-        #mobile-navigation-dialog[open]::backdrop { background: rgba(0, 0, 0, 0); }
-        #mobile-navigation-dialog[open] [data-mobile-navigation-panel] {
-          transform: translateX(-12px);
-          opacity: 0;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #mobile-navigation-dialog [data-mobile-navigation-panel] {
-          transform: none;
-          transition: opacity var(--atelier-motion-duration) ease;
-        }
-      }
-      @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-        #mobile-navigation-dialog[open]::backdrop { background: rgba(0, 0, 0, 0.85); }
-      }
-    `}</style>
   </>;
 }

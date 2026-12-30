@@ -83,7 +83,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
     onSaved(form.name.trim());
   }
 
-  const tab = (value: 'type' | 'search', label: string) => <button type="button" aria-pressed={mode === value} onClick={() => { setMode(value); setError(''); }} className={`min-h-tap rounded-control px-3 text-body md:min-h-9 ${mode === value ? 'bg-surface-3 font-semibold text-ink' : 'text-ink-3'}`}>{label}</button>;
+  const tab = (value: 'type' | 'search', label: string) => <button type="button" aria-pressed={mode === value} onClick={() => { setMode(value); setError(''); }} className={`min-h-tap rounded-control px-3 text-body desk:min-h-9 ${mode === value ? 'bg-surface-3 font-semibold text-ink' : 'text-ink-3'}`}>{label}</button>;
 
   return <dialog ref={dialogRef} data-ui="add-client" aria-labelledby="add-client-title" onCancel={(event) => { event.preventDefault(); onClose(); }} className="material-sheet m-auto w-[min(36rem,calc(100vw-2rem))] rounded-sheet p-5 text-ink shadow-float backdrop:bg-scrim">
     <div className="flex items-center justify-between gap-3">
@@ -111,14 +111,14 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
       <label className="text-caption text-ink-3 sm:col-span-2">Nome<input className={field} value={form.name} onChange={set('name')} maxLength={160} /></label>
       <label className="text-caption text-ink-3">WhatsApp<input inputMode="tel" className={field} value={form.whatsapp} onChange={set('whatsapp')} /></label>
       {picked?.siteWhatsapps?.length ? <div className="order-last text-caption text-ink-3 sm:col-span-2">WhatsApp publicado no site. Escolha o desta unidade:
-        <div className="mt-1 flex flex-wrap gap-2">{picked.siteWhatsapps.map(({ label, href }) => { const number = `+${new URL(href).pathname.slice(1)}`; return <button type="button" key={href} onClick={() => setForm((current) => ({ ...current, whatsapp: number }))} className="min-h-tap rounded-control bg-surface-3 px-3 text-ink md:min-h-9">{label ? `${label}: ` : ''}{number}</button>; })}</div>
+        <div className="mt-1 flex flex-wrap gap-2">{picked.siteWhatsapps.map(({ label, href }) => { const number = `+${new URL(href).pathname.slice(1)}`; return <button type="button" key={href} onClick={() => setForm((current) => ({ ...current, whatsapp: number }))} className="min-h-tap rounded-control bg-surface-3 px-3 text-ink desk:min-h-9">{label ? `${label}: ` : ''}{number}</button>; })}</div>
       </div> : null}
       <label className="text-caption text-ink-3">Telefone<input inputMode="tel" className={field} value={form.phone} onChange={set('phone')} /></label>
       <label className="text-caption text-ink-3">Instagram<input className={field} value={form.instagram} onChange={set('instagram')} /></label>
       <label className="text-caption text-ink-3">Site<input className={field} value={form.website} onChange={set('website')} /></label>
       <label className="text-caption text-ink-3 sm:col-span-2">Endereço<input className={field} value={form.address} onChange={set('address')} /></label>
       <label className="text-caption text-ink-3">Valor da venda (R$)<input inputMode="decimal" className={field} value={form.saleValue} onChange={set('saleValue')} placeholder="Opcional" /></label>
-      <label className="text-caption text-ink-3">Mensalidade / MRR (R$)<input inputMode="decimal" className={field} value={form.mrr} onChange={set('mrr')} placeholder="Opcional" /></label>
+      <label className="text-caption text-ink-3">Mensalidade (MRR) (R$)<input inputMode="decimal" className={field} value={form.mrr} onChange={set('mrr')} placeholder="Opcional" /></label>
       <label className="text-caption text-ink-3 sm:col-span-2">Cliente desde<input type="date" className={field} value={form.since} onChange={set('since')} /><span className="mt-1 block text-ink-4">Opcional. Uma data dentro da semana ou do ciclo atual conta como venda desse período.</span></label>
       <Button type="submit" variant="primary" disabled={busy} className="sm:col-span-2">{busy ? 'Salvando…' : 'Salvar cliente'}</Button>
     </form></div>

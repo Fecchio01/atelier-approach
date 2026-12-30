@@ -59,8 +59,8 @@ export function DailyReportView({
           <Stat label="Propostas enviadas" value={summary!.proposalsSent} />
           <Stat label="Vendas" value={summary!.sales} />
           <Stat label="Receita vendida" value={formatMoney(summary!.revenue)} />
-          <Stat label="MRR" value={formatMoney(summary!.mrr)} />
-          <Stat label="Follow-ups concluídos" value={summary!.followUpsCompleted} />
+          <Stat label="Mensalidade (MRR)" value={formatMoney(summary!.mrr)} />
+          <Stat label="Retornos concluídos" value={summary!.followUpsCompleted} />
           <Stat label="Conversão" value={formatPercent(summary!.conversionRate)} detail={summary!.conversionRate > 100 ? conversionAbove100 : undefined} />
         </dl>
       </Panel>

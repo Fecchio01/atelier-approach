@@ -222,9 +222,9 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
           className="ui-quiet-focus absolute inset-x-2 bottom-12 z-[1002] flex max-h-[calc(100%-3.5rem)] flex-col overflow-clip rounded-card bg-surface-1 shadow-float md:bottom-auto md:left-auto md:top-2 md:max-h-[calc(100%-3rem)] md:w-[24rem]"
         >
           <div className="flex items-center gap-1 pl-4 pr-1 pt-1">
-            {chosen && listed.length > 1 ? <button type="button" onClick={() => setSelection({ ids: selection!.ids, chosen: null })} aria-label="Voltar aos nomes" className="-ml-3 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink md:size-9"><ArrowLeftIcon size={18} weight="bold" aria-hidden="true" /></button> : null}
+            {chosen && listed.length > 1 ? <button type="button" onClick={() => setSelection({ ids: selection!.ids, chosen: null })} aria-label="Voltar aos nomes" className="-ml-3 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink desk:size-9"><ArrowLeftIcon size={18} weight="bold" aria-hidden="true" /></button> : null}
             <p className="min-w-0 flex-1 text-caption font-semibold text-ink-3">{chosen ? `Nicho: ${chosen.niche}` : `${listed.length} empresas neste ponto`}</p>
-            <button type="button" onClick={close} aria-label="Fechar" className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink md:size-9"><XIcon size={18} weight="bold" aria-hidden="true" /></button>
+            <button type="button" onClick={close} aria-label="Fechar" className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink desk:size-9"><XIcon size={18} weight="bold" aria-hidden="true" /></button>
           </div>
           <div className="research-map-card min-h-0 overflow-y-auto overscroll-contain">
             {chosen ? <div key={chosen.business.osmId}>{renderCard(chosen.business as Item)}</div> : <ul className="px-4 pb-2">

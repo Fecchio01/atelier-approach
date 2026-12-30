@@ -21,7 +21,7 @@ export function DashboardPeriodSelector() {
           select(value);
         }}
         aria-current={selected ? 'page' : undefined}
-        className={`relative isolate flex min-h-tap items-center justify-center whitespace-nowrap rounded-[calc(var(--radius-control)-2px)] px-3 text-body md:min-h-8 ${selected ? 'font-semibold text-ink' : 'text-ink-3 hover:text-ink'}`}
+        className={`relative isolate flex min-h-tap items-center justify-center whitespace-nowrap rounded-[calc(var(--radius-control)-2px)] px-3 text-body desk:min-h-8 ${selected ? 'font-semibold text-ink' : 'text-ink-3 hover:text-ink'}`}
       >
         {selected ? <motion.span layoutId="dashboard-period-selection" aria-hidden="true" transition={springs.ui} className="absolute inset-0 -z-10 rounded-[inherit] bg-surface-3 shadow-raised" /> : null}
         <span className="relative">{label}</span>

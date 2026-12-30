@@ -29,7 +29,7 @@ export function FollowUpChart({ overdue, today, completed, upcoming }: { overdue
       </div>)}
     </dl>
 
-    {drawn ? <figure className="mt-4 flex flex-col" aria-label="Follow-ups feitos e agendados por dia">
+    {drawn ? <figure className="mt-4 flex flex-col" aria-label="Retornos feitos e agendados por dia">
       <p className="flex gap-4 text-caption text-ink-3">
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-sm" style={{ background: done }} />Feitos</span>
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-sm" style={{ background: scheduled }} />Agendados</span>
@@ -56,6 +56,6 @@ export function FollowUpChart({ overdue, today, completed, upcoming }: { overdue
           <span className={(index - (completed.length - 1)) % 2 === 0 ? 'whitespace-nowrap' : 'hidden @2xl:inline'}>{day.isToday ? 'hoje' : day.label.split(' ')[1]}</span>
         </li>)}
       </ol>
-    </figure> : completedTotal + upcomingTotal + today === 0 && overdue === 0 ? <p className="mt-3 text-caption text-ink-3">Nenhum follow-up feito nos últimos 7 dias nem marcado para os próximos.</p> : null}
+    </figure> : completedTotal + upcomingTotal + today === 0 && overdue === 0 ? <p className="mt-3 text-caption text-ink-3">Nenhum retorno feito nos últimos 7 dias nem marcado para os próximos.</p> : null}
   </div>;
 }

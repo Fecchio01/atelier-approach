@@ -31,6 +31,6 @@ export function FunnelChart({ main, auxiliary }: { main: FunnelItem[]; auxiliary
         <Bars items={auxiliary} maximum={maximum} total={total} color="var(--ui-ink-4)" />
       </div>}
     </>}
-    <Link href="/crm" className="mt-auto inline-flex min-h-tap items-center self-start text-caption font-semibold text-brand-ink md:min-h-9">Abrir o funil →</Link>
+    <Link href="/crm" className="mt-auto inline-flex min-h-tap items-center self-start text-caption font-semibold text-brand-ink desk:min-h-9">Abrir o funil →</Link>
   </div>;
 }

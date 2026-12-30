@@ -18,7 +18,7 @@ export type ButtonVariant = keyof typeof variants;
 
 /** For links that look like buttons; everything else should use `Button`. */
 export function buttonClass(variant: ButtonVariant = 'secondary', className = '') {
-  return `inline-flex min-h-tap items-center justify-center gap-2 rounded-control px-4 text-body font-semibold disabled:pointer-events-none disabled:opacity-45 md:min-h-9 ${variants[variant]} ${className}`;
+  return `inline-flex min-h-tap items-center justify-center gap-2 rounded-control px-4 text-body font-semibold disabled:pointer-events-none disabled:opacity-45 desk:min-h-9 ${variants[variant]} ${className}`;
 }
 
 export function Button({ variant, className = '', type = 'button', ...props }: ComponentProps<'button'> & { variant?: ButtonVariant }) {
@@ -26,7 +26,7 @@ export function Button({ variant, className = '', type = 'button', ...props }: C
 }
 
 // 16px on phones: anything smaller makes iOS zoom the page on focus.
-export const fieldClass = 'min-h-tap w-full min-w-0 rounded-control border border-transparent bg-surface-2 px-3 text-base text-ink placeholder:text-ink-4 aria-invalid:border-danger contrast-more:border-line md:min-h-9 md:text-body';
+export const fieldClass = 'min-h-tap w-full min-w-0 rounded-control border border-transparent bg-surface-2 px-3 text-base text-ink placeholder:text-ink-4 aria-invalid:border-danger contrast-more:border-line desk:min-h-9 md:text-body';
 
 export function Field({ label, hideLabel = false, hint, error, className = '', ...props }: ComponentProps<'input'> & {
   label: string;

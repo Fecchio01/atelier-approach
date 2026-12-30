@@ -11,9 +11,9 @@ export const channelLabels: Record<Channel, string> = {
 export const activityLabels: Record<ActivityType, string> = {
   CONTACT: 'Abordagem registrada',
   STAGE_CHANGE: 'Etapa atualizada',
-  FOLLOW_UP_SCHEDULED: 'Follow-up agendado',
-  FOLLOW_UP_COMPLETED: 'Follow-up concluído',
-  FOLLOW_UP_CANCELLED: 'Follow-up cancelado',
+  FOLLOW_UP_SCHEDULED: 'Retorno agendado',
+  FOLLOW_UP_COMPLETED: 'Retorno concluído',
+  FOLLOW_UP_CANCELLED: 'Retorno cancelado',
   SALE_WON: 'Negócio ganho',
   SALE_FINANCIALS_UPDATED: 'Valores da venda atualizados',
   SALE_REVERSED: 'Venda revertida',

@@ -20,7 +20,7 @@ function form(fields: Record<string, string>) {
 }
 
 function Identity({ person, you = false }: { person: Person; you?: boolean }) {
-  return <div className="flex min-w-0 flex-1 items-center gap-3">
+  return <div className="flex min-w-0 flex-1 basis-28 items-center gap-3">
     <ProfileAvatar name={person.name} src={person.avatarUrl?.startsWith('data:') ? null : person.avatarUrl} />
     <div className="min-w-0">
       <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{person.name}{you ? <span className="ml-1.5 font-normal text-ink-4">você</span> : null}</p>
@@ -59,15 +59,18 @@ export function MemberList({ members, currentUserId, manages }: { members: Perso
 
   return <>
     <Group title={`Pessoas (${members.length})`}>
-      {members.map((person) => <Row key={person.id} className="min-h-16">
+      {members.map((person) => <Row key={person.id} className="min-h-16 flex-wrap justify-end">
         <Identity person={person} you={person.id === currentUserId} />
+        {/* Role and menu drop together to a second line when the name needs the width. */}
+        <div className="flex shrink-0 items-center gap-3">
         {pending && busyId === person.id
           ? <Spinner label="Salvando…" />
-          : <span className="shrink-0 text-body text-ink-3">{roleLabels[person.role]}</span>}
+          : <span className="text-body text-ink-3">{roleLabels[person.role]}</span>}
         {manages ? <Menu label={`Opções de ${person.name}`} items={[
           ...(Object.keys(roleLabels) as Role[]).map((role) => ({ label: roleLabels[role], checked: role === person.role, onSelect: () => changeRole(person, role) })),
           ...(person.id === currentUserId ? [] : [{ label: 'Remover da equipe', danger: true, onSelect: () => setLeaving(person) }])
         ]} /> : null}
+        </div>
       </Row>)}
     </Group>
 
@@ -90,7 +93,7 @@ export function RemovedList({ members, canRestoreOwners }: { members: Person[]; 
   const notify = useToast();
 
   return <Group title="Pessoas removidas" footer="Quem for reativado volta a entrar com o mesmo e-mail e a mesma senha.">
-    {members.map((person) => <Row key={person.id} className="min-h-16">
+    {members.map((person) => <Row key={person.id} className="min-h-16 flex-wrap justify-end">
       <Identity person={person} />
       <span className="shrink-0 text-caption text-ink-4">{roleLabels[person.role]}</span>
       {person.role !== 'OWNER' || canRestoreOwners ? <Button variant="quiet" disabled={pending} aria-label={`Reativar ${person.name}`} onClick={() => startTransition(async () => {

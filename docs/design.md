@@ -50,9 +50,6 @@ Só as entradas mudam; os nomes usados nas telas são os mesmos.
 barra e gaveta do celular) e o sobretítulo do `PageHeading`. Nunca em botão, texto corrido ou fundo.
 Sem secundária, não há marca e o sobretítulo fica cinza.
 
-**Telas ainda pretas.** `--atelier-green` vale a variante legível no preto, porque ali o mesmo nome é
-texto e preenchimento. Uma cor escura aparece um pouco mais clara nelas.
-
 **Logo.** PNG, JPEG ou WebP conferido pelo conteúdo, até 300 KB, guardada no banco como a foto de perfil
 (SVG não). Logo de um tom só, em fundo transparente, ganha uma plaquinha onde sumiria.
 
@@ -141,23 +138,15 @@ diz qual é (`lib/account-page.ts`). O `middleware.ts` recusa o que vier de outr
 - Cartão dentro de cartão. Use um `Group` com linhas.
 - Contorno em tudo. Separe com espaço e superfície.
 - Rótulo em maiúsculas com letras espaçadas.
-- Cor fixa (`text-white`, `#111719`, `bg-black`) em tela convertida.
+- Cor fixa (`text-white`, `#111719`, `bg-black`) fora da base.
 - Cortar nome ou e-mail com `truncate`; deixe quebrar (`[overflow-wrap:anywhere]`).
 - Regra CSS global sem `@layer`: ela vence as classes do Tailwind.
 
-## Tirar uma tela do escopo antigo
+## Cor fixa e telas novas
 
-Tela não convertida fica preta mesmo com o tema claro: a estrutura a envolve em `data-theme-legacy`.
+Todas as telas seguem o tema. `tests/unit/fixed-colors.test.ts` falha se aparecer uma cor (ou classe de cor do
+Tailwind) fora da base; as exceções, com o motivo de cada uma, estão no próprio teste (marca, Darwin, papel da
+proposta, PDF, e-mail, manifesto e desenhos sobre o mapa ou dentro de imagem).
 
-1. Troque as cores fixas e `--atelier-*` pelos nomes acima (`grep -n "atelier-\|white\|#" arquivo`), inclusive nos componentes, janelas e no `loading` da tela.
-2. Troque textos abaixo de 13 px e os componentes repetidos pelos de `components/ui`.
-3. Acrescente a rota em `convertedScreens` (`lib/theme.ts`). Vale para as sub-rotas.
-4. Cubra a tela em `tests/usage` nos dois modos, com `capture(..., { strict: true })`, e olhe as capturas.
-
-Nenhum botão flutua sobre a tela: o Darwin abre pelo ícone junto da busca (computador), pelo cabeçalho (celular)
-ou pela própria busca. O modelo em 3D aparece só em `/agentes`.
-Componente usado em telas convertidas e não convertidas pode usar os nomes novos: dentro do escopo antigo eles valem preto.
-
-Entrada, cadastro, convite e primeira configuração já seguem o tema, sempre nas cores do produto: o `<main>` delas leva `data-default-brand`.
-
-Quando a última tela for convertida: apague `convertedScreens`, `followsTheme`, o seletor `[data-theme-legacy]` e o bloco "Old names" do CSS.
+Tela nova: use `components/ui` e os nomes acima, e acrescente-a em `tests/usage/aparencia.uso.ts`, que confere
+preto, claro e três marcas, no computador e no celular, com `capture(..., { strict: true })`.

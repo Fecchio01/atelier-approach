@@ -28,5 +28,7 @@ describe('wording on screen and in the PDF', () => {
   test('an older note that says "lead" is shown as a company', () => {
     expect(formatReportNote('Lead reaberto para CONTACTED.')).toBe('Empresa reaberta para Abordado.');
     expect(formatReportNote('Lead descartado.')).toBe('Empresa descartada.');
+    expect(formatReportNote('Follow-up agendado.')).toBe('Retorno agendado.');
+    expect(formatReportNote('Follow-up reagendado.')).toBe('Retorno reagendado.');
   });
 });

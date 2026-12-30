@@ -42,6 +42,6 @@ export function AgentAutomationControl({ initiallyPaused, enabled, time, dailyLi
       <span className="text-body text-ink">Automações {paused ? 'pausadas' : 'ativas'}<span className="block text-caption text-ink-3">{plural(activeCadences, 'cadência', 'cadências')} · {plural(waitingTasks, 'tarefa', 'tarefas')} na fila</span></span>
       {manages ? <Button disabled={busy} onClick={() => void toggle()}>{paused ? 'Retomar automações' : 'Pausar automações'}</Button> : null}
     </Row>
-    {manages ? <Row><Link href="/configuracoes" className={buttonClass('quiet', '-ml-4')}>Mudar nichos e horário</Link></Row> : null}
+    {manages ? <Row><Link href="/configuracoes?aba=automacao" className={buttonClass('quiet', '-ml-4')}>Mudar nichos e horário</Link></Row> : null}
   </Group>;
 }

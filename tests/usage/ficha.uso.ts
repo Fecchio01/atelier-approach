@@ -45,7 +45,7 @@ for (const theme of ['dark', 'light'] as const) {
     await onScreen(page, window.getByRole('navigation', { name: 'Contato' }).getByRole('link', { name: 'WhatsApp publicado' }));
     await onScreen(page, window.getByText('Próxima ação', { exact: true }));
     // The sections stay on one line, and nothing scrolls sideways.
-    const sections = window.getByRole('navigation', { name: 'Seções do lead' }).getByRole('button');
+    const sections = window.getByRole('navigation', { name: 'Seções da ficha' }).getByRole('button');
     const tops = await sections.evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
     expect(await window.getByTestId('lead-modal-scroll').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);

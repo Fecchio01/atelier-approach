@@ -26,7 +26,7 @@ export function AppearanceSettings({ initial }: { initial: Theme }) {
     router.refresh();
   }
 
-  return <Group title="Aparência" footer="Vale neste aparelho. Algumas telas ainda ficam pretas enquanto são atualizadas.">
+  return <Group title="Aparência" footer="Vale neste aparelho.">
     <Row className="flex-wrap justify-between">
       <span className="text-body text-ink">Tema</span>
       <SegmentedControl label="Tema" options={options} value={theme} onChange={choose} />

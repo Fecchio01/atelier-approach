@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
-import { followsTheme, parseTheme, themeViewport } from '../../lib/theme';
+import { parseTheme, themeViewport } from '../../lib/theme';
 
 const css = readFileSync('app/globals.css', 'utf8');
 
@@ -33,16 +33,6 @@ describe('theme choice', () => {
     expect(themeViewport('dark')).toEqual({ themeColor: '#000000', colorScheme: 'dark' });
     expect(themeViewport('light')).toEqual({ themeColor: '#f5f5f7', colorScheme: 'light' });
     expect(themeViewport('auto').colorScheme).toBe('light dark');
-  });
-
-  test('only converted screens leave the black scope', () => {
-    expect(followsTheme('/equipe')).toBe(true);
-    expect(followsTheme('/configuracoes')).toBe(true);
-    expect(followsTheme('/equipe/pessoa')).toBe(true);
-    expect(followsTheme('/equipes')).toBe(false);
-    for (const screen of ['/', '/painel', '/metas', '/pesquisa', '/agentes', '/financeiro', '/relatorios']) expect(followsTheme(screen)).toBe(true);
-    // An address with no screen of its own still keeps the black scope.
-    expect(followsTheme('/pagina-que-nao-existe')).toBe(false);
   });
 });
 

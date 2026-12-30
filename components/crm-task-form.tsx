@@ -83,7 +83,7 @@ export function CrmTaskForm({ leads, members, currentMemberId, initialLeadId, in
   return <form onSubmit={(event) => void submit(event)} aria-label={initialTask ? 'Editar ação do funil' : 'Nova ação'} className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-4 sm:grid-cols-2">
     {titled ? <div className="flex items-center justify-between gap-3 sm:col-span-2">
         <h3 className="text-body font-semibold text-ink">{initialTask ? 'Editar ação' : 'Nova ação'}</h3>
-        <button type="button" onClick={onCancel} disabled={busy} className="min-h-tap rounded-control px-2 text-caption font-medium text-ink-3 hover:bg-surface-3 hover:text-ink disabled:opacity-50 md:min-h-9">Fechar</button>
+        <button type="button" onClick={onCancel} disabled={busy} className="min-h-tap rounded-control px-2 text-caption font-medium text-ink-3 hover:bg-surface-3 hover:text-ink disabled:opacity-50 desk:min-h-9">Fechar</button>
       </div> : null}
     {initialLeadId || initialTask ? <div className={labelClass}>
       Empresa

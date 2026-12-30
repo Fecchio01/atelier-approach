@@ -1,7 +1,6 @@
 'use client';
 
 import { motion, type Transition } from 'motion/react';
-import type { ReactNode } from 'react';
 
 export const motionTokens = {
   duration: {
@@ -17,7 +16,6 @@ export const motionTokens = {
     cardLift: 5
   },
   scale: {
-    panel: 0.985,
     cardHover: 1.012,
     cardPress: 0.992,
     chartPointHover: 1.7
@@ -40,22 +38,6 @@ export function getMotionTransition(reducedMotion: boolean, speed: MotionSpeed =
   };
 }
 
-export function getPanelMotionProps(reducedMotion: boolean) {
-  if (reducedMotion) {
-    return {
-      initial: { opacity: 0 },
-      animate: { opacity: 1 },
-      exit: { opacity: 0 }
-    };
-  }
-
-  return {
-    initial: { opacity: 0, y: motionTokens.distance.panel, scale: motionTokens.scale.panel },
-    animate: { opacity: 1, y: 0, scale: 1 },
-    exit: { opacity: 0, y: motionTokens.distance.panel, scale: motionTokens.scale.panel }
-  };
-}
-
 export function getReportsEntryMotionProps(reducedMotion: boolean) {
   if (reducedMotion) {
     return {
@@ -72,37 +54,16 @@ export function getReportsEntryMotionProps(reducedMotion: boolean) {
   };
 }
 
-export function getReportsCardMotionProps(reducedMotion: boolean) {
-  return {
-    initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: motionTokens.distance.panel },
-    whileInView: reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 },
-    exit: reducedMotion ? { opacity: 0 } : { opacity: 0, y: -motionTokens.distance.panel },
-    viewport: { once: true, amount: 0.16 },
-    whileHover: reducedMotion ? undefined : {
-      y: -motionTokens.distance.cardLift,
-      scale: motionTokens.scale.cardHover,
-      borderColor: 'var(--atelier-hover-line)',
-      boxShadow: '0 14px 30px rgba(0, 0, 0, 0.2)'
-    },
-    whileTap: reducedMotion ? undefined : { scale: motionTokens.scale.cardPress }
-  };
-}
-
 export function getDashboardCardMotionProps(reducedMotion: boolean) {
   return {
     whileHover: reducedMotion ? undefined : {
       y: -motionTokens.distance.cardLift,
       scale: motionTokens.scale.cardHover,
-      borderColor: 'var(--atelier-hover-line)',
-      boxShadow: '0 14px 30px rgba(0, 0, 0, 0.2)'
+      boxShadow: 'var(--ui-shadow-lift)'
     },
     whileTap: reducedMotion ? undefined : { scale: motionTokens.scale.cardPress },
     transition: reducedMotion ? getMotionTransition(true, 'fast') : springs.gentle
   };
-}
-
-export function getDashboardPanelMotionProps(reducedMotion: boolean) {
-  return getDashboardCardMotionProps(reducedMotion);
 }
 
 export function getDashboardLineMotionProps(reducedMotion: boolean) {
@@ -126,12 +87,6 @@ export function getDashboardTraceTransition(reducedMotion: boolean) {
     pathLength: getMotionTransition(reducedMotion, reducedMotion ? 'fast' : 'trace'),
     strokeWidth: reducedMotion ? getMotionTransition(true, 'fast') : springs.snappy
   };
-}
-
-export function MotionPanel({ children, className }: { children: ReactNode; className?: string }) {
-  return <motion.div {...getPanelMotionProps(false)} transition={getMotionTransition(false, 'fast')} className={className}>
-    {children}
-  </motion.div>;
 }
 
 export function MotionProgressFill({ value, className }: { value: number; className: string }) {

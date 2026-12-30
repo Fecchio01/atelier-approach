@@ -16,6 +16,14 @@ test.describe('screen audit', () => {
     expect(contrast).toHaveLength(2);
   });
 
+  test('reports text under 13px', async ({ page }) => {
+    await page.setContent(html('<p style="font-size:12px">miúdo</p><p style="font-size:13px">no limite</p><svg width="100" height="30"><text x="0" y="20" fill="#fff" style="font-size:10px">no desenho</text></svg>'));
+    const { small } = await auditPage(page);
+    expect(small.join('\n')).toContain('miúdo');
+    expect(small.join('\n')).toContain('no desenho');
+    expect(small).toHaveLength(2);
+  });
+
   test('reports small touch targets but not links inside a sentence', async ({ page }) => {
     await page.setContent(html('<button style="min-width:0;min-height:0;width:20px;height:20px" aria-label="miúdo"></button><button>amplo</button><p>Leia o <a href="#">regulamento</a> antes.</p><label style="display:flex;min-height:48px;min-width:200px"><input type="checkbox">aceito</label>'));
     const { touch } = await auditPage(page, { minTarget: 44 });
@@ -42,6 +50,14 @@ test.describe('screen audit', () => {
     expect(covered.join('\n')).toContain('sob o flutuante');
     expect(covered.join('\n')).not.toContain('livre');
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test('audits only an open menu, which is meant to cover what is behind it', async ({ page }) => {
+    await page.setContent(html('<p style="color:#555">atrás</p><button>coberto</button><div role="menu" style="position:fixed;inset:0;background:#111"><button style="color:#555;background:#000">no menu</button></div>'));
+    const { contrast, covered } = await auditPage(page);
+    expect(contrast.join('\n')).toContain('no menu');
+    expect(contrast.join('\n')).not.toContain('atrás');
+    expect(covered).toEqual([]);
   });
 
   test('audits only the open modal', async ({ page }) => {

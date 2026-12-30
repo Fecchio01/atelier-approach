@@ -249,7 +249,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <header className="space-y-4">
       <div>
         <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)] [overflow-wrap:anywhere]">{companyName}</p>
-        <h1 className="mt-1 text-largetitle font-bold text-ink">Visão operacional</h1>
+        <h1 className="mt-1 text-largetitle font-bold text-ink">Painel</h1>
         {!isNew && byPeriod((view) => <p className="mt-1 text-body text-ink-3">Indicadores do funil para {view.periodLabel.toLowerCase()}{view.imports.batchCount > 0 ? ` · inclui ${view.imports.batchCount} lote${view.imports.batchCount === 1 ? '' : 's'} importado${view.imports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>)}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -275,7 +275,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     {!isNew && <Card className="@container p-4 md:p-5">
       {byPeriod((view) => <dl className="grid grid-cols-6 gap-x-4 gap-y-4">
         <Result large className="col-span-6 @md:col-span-3" label="Receita vendida" value={formatMoney(Math.round(view.metrics.sales))} detail={`${view.metrics.won} negócio${view.metrics.won === 1 ? '' : 's'} ganho${view.metrics.won === 1 ? '' : 's'}`} />
-        <Result large className="col-span-6 @md:col-span-3" label="MRR" value={formatMoney(Math.round(view.metrics.mrr))} detail="Receita recorrente" />
+        <Result large className="col-span-6 @md:col-span-3" label="Mensalidade (MRR)" value={formatMoney(Math.round(view.metrics.mrr))} detail="Receita recorrente" />
         <Result className="col-span-2 border-t border-line pt-3" label="Abordagens" value={view.metrics.approaches} />
         <Result className="col-span-2 border-t border-line pt-3" label="Interesses" value={view.metrics.interests} />
         <Result className="col-span-2 border-t border-line pt-3" label="Reuniões" value={view.metrics.meetings} />
@@ -294,15 +294,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {byPeriod((view) => <DashboardTrendChart data={view.trend} periodLabel={view.periodLabel} />)}
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Panel title="Follow-ups" description="Feitos nos últimos 7 dias e agendados para os próximos.">
+        <Panel title="Retornos" description="Feitos nos últimos 7 dias e agendados para os próximos.">
           {byPeriod((view) => <>
             <p className="mt-2 text-caption text-ink-3">Concluídos no período <strong className="ml-1 text-body font-semibold tabular-nums text-ink">{view.metrics.goalActuals.followUpsCompleted}</strong></p>
             <FollowUpChart overdue={view.metrics.overdue.length} today={view.metrics.dueToday.length} completed={completedByDay} upcoming={upcomingByDay} />
             {view.metrics.overdue.length + view.metrics.dueToday.length + view.metrics.upcoming.length > 0 && <details className="mt-3 border-t border-line pt-1">
-              <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink md:min-h-9">Ver as empresas</summary>
+              <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink desk:min-h-9">Ver as empresas</summary>
               <div className="mt-2 grid gap-4">
                 {[
-                  { id: 'overdue', title: 'Em atraso', list: view.metrics.overdue, empty: 'Nenhum follow-up vencido.', overdue: true },
+                  { id: 'overdue', title: 'Em atraso', list: view.metrics.overdue, empty: 'Nenhum retorno vencido.', overdue: true },
                   { id: 'today', title: 'Para hoje', list: view.metrics.dueToday, empty: 'Nenhum retorno para hoje.' },
                   { id: 'upcoming', title: 'Próximos', list: view.metrics.upcoming, empty: 'Nenhum retorno futuro pendente.', upcoming: true }
                 ].map((group) => <section key={group.id} className="min-w-0" aria-labelledby={`${group.id}-followups-heading`}>

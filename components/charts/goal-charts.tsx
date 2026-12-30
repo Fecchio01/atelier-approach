@@ -7,7 +7,7 @@ import { RingKey, Rings } from './rings';
 
 export const goalMetricLabels: Record<GoalMetricKey, string> = {
   approaches: 'Abordagens', interests: 'Interesses', meetings: 'Reuniões', proposalsSent: 'Propostas enviadas',
-  sales: 'Vendas', revenue: 'Receita', mrr: 'MRR', followUpsCompleted: 'Follow-ups', conversionRate: 'Conversão'
+  sales: 'Vendas', revenue: 'Receita', mrr: 'Mensalidade (MRR)', followUpsCompleted: 'Retornos', conversionRate: 'Conversão'
 };
 
 // The first three with a goal take the large concentric rings.
@@ -103,7 +103,7 @@ export function GoalCharts({ progress, hasApproaches, elapsed, daysLeft, showTim
     </div> : <p className="text-body text-ink-3">Nenhuma meta definida neste período.</p>}
 
     {compact && others.length + free.length > 0 ? <details className="border-t border-line">
-      <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink md:min-h-9">Ver as outras {others.length + free.length} metas e indicadores</summary>
+      <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink desk:min-h-9">Ver as outras {others.length + free.length} metas e indicadores</summary>
       <div className="flex flex-col gap-5 pt-1">{rest}</div>
     </details> : rest}
 

@@ -127,7 +127,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <Card className="@container p-4 md:p-5">
       <dl className="grid grid-cols-6 gap-x-4 gap-y-4">
         <Stat large className="col-span-6 @md:col-span-3" label="Receita vendida" value={formatMoney(report.revenue.sales)} detail="Negócios ganhos no período" />
-        <Stat large className="col-span-6 @md:col-span-3" label="MRR" value={formatMoney(report.revenue.mrr)} detail="Receita mensal desses negócios" />
+        <Stat large className="col-span-6 @md:col-span-3" label="Mensalidade (MRR)" value={formatMoney(report.revenue.mrr)} detail="Receita mensal desses negócios" />
         <Stat className="col-span-3 border-t border-line pt-3 @md:col-span-2" label="Abordagens" value={report.conversion.approaches} detail="Empresas abordadas pela primeira vez" />
         <Stat className="col-span-3 border-t border-line pt-3 @md:col-span-2" label="Interesses" value={report.goalActuals.interests} detail="Chegaram a Qualificado" />
         <Stat className="col-span-3 border-t border-line pt-3 @md:col-span-2" label="Reuniões" value={report.goalActuals.meetings} detail="Avanços para reunião" />
@@ -144,7 +144,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </Panel>
     </div>
 
-    <Panel id="follow-ups-title" title="Follow-ups" description="Pendentes e vencidos pela data marcada; concluídos pela data de conclusão.">
+    <Panel id="follow-ups-title" title="Retornos" description="Pendentes e vencidos pela data marcada; concluídos pela data de conclusão.">
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
         <Stat label="Pendentes" value={report.followUps.pending} />
         <Stat label="Vencidos" value={report.followUps.overdue} />

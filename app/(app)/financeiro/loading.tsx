@@ -4,7 +4,7 @@ export default function FinanceLoading() {
   return <section aria-busy="true" aria-label="Carregando Financeiro" className="mx-auto max-w-5xl space-y-4 p-page pt-6 md:pt-10">
     <header className="pb-2">
       <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)]">Visão financeira</p>
-      <h1 className="mt-1 text-largetitle font-bold text-ink">Faturamento registrado</h1>
+      <h1 className="mt-1 text-largetitle font-bold text-ink">Financeiro</h1>
       <p role="status" className="sr-only">Carregando os valores.</p>
     </header>
     <Card className="p-4 md:p-5">

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { dataDir, outputDir } from './env';
 import type { ScreenRecord } from './fixtures';
 
-const columns = [['contrast', 'Contraste'], ['touch', 'Toque'], ['clipped', 'Texto cortado'], ['covered', 'Coberto'], ['errors', 'Erros']] as const;
+const columns = [['contrast', 'Contraste'], ['touch', 'Toque'], ['clipped', 'Texto cortado'], ['covered', 'Coberto'], ['small', 'Letra miúda'], ['errors', 'Erros']] as const;
 
 export default function report() {
   // Starting the dev server with its own output folder rewrites this reference.

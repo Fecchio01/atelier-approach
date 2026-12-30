@@ -245,7 +245,7 @@ export function SearchPalette({ user, navigate, onSignOut }: {
     aria-label="Busca"
     onCancel={(event) => { event.preventDefault(); close(); }}
     onClick={(event) => { if (event.target === event.currentTarget) close(); }}
-    className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-start justify-center border-0 bg-transparent p-0 text-ink backdrop:bg-[var(--ui-scrim,rgba(0,0,0,0.6))] open:flex"
+    className="ui-search fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-start justify-center border-0 bg-transparent p-0 text-ink open:flex"
   >
     {/* The input stays mounted while closed, so opening can focus it inside the same tap. */}
     <div className="material-sheet flex h-full w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)] shadow-float md:mt-[12vh] md:h-auto md:max-h-[min(36rem,76vh)] md:w-[38rem] md:rounded-sheet md:border md:border-line md:pt-0">

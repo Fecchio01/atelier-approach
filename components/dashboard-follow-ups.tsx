@@ -17,7 +17,7 @@ export function DashboardFollowUps({ followUps, empty, nameFor, overdue = false,
   upcoming?: boolean;
 }) {
   const renderFollowUp = (followUp: MetricFollowUp) => {
-    const companyName = followUp.lead?.name ?? 'Lead sem nome';
+    const companyName = followUp.lead?.name ?? 'Empresa sem nome';
     const details = <>
       <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-control ${overdue ? 'bg-danger/10 text-danger' : 'bg-brand-soft text-brand-ink'}`}>
         {overdue ? <CalendarCheckIcon size={17} weight="regular" aria-hidden="true" /> : <CheckCircleIcon size={17} weight="regular" aria-hidden="true" />}
@@ -44,7 +44,7 @@ export function DashboardFollowUps({ followUps, empty, nameFor, overdue = false,
       {visibleFollowUps.map(renderFollowUp)}
       {remainingFollowUps.length > 0 && <li className="py-2">
         <details>
-          <summary className="flex min-h-tap cursor-pointer list-none items-center text-caption font-semibold text-brand-ink md:min-h-9">
+          <summary className="flex min-h-tap cursor-pointer list-none items-center text-caption font-semibold text-brand-ink desk:min-h-9">
             Ver mais {remainingFollowUps.length} {remainingFollowUps.length === 1 ? 'empresa' : 'empresas'}
           </summary>
           <ul className="mt-1 divide-y divide-line">{remainingFollowUps.map(renderFollowUp)}</ul>

@@ -165,7 +165,7 @@ describe('lead routes', () => {
     );
 
     expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({ error: 'Lead não encontrado.' });
+    await expect(response.json()).resolves.toEqual({ error: 'Empresa não encontrada.' });
   });
 
   test('records a new contact on the existing lead when the OSM record is already in the CRM', async () => {

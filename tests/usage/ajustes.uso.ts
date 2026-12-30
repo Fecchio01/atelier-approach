@@ -53,8 +53,8 @@ for (const role of ['dono', 'gestor', 'vendedor'] as const) {
         }
         await shot('servicos');
         await parts.getByRole('radio', { name: 'Retorno' }).click();
-        await expect(page.getByLabel('Intervalo do follow-up (dias)')).toHaveCount(manages ? 1 : 0);
-        if (!manages) await expect(page.getByText('Follow-up sem data escolhida')).toBeVisible();
+        await expect(page.getByLabel('Intervalo do retorno (dias)')).toHaveCount(manages ? 1 : 0);
+        if (!manages) await expect(page.getByText('Retorno sem data escolhida')).toBeVisible();
         await shot('retorno');
 
         await page.getByRole('tab', { name: 'Automação' }).click();
@@ -95,7 +95,7 @@ test.describe('ajustes continuam salvando', () => {
     await said('Serviço arquivado.');
 
     await parts.getByRole('radio', { name: 'Retorno' }).click();
-    await page.getByLabel('Intervalo do follow-up (dias)').fill('4');
+    await page.getByLabel('Intervalo do retorno (dias)').fill('4');
     await page.getByRole('button', { name: 'Salvar intervalo' }).click();
     await said('Intervalo salvo: 4 dias.');
 

@@ -423,20 +423,20 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
   const columnClass = 'rounded-card p-1 transition-colors data-[over=true]:bg-brand-soft data-[over=true]:outline-2 data-[over=true]:outline-dashed data-[over=true]:outline-brand-ink';
 
   function renderHeader(stage: FunnelStage, title: string, sticky = false) {
-    return <header className={`flex items-baseline justify-between gap-2 px-2 py-2 ${sticky ? 'xl:sticky xl:top-0 xl:z-10 xl:bg-canvas' : ''}`}>
+    return <header className={`flex items-baseline justify-between gap-2 px-2 py-2 ${sticky ? '@[60rem]:sticky @[60rem]:top-0 @[60rem]:z-10 @[60rem]:bg-canvas' : ''}`}>
       <h2 className="text-body font-semibold text-ink">{title}</h2>
       <span className="text-caption tabular-nums text-ink-3">{count(stage)}</span>
     </header>;
   }
 
-  return <div ref={root} className="space-y-4" onClickCapture={(event) => { if (swallowClick.current) { event.preventDefault(); event.stopPropagation(); } }}>
+  return <div ref={root} className="@container space-y-4" onClickCapture={(event) => { if (swallowClick.current) { event.preventDefault(); event.stopPropagation(); } }}>
     {moveError ? <div ref={errorBox} role="alert" className="flex items-center gap-2 rounded-card bg-danger/10 py-1.5 pl-4 pr-1.5 text-body text-danger">
       <span className="min-w-0 flex-1">{moveError}</span>
       <button type="button" aria-label="Fechar aviso" onClick={() => setMoveError('')} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3"><XIcon size={18} aria-hidden="true" /></button>
     </div> : null}
     <div className="flex items-center gap-2">
-    <div role="tablist" aria-label="Visões do funil" className="flex w-full min-w-0 max-w-md rounded-control bg-surface-2 p-0.5">
-      {views.map(({ view, id, label }, index) => <button key={view} ref={(element) => { tabs.current[index] = element; }} id={`crm-${id}-tab`} type="button" role="tab" aria-selected={activeView === view} aria-controls={`crm-${id}-panel`} tabIndex={activeView === view ? 0 : -1} onClick={() => selectView(view)} onKeyDown={(event) => handleTabKey(event, index)} className={`min-h-tap flex-auto rounded-[calc(var(--radius-control)-2px)] px-3 text-body md:min-h-9 ${activeView === view ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>
+    <div role="tablist" aria-label="Visões do funil" className="flex w-full min-w-0 max-w-md flex-wrap rounded-control bg-surface-2 p-0.5">
+      {views.map(({ view, id, label }, index) => <button key={view} ref={(element) => { tabs.current[index] = element; }} id={`crm-${id}-tab`} type="button" role="tab" aria-selected={activeView === view} aria-controls={`crm-${id}-panel`} tabIndex={activeView === view ? 0 : -1} onClick={() => selectView(view)} onKeyDown={(event) => handleTabKey(event, index)} className={`min-h-tap flex-auto rounded-[calc(var(--radius-control)-2px)] px-3 text-body desk:min-h-9 ${activeView === view ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>
         {label}
         {view === 'CLIENTS' ? <span className="tabular-nums text-brand-ink"> {expectedClients > activeClients.length ? `${activeClients.length}/${expectedClients}` : activeClients.length}</span> : null}
       </button>)}
@@ -467,14 +467,14 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
       {boardFilter !== 'all' ? <Button variant="quiet" onClick={() => setBoardFilter('all')}>{filters.find((item) => item.value === boardFilter)!.label}<XIcon size={14} aria-label="remover filtro" /></Button> : null}
       {sortOrder !== 'current' ? <Button variant="quiet" onClick={() => setSortOrder('current')}>Ordem: {sorts.find((item) => item.value === sortOrder)!.label}<XIcon size={14} aria-label="remover ordem" /></Button> : null}
     </div> : null}
-    <nav aria-label="Ir para uma etapa" className="-mx-page flex gap-2 overflow-x-auto px-page [scrollbar-width:none] xl:hidden">
+    <nav aria-label="Ir para uma etapa" className="-mx-page flex gap-2 overflow-x-auto px-page [scrollbar-width:none] @[60rem]:hidden">
       {[...boardStages, 'NO_RESPONSE' as const, 'DISCARDED' as const].map((stage) => <Button key={stage} className="shrink-0 rounded-full" onClick={() => goTo(stage)}>
         {stage === 'DISCARDED' ? 'Lixeira' : stageLabels[stage]} <span className="font-normal tabular-nums text-ink-3">{count(stage)}</span>
       </Button>)}
     </nav>
-    <div ref={scroller} data-testid="crm-funnel-scroller" role="region" aria-label="Funil" tabIndex={0} className="-mx-page snap-x snap-proximity scroll-px-page overflow-x-auto px-page pb-2 data-[dragging=true]:snap-none xl:mx-0 xl:overflow-visible xl:px-0">
-      <div className="flex min-w-max items-stretch gap-2 xl:grid xl:min-w-0 xl:grid-cols-6">
-        {boardStages.map((stage) => <section key={stage} aria-label={stageLabels[stage]} data-column={stage} data-drop-stage={stage} className={`flex w-[min(17rem,80vw)] shrink-0 snap-start flex-col xl:w-auto xl:min-w-0 ${columnClass}`}>
+    <div ref={scroller} data-testid="crm-funnel-scroller" role="region" aria-label="Funil" tabIndex={0} className="-mx-page snap-x snap-proximity scroll-px-page overflow-x-auto px-page pb-2 data-[dragging=true]:snap-none @[60rem]:mx-0 @[60rem]:overflow-visible @[60rem]:px-0">
+      <div className="flex min-w-max items-stretch gap-2 @[60rem]:grid @[60rem]:min-w-0 @[60rem]:grid-cols-6">
+        {boardStages.map((stage) => <section key={stage} aria-label={stageLabels[stage]} data-column={stage} data-drop-stage={stage} className={`flex w-[min(17rem,80vw)] shrink-0 snap-start flex-col @[60rem]:w-auto @[60rem]:min-w-0 ${columnClass}`}>
           {renderHeader(stage, stageLabels[stage], true)}
           <div data-testid="crm-stage-lead-list" className="grid content-start gap-2">{renderCards(stage)}</div>
         </section>)}

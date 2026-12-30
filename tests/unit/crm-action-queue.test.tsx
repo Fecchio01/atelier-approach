@@ -21,7 +21,7 @@ describe('CRM action queue presentation', () => {
     expect(html).toContain('Enviar proposta');
     expect(html).toContain('Retornar ligação');
     expect(html).toContain('Tarefa');
-    expect(html).toContain('Follow-up');
+    expect(html).toContain('>Retorno<');
     expect(html).toContain('Editar');
     expect(html).toContain('Concluir');
     expect(html).toContain('Cancelar');

@@ -35,14 +35,14 @@ export default async function FinancePage() {
   const withoutSales = cycles.every((cycle) => cycle.sales === 0 && cycle.count === 0);
 
   return <ReportsMotionSurface testId="finance-page-canvas" className="mx-auto max-w-5xl space-y-4 p-page pt-6 md:pt-10">
-    <PageHeading eyebrow="Visão financeira" title="Faturamento registrado" description="Vendas e MRR informados ao fechar negócios. São contratos registrados, não recebimentos nem fluxo de caixa." action={<ExportMenu kind="sales" label="Mais ações do financeiro" />} />
+    <PageHeading eyebrow="Visão financeira" title="Financeiro" description="Vendas e mensalidades informadas ao fechar negócios. São contratos registrados, não recebimentos nem fluxo de caixa." action={<ExportMenu kind="sales" label="Mais ações do financeiro" />} />
 
     <Card className="@container p-4 md:p-5">
       <p className="text-caption text-ink-3">Ciclo atual: {cycleLabel(current)}</p>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-4">
         <Stat large className="col-span-2 @md:col-span-1" label="Vendas no ciclo" value={formatMoney(current.sales)} detail={plural(current.count, 'negócio fechado', 'negócios fechados')} />
-        <Stat large className="col-span-2 @md:col-span-1" label="MRR vendido no ciclo" value={formatMoney(current.mrr)} detail="Receita mensal dos negócios deste ciclo" />
-        <Stat className="col-span-2 border-t border-line pt-3 @md:col-span-1" label="MRR em negócios ganhos" value={formatMoney(allMrr)} detail="Todas as vendas registradas, sem as estornadas" />
+        <Stat large className="col-span-2 @md:col-span-1" label="Mensalidade (MRR) vendida no ciclo" value={formatMoney(current.mrr)} detail="Receita mensal dos negócios deste ciclo" />
+        <Stat className="col-span-2 border-t border-line pt-3 @md:col-span-1" label="Mensalidade (MRR) em negócios ganhos" value={formatMoney(allMrr)} detail="Todas as vendas registradas, sem as estornadas" />
         <Stat className="col-span-2 border-t border-line pt-3 @md:col-span-1" label="Ticket médio do ciclo" value={formatMoney(current.count ? Math.round(current.sales / current.count * 100) / 100 : 0)} detail="Valor de venda ÷ negócios fechados" />
       </dl>
       {(current.imported.count > 0 || current.imported.sales > 0 || current.imported.mrr > 0) && <p className="mt-3 border-t border-line pt-3 text-caption text-ink-3">Este ciclo inclui resultados importados: {plural(current.imported.count, 'venda', 'vendas')}, {formatMoney(current.imported.sales)} em vendas e {formatMoney(current.imported.mrr)} de MRR, sem empresa identificada.</p>}
@@ -57,7 +57,7 @@ export default async function FinancePage() {
             name: <>{cycleLabel(cycle)}{cycle === current ? <strong className="ml-1 font-semibold text-ink">(atual)</strong> : null}</>,
             value: formatMoney(cycle.sales),
             ratio: cycle.sales / largest,
-            detail: cycle.count || cycle.mrr ? `${plural(cycle.count, 'negócio', 'negócios')} · MRR ${formatMoney(cycle.mrr)}` : undefined
+            detail: cycle.count || cycle.mrr ? `${plural(cycle.count, 'negócio', 'negócios')} · mensalidade ${formatMoney(cycle.mrr)}` : undefined
           }))} />}
         </div>
       </Panel>
@@ -85,6 +85,6 @@ function SaleRow({ sale }: { sale: Sale }) {
       <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{sale.name?.trim() || 'Empresa sem nome'}</p>
       <p className="text-caption text-ink-3">{fullDay.format(sale.occurredAt)}</p>
     </div>
-    <p className="min-w-0 text-body tabular-nums text-ink [overflow-wrap:anywhere]">{formatMoney(sale.saleValue)} <span className="text-caption text-ink-3">MRR {formatMoney(sale.mrr)}</span></p>
+    <p className="min-w-0 text-body tabular-nums text-ink [overflow-wrap:anywhere]">{formatMoney(sale.saleValue)} <span className="text-caption text-ink-3">Mensalidade {formatMoney(sale.mrr)}</span></p>
   </li>;
 }

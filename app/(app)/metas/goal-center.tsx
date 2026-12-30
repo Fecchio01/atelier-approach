@@ -82,7 +82,7 @@ export function GoalCenter({
         aria-selected={selectedKind === kind}
         aria-controls={`goal-panel-${kind.toLowerCase()}`}
         onClick={() => selectPeriod(kind)}
-        className={`min-h-tap rounded-[calc(var(--radius-control)-2px)] px-4 text-body md:min-h-8 ${selectedKind === kind ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}
+        className={`min-h-tap rounded-[calc(var(--radius-control)-2px)] px-4 text-body desk:min-h-8 ${selectedKind === kind ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}
       >{label}</button>)}
     </div>
 

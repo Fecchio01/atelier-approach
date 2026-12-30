@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-export type Findings = { contrast: string[]; touch: string[]; clipped: string[]; covered: string[] };
+export type Findings = { contrast: string[]; touch: string[]; clipped: string[]; covered: string[]; small: string[] };
 
 /**
  * Checks what is on screen right now. With a modal open, only the modal counts,
@@ -13,9 +13,10 @@ export function auditPage(page: Page, { minTarget = 24 }: { minTarget?: number }
 
 // Runs in the browser: it must not use anything from outside its own body.
 function inPage({ minTarget }: { minTarget: number }): Findings {
-  const found = { contrast: new Set<string>(), touch: new Set<string>(), clipped: new Set<string>(), covered: new Set<string>() };
+  const found = { contrast: new Set<string>(), touch: new Set<string>(), clipped: new Set<string>(), covered: new Set<string>(), small: new Set<string>() };
   const controls = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=link],[role=switch]';
-  const modals = [...document.querySelectorAll('dialog:modal')];
+  // An open menu counts like a window: it is meant to cover what is behind it, which is audited without it.
+  const modals = [...document.querySelectorAll('dialog:modal'), ...document.querySelectorAll('[role=menu]')];
   const root: Element = modals[modals.length - 1] ?? document.body;
 
   const ownText = (element: Element) => [...element.childNodes]
@@ -80,6 +81,9 @@ function inPage({ minTarget }: { minTarget: number }): Findings {
       const size = parseFloat(style.fontSize);
       const needed = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
       const value = ratio(element);
+      // 13px is the smallest text of the design base. A chart scaled down draws it smaller than its CSS says.
+      const drawn = element instanceof SVGGraphicsElement ? size * Math.abs(element.getScreenCTM()?.a ?? 1) : size;
+      if (drawn < 12.9) found.small.add(`${Math.round(drawn * 10) / 10}px — "${text.slice(0, 60)}"`);
       if (value < needed) found.contrast.add(`${value.toFixed(1)}:1 (mínimo ${needed}:1), ${size}px — "${text.slice(0, 60)}"`);
     }
 
@@ -150,5 +154,5 @@ function inPage({ minTarget }: { minTarget: number }): Findings {
   }
   restore();
 
-  return { contrast: [...found.contrast], touch: [...found.touch], clipped: [...found.clipped], covered: [...found.covered] };
+  return { contrast: [...found.contrast], touch: [...found.touch], clipped: [...found.clipped], covered: [...found.covered], small: [...found.small] };
 }

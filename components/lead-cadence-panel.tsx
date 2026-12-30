@@ -32,7 +32,7 @@ export function LeadCadencePanel({ leadId }: { leadId: string }) {
   }
 
   return <section className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-4">
-    <div><h3 className="text-body font-semibold text-ink">Cadência assistida de follow-up</h3><p className="mt-1 text-body text-ink-3">Após sua ativação, cria uma tarefa em 2 dias úteis e, se você concluir a primeira ação, uma segunda 3 dias úteis depois. Nenhuma mensagem é enviada automaticamente.</p></div>
+    <div><h3 className="text-body font-semibold text-ink">Cadência assistida de retorno</h3><p className="mt-1 text-body text-ink-3">Após sua ativação, cria uma tarefa em 2 dias úteis e, se você concluir a primeira ação, uma segunda 3 dias úteis depois. Nenhuma mensagem é enviada automaticamente.</p></div>
     {enrollment && <div className="border-t border-line pt-3"><p className="text-body font-semibold text-ink">{statusLabels[enrollment.status] ?? enrollment.status} · {enrollment.attempt}/2 ações</p>{enrollment.status === 'ACTIVE' && <p className="mt-1 text-caption text-ink-3">Próxima tarefa: {new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(enrollment.nextDueAt))}</p>}{enrollment.pauseReason && <p className="mt-1 text-caption text-warning">{enrollment.pauseReason}</p>}</div>}
     {notice && <p role="status" className="text-body text-ink-2">{notice}</p>}
     <div className="flex flex-wrap gap-2">

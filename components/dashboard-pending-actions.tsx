@@ -71,7 +71,7 @@ export function DashboardPendingActions({ actions }: { actions: DashboardPending
           {group.actions.slice(0, visiblePerGroup).map((action) => <ActionItem key={action.leadId} action={action} color={group.color} longest={longest} />)}
         </ul>
         {group.actions.length > visiblePerGroup && <details>
-          <summary className="flex min-h-tap cursor-pointer list-none items-center px-2 text-caption font-semibold text-brand-ink md:min-h-9">
+          <summary className="flex min-h-tap cursor-pointer list-none items-center px-2 text-caption font-semibold text-brand-ink desk:min-h-9">
             Ver mais {group.actions.length - visiblePerGroup}
           </summary>
           <ul>{group.actions.slice(visiblePerGroup).map((action) => <ActionItem key={action.leadId} action={action} color={group.color} longest={longest} />)}</ul>

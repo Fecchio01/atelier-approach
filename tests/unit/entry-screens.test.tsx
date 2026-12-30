@@ -31,7 +31,6 @@ const invite = async (token: string) => renderToStaticMarkup(await InvitePage({ 
 /** An entry screen: follows the theme, in the product colours, with no fixed colour. */
 function expectEntryScreen(markup: string) {
   expect(markup).toContain('data-default-brand');
-  expect(markup).not.toContain('data-theme-legacy');
   expect(markup).not.toMatch(/atelier-(green|surface|line|black)|text-white|bg-black|#[0-9a-f]{6}/i);
   expect(markup).not.toMatch(/text-(xs|\[1[0-2]px\])/);
 }

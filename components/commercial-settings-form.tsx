@@ -166,7 +166,7 @@ export function FollowUpSettings({ followUpDelayDays }: { followUpDelayDays: num
   return <form onSubmit={saveDelay} noValidate className="space-y-4">
     {notices}
     <Group title="Prazo de retorno" footer="Usado ao entrar em Follow-up sem escolher uma data. Retornos já agendados mantêm seu vencimento.">
-      <Row><Field label="Intervalo do follow-up (dias)" type="number" required min="1" max={MAX_FOLLOW_UP_DELAY_DAYS} step="1" inputMode="numeric" disabled={busy} value={delay} onChange={(event) => setDelay(event.target.value)} className="flex-1" /></Row>
+      <Row><Field label="Intervalo do retorno (dias)" type="number" required min="1" max={MAX_FOLLOW_UP_DELAY_DAYS} step="1" inputMode="numeric" disabled={busy} value={delay} onChange={(event) => setDelay(event.target.value)} className="flex-1" /></Row>
     </Group>
     <Button type="submit" variant="primary" disabled={busy} className="w-full sm:w-auto">Salvar intervalo</Button>
   </form>;

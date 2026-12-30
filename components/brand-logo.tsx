@@ -22,7 +22,7 @@ export function BrandLogo({ className = 'w-[150px]', priority = false }: { class
       unoptimized
       className="-my-[7%] h-auto w-full [display:var(--ui-logo-on-light)]"
     />
-    <span aria-hidden="true" className="w-full whitespace-nowrap pl-1 text-caption leading-[1.2] text-ink-3">
+    <span aria-hidden="true" className="w-full pl-1 text-caption leading-[1.2] text-ink-3">
       Sua operação comercial
     </span>
   </span>;

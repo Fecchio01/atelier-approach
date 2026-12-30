@@ -28,7 +28,7 @@ export function ReportPeriodNavigation({ activePeriod, date }: { activePeriod: R
       const locked = pendingPeriod !== null;
       return <Link key={link.period} href={link.href} aria-current={active ? 'page' : undefined} aria-disabled={locked ? true : undefined} tabIndex={locked ? -1 : undefined} onNavigate={(event) => {
         if (active || !beginNavigation(link.period)) event.preventDefault();
-      }} className={`inline-flex min-h-tap flex-1 items-center justify-center whitespace-nowrap rounded-control px-3 text-center text-body font-semibold sm:flex-none sm:px-4 md:min-h-9 ${locked ? 'pointer-events-none opacity-60' : ''} ${active ? 'bg-surface-3 text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>
+      }} className={`inline-flex min-h-tap flex-1 items-center justify-center whitespace-nowrap rounded-control px-3 text-center text-body font-semibold sm:flex-none sm:px-4 desk:min-h-9 ${locked ? 'pointer-events-none opacity-60' : ''} ${active ? 'bg-surface-3 text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>
         {link.label}
       </Link>;
     })}

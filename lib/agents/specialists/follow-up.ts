@@ -61,7 +61,7 @@ export async function processFollowUpCadences(now = new Date(), database = prism
       if (reserved.count !== 1) return 'SKIP' as const;
       const attempt = enrollment.attempt + 1;
       const contactType = enrollment.lead.whatsapp ? CrmTaskType.WHATSAPP : enrollment.lead.phone ? CrmTaskType.PHONE : CrmTaskType.OTHER;
-      const title = `Revisar follow-up #${attempt}: ${enrollment.lead.name ?? 'empresa'}`.slice(0, 160);
+      const title = `Revisar retorno #${attempt}: ${enrollment.lead.name ?? 'empresa'}`.slice(0, 160);
       const assigneeId = await activeAssigneeId(tx, enrollment.ownerId);
       const task = await tx.crmTask.create({ data: {
         leadId: enrollment.leadId, title, type: contactType,

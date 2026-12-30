@@ -75,7 +75,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       followUps: { orderBy: [{ state: 'asc' }, { dueDate: 'asc' }] }
     }
   });
-  if (!lead) return Response.json({ error: 'Lead não encontrado.' }, { status: 404 });
+  if (!lead) return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
 
   const actorIds = [...new Set(lead.activities.map((activity) => activity.actorId))];
   const members = actorIds.length ? await prisma.memberProfile.findMany({
@@ -131,11 +131,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     && body.expectedVersion >= 1 && body.expectedVersion <= 2_147_483_647
     ? body.expectedVersion : undefined;
   if (hasExpectedVersion && expectedVersion === undefined) {
-    return Response.json({ error: 'A versão do lead é inválida. Atualize a empresa e tente novamente.' }, { status: 400 });
+    return Response.json({ error: 'A versão da empresa é inválida. Atualize a empresa e tente novamente.' }, { status: 400 });
   }
   if (hasStage && (!expectedStage || !expectedStageEnteredAt || Number.isNaN(expectedStageEnteredAt.valueOf())
     || expectedStageEnteredAt.toISOString() !== body.expectedStageEnteredAt)) {
-    return Response.json({ error: 'Informe a etapa atual e a data de entrada válidas. Atualize o lead e tente novamente.' }, { status: 400 });
+    return Response.json({ error: 'Informe a etapa atual e a data de entrada válidas. Atualize a empresa e tente novamente.' }, { status: 400 });
   }
 
   const hasSaleValue = Object.prototype.hasOwnProperty.call(body, 'saleValue');
@@ -185,7 +185,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const dueDate = parseDueDate(body.followUpAt);
   if (dueDate === null) return Response.json({ error: 'Data de retorno inválida.' }, { status: 400 });
   if (followUpAction === 'RESCHEDULE' && !dueDate) {
-    return Response.json({ error: 'Informe a data e hora do follow-up.' }, { status: 400 });
+    return Response.json({ error: 'Informe a data e hora do retorno.' }, { status: 400 });
   }
 
   let meetingAt: Date | null | undefined;
@@ -205,7 +205,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   if (!stage && !followUpAction && !body.activity && !hasFinancials && !hasMeetingAt) {
-    return Response.json({ error: 'Informe uma atualização para o lead.' }, { status: 400 });
+    return Response.json({ error: 'Informe uma atualização para a empresa.' }, { status: 400 });
   }
 
   const discardNote = optionalText(body.discardNote);
@@ -478,14 +478,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (updatedLead instanceof LeadVersionConflictError) return Response.json({
     code: 'LEAD_VERSION_CONFLICT', currentVersion: updatedLead.currentVersion
   }, { status: 409 });
-  if (updatedLead === 'LEAD_NOT_FOUND') return Response.json({ error: 'Lead não encontrado.' }, { status: 404 });
-  if (updatedLead === 'ALREADY_WON') return Response.json({ error: 'Este lead já está marcado como ganho. Reabra-o antes de registrar uma nova venda.' }, { status: 409 });
+  if (updatedLead === 'LEAD_NOT_FOUND') return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
+  if (updatedLead === 'ALREADY_WON') return Response.json({ error: 'Esta empresa já está marcada como ganha. Reabra-a antes de registrar uma nova venda.' }, { status: 409 });
   if (updatedLead === 'WON_CANNOT_SCHEDULE_FOLLOW_UP') return Response.json({ error: 'Reabra o negócio antes de agendar um follow-up.' }, { status: 409 });
   if (updatedLead === 'FINANCIALS_REQUIRE_WON') return Response.json({ error: 'Os valores financeiros só podem ser alterados em um negócio ganho.' }, { status: 400 });
   if (updatedLead === 'INVALID_SERVICE_SELECTION') return Response.json({ error: 'Um ou mais serviços não existem ou estão arquivados. Nenhuma alteração foi salva.' }, { status: 400 });
   if (updatedLead === 'POST_FOLLOW_UP_COOLDOWN') return Response.json({ error: 'Aguarde o encerramento do prazo pós-follow-up antes de agendar outro retorno.' }, { status: 409 });
-  if (updatedLead === 'MEETING_DATE_REQUIRES_MEETING_STAGE') return Response.json({ error: 'A data da reunião só pode ser informada quando o lead estiver na etapa Reunião.' }, { status: 409 });
-  if (updatedLead === null) return Response.json({ error: 'Follow-up não encontrado para este lead.' }, { status: 404 });
+  if (updatedLead === 'MEETING_DATE_REQUIRES_MEETING_STAGE') return Response.json({ error: 'A data da reunião só pode ser informada quando a empresa estiver na etapa Reunião.' }, { status: 409 });
+  if (updatedLead === null) return Response.json({ error: 'Retorno não encontrado para esta empresa.' }, { status: 404 });
   if (updatedLead === false) return Response.json({ error: 'Este follow-up já foi encerrado.' }, { status: 409 });
   return Response.json({ lead: updatedLead, ...(undo ? { undo: signStageUndo(undo) } : {}) });
 }
@@ -497,7 +497,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
   const { id } = await params;
   const deleted = await prisma.lead.deleteMany({ where: { id } });
-  if (deleted.count === 0) return Response.json({ error: 'Lead não encontrado.' }, { status: 404 });
+  if (deleted.count === 0) return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
 
   return Response.json({ success: true });
 }

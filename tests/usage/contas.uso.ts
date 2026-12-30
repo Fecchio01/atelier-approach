@@ -180,6 +180,8 @@ test('envio de uma aba da conta anterior é recusado pelo servidor e nada é gra
   // The same from a button that is a server action: "Sair" in a tab of the previous account.
   await switchTo(page, horizonte, 'Horizonte');
   await open(old, '/equipe');
+  // Screens fetched ahead of a click would be refused first and take the tab away before the button is pressed.
+  await old.route((url) => url.searchParams.has('_rsc'), (route) => route.abort());
   await switchTo(page, aurora, 'Aurora');
   const refused = old.waitForResponse((reply) => reply.request().method() === 'POST');
   const phone = (old.viewportSize()?.width ?? 1440) < 768;

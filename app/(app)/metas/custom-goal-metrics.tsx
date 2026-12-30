@@ -78,7 +78,7 @@ export function CustomGoalMetricRow({
     onChange(changes);
   }
 
-  const actionClass = 'inline-flex min-h-tap items-center gap-1.5 rounded-control px-2 text-caption font-semibold disabled:opacity-45 md:min-h-9';
+  const actionClass = 'inline-flex min-h-tap items-center gap-1.5 rounded-control px-2 text-caption font-semibold disabled:opacity-45 desk:min-h-9';
 
   return <div className="py-3" onBlur={(event) => {
     const nextFocus = event.relatedTarget;
