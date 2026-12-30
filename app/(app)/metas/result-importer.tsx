@@ -74,6 +74,11 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
 
   useEffect(() => { void refreshHistory(); }, []);
 
+  // Coming from another screen, the address points here before this part exists, so nothing scrolls.
+  useEffect(() => {
+    if (window.location.hash === '#importar') document.getElementById('importar')?.scrollIntoView({ block: 'start' });
+  }, []);
+
   async function handleFile(file?: File) {
     setError(''); setNotice(''); setRows([]); setFileName(file?.name ?? ''); setPeriodStart(''); setPeriodEnd(''); setConfirmAdditional(false);
     if (!file) return;

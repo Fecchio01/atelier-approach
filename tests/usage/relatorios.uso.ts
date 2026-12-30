@@ -197,3 +197,22 @@ test('relatório diário, do fechamento à reabertura', async ({ page, capture }
   await page.getByRole('button', { name: 'Confirmar reabertura' }).click();
   await expect(page.getByText('Este dia ainda não foi fechado')).toBeVisible();
 });
+
+test('importar resultados pelo menu do Painel e pela busca chega ao importador', async ({ page, isMobile }) => {
+  await open(page, '/painel');
+  await page.getByRole('button', { name: 'Mais ações do painel' }).click();
+  await page.getByRole('menuitem', { name: 'Importar resultados (PDF)' }).click();
+  await expect(page).toHaveURL(/\/relatorios#importar$/);
+  await expect(page.getByRole('heading', { name: 'Importar resultados (PDF)' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Mais ações dos relatórios' }).click();
+  await page.getByRole('menuitem', { name: 'Importar resultados (PDF)' }).click();
+  await expect(page.getByRole('heading', { name: 'Importar resultados (PDF)' })).toBeInViewport();
+
+  // And from the search, on another screen.
+  await open(page, '/equipe');
+  if (isMobile) await page.getByRole('navigation', { name: 'Navegação principal mobile' }).getByRole('button', { name: /^Buscar/ }).click();
+  else await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('importar resultados');
+  await page.getByRole('option', { name: /Importar resultados/ }).click();
+  await expect(page.getByRole('heading', { name: 'Importar resultados (PDF)' })).toBeInViewport();
+});
