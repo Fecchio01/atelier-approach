@@ -111,6 +111,7 @@ As variáveis `AUTH_INTERNAL_*`, se existirem, também ficam como estão.
 | `VAPID_SUBJECT` | contato exigido pelo serviço de avisos | `mailto:` seguido do seu e-mail, ou o endereço do sistema | idem |
 | `GEOAPIFY_API_KEY` | mapa na Pesquisa | myprojects.geoapify.com (plano gratuito); em **Allowed HTTP referrers** coloque o seu domínio | o mapa não aparece |
 | `PAID_SEARCH_DAILY_LIMIT` | máximo de buscas pagas por empresa por dia | você escolhe | vale 20; `0` bloqueia a busca paga manual |
+| `PAID_SEARCH_TOTAL_DAILY_LIMIT` | máximo de buscas pagas por dia no sistema todo | você escolhe | vale 100 |
 
 **Fontes de pesquisa e inteligência artificial (podem já existir):**
 

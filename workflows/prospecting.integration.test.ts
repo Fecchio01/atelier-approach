@@ -36,6 +36,9 @@ async function clean() {
 describe('daily research from start to finish', () => {
   beforeEach(async () => {
     await clean();
+    // Paid lookups are only made for a company that finished its initial setup.
+    await prisma.organization.upsert({ where: { id: 'arvello' }, create: { id: 'arvello', name: 'Arvello', inviteToken: `${KEY}-arvello`, onboardedAt: new Date() }, update: { onboardedAt: new Date() } });
+    await prisma.paidSearchUsage.deleteMany();
     fsqRows.mockReset();
     requests.length = 0;
     mapsAnswer = 12;

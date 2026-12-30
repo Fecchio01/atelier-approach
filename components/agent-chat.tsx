@@ -16,7 +16,7 @@ type ChatSources = {
   reportTo: string | null;
   reportAvailable: boolean;
   engine: 'GEMINI' | 'LOCAL';
-  localReason?: 'DISABLED' | 'ERROR';
+  localReason?: 'DISABLED' | 'ERROR' | 'QUOTA';
   lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean } | null;
 };
 
@@ -227,7 +227,7 @@ function SourceNote({ sources }: { sources: ChatSources }) {
     : sources.researchStatus
       ? `pesquisa de ${date(`${sources.researchDate}T12:00:00-03:00`)} · ${sources.researchCandidates} empresas`
       : `sem pesquisa em ${date(`${sources.researchDate}T12:00:00-03:00`)} · prevista às ${sources.scheduledTime}`;
-  return <p className="mt-3 border-t border-line pt-2 text-caption text-ink-3">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${leadStageLabel(sources.lead.stage)}` : research} · {reportRange} · consultado às {time} · {sources.engine === 'GEMINI' ? 'Gemini (faixa gratuita)' : sources.localReason === 'ERROR' ? 'resposta local (IA indisponível agora)' : sources.localReason === 'DISABLED' ? 'resposta local (IA desativada)' : 'resposta do sistema'}</p>;
+  return <p className="mt-3 border-t border-line pt-2 text-caption text-ink-3">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${leadStageLabel(sources.lead.stage)}` : research} · {reportRange} · consultado às {time} · {sources.engine === 'GEMINI' ? 'Gemini (faixa gratuita)' : sources.localReason === 'ERROR' ? 'resposta local (IA indisponível agora)' : sources.localReason === 'DISABLED' ? 'resposta local (IA desativada)' : sources.localReason === 'QUOTA' ? 'resposta local (limite de hoje atingido)' : 'resposta do sistema'}</p>;
 }
 
 function leadStageLabel(stage: string) {

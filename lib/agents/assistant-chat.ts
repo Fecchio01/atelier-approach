@@ -19,6 +19,7 @@ import { createDarwinGoalSuggestion, type GoalSuggestionResult } from '@/lib/age
 import type { GoalMetricKey } from '@/lib/metrics';
 
 const MAX_OUTPUT_TOKENS = 600;
+const QUESTIONS_SPENT = 'Você chegou ao limite de 100 perguntas ao Darwin por hoje. Amanhã ele volta a responder com inteligência artificial.';
 const APPROACH_DRAFT_MAX_TOKENS = 260;
 
 const approachDraftSchema = z.object({
@@ -38,7 +39,7 @@ export type AssistantChatSources = {
   reportAvailable: boolean;
   engine: 'GEMINI' | 'LOCAL';
   /** Why the local answer was used: AI switched off in the server settings, or the AI call failed. */
-  localReason?: 'DISABLED' | 'ERROR';
+  localReason?: 'DISABLED' | 'ERROR' | 'QUOTA';
   lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean } | null;
 };
 
@@ -52,7 +53,7 @@ export async function answerAssistantChat(
   message: string,
   leadId?: string,
   conversation: Array<{ role: 'user' | 'assistant'; text: string }> = [],
-  permissions: { canManage: boolean } = { canManage: true }
+  permissions: { canManage: boolean; /** Spends one of the day's questions to the model; false when none is left. */ takeQuestion?: () => Promise<boolean> } = { canManage: true }
 ): Promise<{ reply: string; draftText?: string; sources: AssistantChatSources }> {
   const goalRequest = detectGoalWriteRequest(message);
   if (goalRequest) {
@@ -81,9 +82,14 @@ export async function answerAssistantChat(
     };
   }
 
+  // What needs no model goes on after the day's questions are spent.
+  const configured = isGeminiFreeTierConfigured();
+  const withModel = configured && await (permissions.takeQuestion?.() ?? true);
+  const spent = configured && !withModel;
+
   // Sellers can ask Darwin anything, but only owners and managers change how he works.
   if (permissions.canManage && mightBeSettingsRequest(message)) {
-    const actions = await interpretDarwinCommand(message, conversation);
+    const actions = withModel ? await interpretDarwinCommand(message, conversation) : null;
     // Without the AI, the plain "às 20h" phrasing still works.
     const schedule = actions ? null : detectScheduleCommand(message);
     const fallback: DarwinAction[] = schedule
@@ -100,20 +106,23 @@ export async function answerAssistantChat(
 
   const context = await loadAssistantContext(message, leadId);
   if (context.sources.lead && /rascunh|mensagem|abord|contat|falar com/.test(message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR'))) {
-    const outreach = await generateApproachDraft(message, context.data, conversation);
+    const outreach = withModel ? await generateApproachDraft(message, context.data, conversation) : null;
     return {
-      reply: outreach
+      reply: (spent ? `${QUESTIONS_SPENT} ` : '') + (outreach
         ? `Rascunho personalizado para ${context.sources.lead.name}. ${outreach.rationale} Edite e copie quando estiver pronto; Darwin não envia mensagens.`
-        : `Preparei uma versão curta para ${context.sources.lead.name} com as informações disponíveis. Acrescente um detalhe específico da empresa para deixá-la mais pessoal. O texto é editável; Darwin não envia mensagens.`,
+        : `Preparei uma versão curta para ${context.sources.lead.name} com as informações disponíveis. Acrescente um detalhe específico da empresa para deixá-la mais pessoal. O texto é editável; Darwin não envia mensagens.`),
       draftText: outreach?.message ?? buildLocalApproachDraft(message, context.data),
-      sources: { ...context.sources, engine: outreach ? 'GEMINI' : 'LOCAL' }
+      sources: { ...context.sources, engine: outreach ? 'GEMINI' : 'LOCAL', ...(spent ? { localReason: 'QUOTA' as const } : {}) }
     };
   }
   let reply = context.localReply;
   let engine: AssistantChatSources['engine'] = 'LOCAL';
   let localReason: AssistantChatSources['localReason'] = 'DISABLED';
 
-  if (isGeminiFreeTierConfigured()) {
+  if (spent) {
+    localReason = 'QUOTA';
+    reply = `${QUESTIONS_SPENT} ${reply}`;
+  } else if (withModel) {
     localReason = 'ERROR';
     try {
       const generated = await generateGeminiReply(message, context.data, conversation);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.unmock('@/lib/tenant');
 
-import { prisma } from '../../lib/db';
+import { prisma, unscopedPrisma } from '../../lib/db';
 import { takePaidSearch } from '../../lib/paid-search';
 import { runAsOrganization } from '../../lib/tenant';
 
@@ -12,10 +12,14 @@ const takeMany = async (times: number, bucket: 'manual' | 'routine' = 'manual') 
   const results = await Promise.all(Array.from({ length: times }, () => take(bucket)));
   return results.filter(Boolean).length;
 };
-const clean = () => Promise.all(COMPANIES.map((organizationId) => runAsOrganization(organizationId, () => prisma.paidSearchUsage.deleteMany())));
+const clean = () => unscopedPrisma.paidSearchUsage.deleteMany();
+const company = (id: string, onboardedAt: Date | null) => unscopedPrisma.organization.upsert({
+  where: { id }, create: { id, name: id, inviteToken: `${id}-invite`, onboardedAt }, update: { onboardedAt }
+});
 
 beforeEach(async () => {
   await clean();
+  for (const id of COMPANIES) await company(id, new Date());
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-29T09:00:00-03:00'));
 });
@@ -50,5 +54,29 @@ describe('paid searches per company per day', () => {
     expect(await take('manual')).toBe(false);
     vi.setSystemTime(new Date('2026-12-30T00:01:00-03:00'));
     expect(await take('manual')).toBe(true);
+  });
+});
+
+describe('paid searches by hand have a daily total for the whole system', () => {
+  test('a hundred by default, however many companies ask', async () => {
+    vi.stubEnv('PAID_SEARCH_DAILY_LIMIT', '80');
+    const all = await Promise.all(Array.from({ length: 160 }, (_, index) => take('manual', COMPANIES[index % 2])));
+    expect(all.filter(Boolean)).toHaveLength(100);
+    // The routine is not part of this total.
+    expect(await take('routine')).toBe(true);
+  });
+
+  test('follows the configured number, and zero turns paid searches by hand off', async () => {
+    vi.stubEnv('PAID_SEARCH_TOTAL_DAILY_LIMIT', '2');
+    expect([await take('manual'), await take('manual', COMPANIES[1]), await take('manual')]).toEqual([true, true, false]);
+    await clean();
+    vi.stubEnv('PAID_SEARCH_TOTAL_DAILY_LIMIT', '0');
+    expect(await take('manual')).toBe(false);
+    expect(await take('routine')).toBe(true);
+  });
+
+  test('a company still in its initial setup has none', async () => {
+    await company(COMPANIES[0], null);
+    expect(await take('manual')).toBe(false);
   });
 });
