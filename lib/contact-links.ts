@@ -87,3 +87,14 @@ function normalizeNumber(value: string, allowBrazilLocal: boolean): string | nul
   if (/^(\d)\1+$/.test(subscriber)) return null;
   return /^(?:[2-5]\d{7}|9\d{8})$/.test(subscriber) ? digits : null;
 }
+
+/**
+ * WhatsApp with a message already written, for a person to review and send. Without a number to
+ * write to, WhatsApp asks whom to send it to.
+ */
+export function whatsappMessageHref(whatsapp: string | null | undefined, phone: string | null | undefined, text: string) {
+  const published = toWhatsAppHref(whatsapp);
+  // A wa.link short address drops the text, so the mobile phone goes first there.
+  const chat = (published?.startsWith('https://wa.me/') ? published : phoneToWhatsAppHref(phone) ?? published)?.split('?')[0] ?? 'https://wa.me/';
+  return `${chat}?text=${encodeURIComponent(text.replace(/\p{Surrogate}/gu, ''))}`;
+}

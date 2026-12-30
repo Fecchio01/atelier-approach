@@ -18,6 +18,9 @@ import { AutonomousProspectingSettings } from '@/components/autonomous-prospecti
 import { CompanyForm } from '@/components/company-form';
 import { getCompanyFormValues } from '@/lib/company-values';
 import { canManage } from '@/lib/roles';
+import { MessageTemplateSettings } from '@/components/message-template-settings';
+import { nicheForMessage } from '@/lib/messages/fill';
+import { listMessageTemplates } from '@/lib/messages/templates';
 import { AppearanceSettings } from '@/components/appearance-settings';
 import { BrandForm } from '@/components/brand-form';
 import { getCompanyBrand } from '@/lib/company-brand';
@@ -74,6 +77,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     niches: automationSettings?.prospectingNiches ?? []
   };
   const [company, brand] = manages ? await Promise.all([getCompanyFormValues(), getCompanyBrand()]) : [null, null];
+  const messages = manages ? await Promise.all([
+    listMessageTemplates(),
+    prisma.lead.findMany({ select: { category: true }, distinct: ['category'], take: 100 })
+  ]) : null;
 
   return <div className="mx-auto max-w-2xl space-y-section p-page pt-6 md:pt-12">
     <div>
@@ -96,6 +103,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         company={company && <CompanyForm values={company} />}
         brand={brand && <BrandForm primary={brand.primary} secondary={brand.secondary} logo={brand.logo && { url: brand.logo.url, tone: brand.logo.tone }} />}
         services={<ServiceCatalogSettings services={services.map(({ id, name, price, billingType, isActive, scope, deliverables, restrictions }) => ({ id, name, price: price.toString(), billingType, isActive, scope, deliverables, restrictions }))} canEdit={manages} />}
+        messages={messages && <MessageTemplateSettings
+          initial={messages[0]}
+          niches={[...new Set(messages[1].map(({ category }) => nicheForMessage(category)).filter(Boolean))].sort((one, other) => one.localeCompare(other, 'pt-BR'))}
+          example={{ empresa: 'Padaria Exemplo', nicho: 'padaria', cidade: company?.cities[0]?.city ?? 'Campinas', 'seu nome': user.name ?? '', 'sua empresa': company?.name ?? '' }}
+        />}
         followUp={manages ? <FollowUpSettings followUpDelayDays={followUpDelayDays} /> : <Group title="Prazo de retorno" footer={onlyManagers}>
           <Fact label="Follow-up sem data escolhida" value={`${followUpDelayDays} ${followUpDelayDays === 1 ? 'dia' : 'dias'}`} />
         </Group>}
