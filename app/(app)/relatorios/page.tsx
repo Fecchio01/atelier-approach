@@ -111,7 +111,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const cycleHref = (periodStart: Date) => `/relatorios?period=${period}&start=${encodeURIComponent(periodStart.toISOString())}`;
 
   return <ReportsMotionSurface testId="reports-page-canvas" className="mx-auto max-w-5xl space-y-4 p-page pt-6 md:pt-10">
-    <PageHeading eyebrow="Relatórios comerciais" title="Relatórios" description="O que aconteceu no período, contado a partir do funil." action={<div className="flex flex-wrap items-center gap-2"><ReportPdfDownload href={pdfHref} /><ReportActions manages={manages} /></div>} />
+    <PageHeading eyebrow="Relatórios comerciais" title="Relatórios" description="O que aconteceu no período, contado a partir do funil." action={<div className="flex flex-wrap items-center gap-2"><ReportPdfDownload href={pdfHref} /><ReportActions manages={manages} period={period} start={requestedStart} /></div>} />
     <ReportPeriodNavigation activePeriod={viewingCurrent ? period : null} date={today} />
 
     <div>

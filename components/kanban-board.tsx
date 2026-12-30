@@ -7,6 +7,8 @@ import type { LeadStage } from '@prisma/client';
 import { FunnelSimpleIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 import { mainFunnelStages, normalizeFunnelStage, stageLabels, type FunnelStage } from '@/lib/funnel';
 import { LeadDetailModal } from './lead-detail-modal';
+import { ExportMenu } from './export-menu';
+import { provideExportFilters } from '@/lib/export-request';
 import { displayCompanyName } from '@/lib/display-name';
 import { visibleLeads } from '@/lib/kanban-visible-leads';
 import type { CommercialServiceOption } from '@/lib/commercial-ui';
@@ -103,6 +105,7 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
   const [pendingStageIds, setPendingStageIds] = useState<string[]>([]);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [clientQuery, setClientQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<CrmBoardSort>('current');
   const [boardFilter, setBoardFilter] = useState<CrmBoardFilter>('all');
   const [activeView, setActiveView] = useState<View>('FUNNEL');
@@ -225,6 +228,12 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
   const activeClients = currentLeads.filter((lead) => lead.stage === 'WON');
   const selectedLead = currentLeads.find((lead) => lead.id === selectedLeadId);
   const selectedFollowUpOrigin = selectedLead?.followUpOriginStage ?? selectedLead?.followUps.find((item) => item.state === 'PENDING')?.returnStage ?? null;
+
+  // The spreadsheet carries what this screen is showing; the task list has no filter of companies.
+  const shown = useRef<Record<string, unknown>>({});
+  shown.current = activeView === 'CLIENTS' ? { view: 'clients', query: clientQuery }
+    : activeView === 'FUNNEL' ? { view: 'funnel', query: searchQuery, filter: boardFilter, sort: sortOrder } : {};
+  useEffect(() => provideExportFilters('companies', () => shown.current), []);
 
   // The cards are memoised: their callbacks read the current list from here instead of changing.
   const latest = useRef({ leads, currentLeads, pendingStageIds });
@@ -425,15 +434,18 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
       <span className="min-w-0 flex-1">{moveError}</span>
       <button type="button" aria-label="Fechar aviso" onClick={() => setMoveError('')} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3"><XIcon size={18} aria-hidden="true" /></button>
     </div> : null}
-    <div role="tablist" aria-label="Visões do funil" className="flex w-full max-w-md rounded-control bg-surface-2 p-0.5">
+    <div className="flex items-center gap-2">
+    <div role="tablist" aria-label="Visões do funil" className="flex w-full min-w-0 max-w-md rounded-control bg-surface-2 p-0.5">
       {views.map(({ view, id, label }, index) => <button key={view} ref={(element) => { tabs.current[index] = element; }} id={`crm-${id}-tab`} type="button" role="tab" aria-selected={activeView === view} aria-controls={`crm-${id}-panel`} tabIndex={activeView === view ? 0 : -1} onClick={() => selectView(view)} onKeyDown={(event) => handleTabKey(event, index)} className={`min-h-tap flex-auto rounded-[calc(var(--radius-control)-2px)] px-3 text-body md:min-h-9 ${activeView === view ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>
         {label}
         {view === 'CLIENTS' ? <span className="tabular-nums text-brand-ink"> {expectedClients > activeClients.length ? `${activeClients.length}/${expectedClients}` : activeClients.length}</span> : null}
       </button>)}
     </div>
+    <div className="ml-auto"><ExportMenu kind="companies" label="Mais ações do funil" /></div>
+    </div>
     {clientNotice ? <p role="status" className="rounded-card bg-brand-soft px-4 py-3 text-body text-ink">{clientNotice}</p> : null}
     {activeView === 'CLIENTS' ? <div id="crm-clients-panel" role="tabpanel" aria-labelledby="crm-clients-tab">
-      <ActiveClients clients={activeClients} expected={expectedClients} onOpen={openLead} />
+      <ActiveClients clients={activeClients} expected={expectedClients} onOpen={openLead} query={clientQuery} onQuery={setClientQuery} />
     </div> : activeView === 'ACTIONS' ? <div id="crm-actions-panel" role="tabpanel" aria-labelledby="crm-actions-tab">
       <CrmActionQueue leads={leads.map(({ id, name }) => ({ id, name }))} revision={leads.map(({ version, nextAction }) => `${version}:${nextAction?.at}:${nextAction?.label}`).join()} members={members} currentMemberId={currentMemberId} onOpenLead={openLead} />
     </div> : <div id="crm-funnel-panel" role="tabpanel" aria-labelledby="crm-funnel-tab" className="space-y-3">

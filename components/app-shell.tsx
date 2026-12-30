@@ -10,6 +10,7 @@ import { MobileNavigation } from './mobile-navigation';
 import { destinations, isActive } from './destinations';
 import { DarwinButton } from './darwin-button';
 import { SearchPalette } from './search-palette';
+import { SpreadsheetExport } from './spreadsheet-export';
 import { openSearch } from './search-trigger';
 import { ReportPeriodNavigationProvider } from './report-period-navigation-state';
 import { BrandLogo } from './brand-logo';
@@ -135,5 +136,6 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
     <SearchPalette user={user} navigate={navigate} onSignOut={onSignOut} />
     <AgentChat />
     <ContactPrompt account={user.email} />
+    <SpreadsheetExport />
   </ToastProvider></MotionConfig></DarwinPresenceProvider>;
 }

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 
 import { CompanyForm } from '@/components/company-form';
+import { ExportMenu } from '@/components/export-menu';
 import { BarList, Panel, Stat } from '@/components/report-parts';
 import { ReportsMotionSurface } from '@/components/reports-motion-surface';
 import { RevenueForecast } from '@/components/revenue-forecast';
@@ -34,7 +35,7 @@ export default async function FinancePage() {
   const withoutSales = cycles.every((cycle) => cycle.sales === 0 && cycle.count === 0);
 
   return <ReportsMotionSurface testId="finance-page-canvas" className="mx-auto max-w-5xl space-y-4 p-page pt-6 md:pt-10">
-    <PageHeading eyebrow="Visão financeira" title="Faturamento registrado" description="Vendas e MRR informados ao fechar negócios. São contratos registrados, não recebimentos nem fluxo de caixa." />
+    <PageHeading eyebrow="Visão financeira" title="Faturamento registrado" description="Vendas e MRR informados ao fechar negócios. São contratos registrados, não recebimentos nem fluxo de caixa." action={<ExportMenu kind="sales" label="Mais ações do financeiro" />} />
 
     <Card className="@container p-4 md:p-5">
       <p className="text-caption text-ink-3">Ciclo atual: {cycleLabel(current)}</p>
