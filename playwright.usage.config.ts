@@ -2,11 +2,12 @@ import path from 'node:path';
 import { loadEnvConfig } from '@next/env';
 import { defineConfig } from '@playwright/test';
 
-import { baseURL, outputDir, port, usageDatabaseUrl, usageRoot } from './tests/usage/support/env';
+import { baseURL, emailOutbox, outputDir, port, usageDatabaseUrl, usageRoot } from './tests/usage/support/env';
 
 loadEnvConfig(process.cwd());
 
 const guard = path.join(usageRoot, 'support', 'network-guard.cjs');
+const outbox = path.join(usageRoot, 'support', 'email-outbox.cjs');
 // Every integration stays off, even when a local .env file holds real keys.
 const blank = Object.fromEntries([
   'APIFY_API_TOKEN', 'APIFY_PROSPECTING_ENABLED', 'FSQ_PLACES_TOKEN', 'GOOGLE_GENERATIVE_AI_API_KEY',
@@ -60,7 +61,12 @@ export default defineConfig({
       NEXT_DIST_DIR: built || '.next-e2e',
       AUTH_TRUST_HOST: 'true',
       NEXT_TELEMETRY_DISABLED: '1',
-      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(guard)}`.trim()
+      // E-mail is on, with a made up key: the preload keeps every message in a file instead of sending it.
+      RESEND_API_KEY: 'usage-tests-only',
+      EMAIL_FROM: 'Arvello Approach <nao-responda@arvello.test>',
+      APP_URL: baseURL,
+      USAGE_EMAIL_OUTBOX: emailOutbox,
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(guard)} --require ${JSON.stringify(outbox)}`.trim()
     }
   }
 });

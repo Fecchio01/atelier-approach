@@ -11,6 +11,8 @@ const { auth } = NextAuth(authConfig);
  * Each takes only its own method, so nothing can be sent to the page (server actions included).
  */
 const publicProposal = /^\/p\/[A-Za-z0-9_-]{1,128}(\/pdf|\/aberta)?$/;
+/* The page a recovery link opens: it is never kept, indexed, framed or named to another site. */
+const resetPage = '/redefinir-senha';
 const publicProposalHeaders = {
   'x-robots-tag': 'noindex, nofollow',
   'referrer-policy': 'no-referrer',
@@ -50,7 +52,8 @@ const guarded = auth((request) => {
     || pathname.startsWith('/icons/');
   // The accounts of this device: reachable signed out, and the route checks every request itself.
   const isDeviceAccounts = pathname === '/api/accounts';
-  const isPublic = pathname === '/login' || pathname === '/cadastro' || pathname.startsWith('/convite/') || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset;
+  const isPasswordRecovery = pathname === '/esqueci-a-senha' || pathname === resetPage;
+  const isPublic = isPasswordRecovery || pathname === '/login' || pathname === '/cadastro' || pathname.startsWith('/convite/') || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset;
 
   // A page drawn for one account never reads or writes in another: all tabs share one cookie, so
   // the page says whose it is and the server compares. A browser that does not say it sends nothing.
@@ -65,7 +68,9 @@ const guarded = auth((request) => {
   }
 
   if (isPublic || isDeviceAccounts) {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    if (pathname === resetPage) for (const [name, value] of Object.entries(publicProposalHeaders)) response.headers.set(name, value);
+    return response;
   }
 
   if (request.auth?.user?.id) {

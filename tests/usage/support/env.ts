@@ -3,6 +3,8 @@ import path from 'node:path';
 export const usageRoot = path.resolve(__dirname, '..');
 export const outputDir = path.resolve(process.env.USAGE_OUT ?? 'usage-report');
 export const dataDir = path.join(outputDir, '.data');
+/** Where the simulated e-mail service leaves what it was asked to send. */
+export const emailOutbox = path.join(dataDir, 'emails.jsonl');
 export const port = Number(process.env.USAGE_PORT ?? '3300');
 export const baseURL = `http://127.0.0.1:${port}`;
 
