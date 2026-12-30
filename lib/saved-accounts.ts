@@ -1,7 +1,7 @@
-import { createHmac } from 'node:crypto';
 import { decode, encode } from 'next-auth/jwt';
 import { cookies, headers } from 'next/headers';
 
+import { credentialStamp } from './credential-stamp';
 import { prisma } from './db';
 import { runAsOrganization } from './tenant';
 
@@ -30,8 +30,7 @@ const slotName = (secure: boolean, slot: number) => `${secure ? '__Host-' : ''}a
 const sessionName = (secure: boolean) => `${secure ? '__Secure-' : ''}authjs.session-token`;
 const secret = () => process.env.AUTH_SECRET!;
 
-export const credentialStamp = (passwordHash: string | null | undefined) =>
-  passwordHash ? createHmac('sha256', secret()).update(passwordHash).digest('base64url').slice(0, 22) : '';
+export { credentialStamp };
 
 async function read(value: string | undefined, salt: string) {
   if (!value) return null;
@@ -76,7 +75,7 @@ export async function forgetAccounts(id?: string) {
 async function profileOf(id: string, organizationId: string) {
   return runAsOrganization(organizationId, () => prisma.memberProfile.findUnique({
     where: { id },
-    select: { id: true, name: true, email: true, removedAt: true, organizationId: true, credential: { select: { passwordHash: true } } }
+    select: { id: true, name: true, email: true, removedAt: true, organizationId: true, passwordStamp: true, credential: { select: { passwordHash: true } } }
   }));
 }
 
@@ -86,10 +85,6 @@ export async function openSavedAccount(account: SavedAccount) {
   if (!profile || profile.removedAt || profile.organizationId !== account.org) return null;
   if (credentialStamp(profile.credential?.passwordHash) !== account.pw) return null;
   return profile;
-}
-
-export async function passwordStampOf(id: string, organizationId: string) {
-  return credentialStamp((await profileOf(id, organizationId))?.credential?.passwordHash);
 }
 
 /** The session of this browser as its cookie holds it now, including one set a moment ago. */
@@ -106,7 +101,13 @@ export async function rememberCurrentSession() {
   if (!token?.sub || token.keep === false) return;
   const org = typeof token.org === 'string' ? token.org : 'arvello';
   // The stamp taken at sign-in: taking it again here would accept a password changed since.
-  const pw = typeof token.pw === 'string' ? token.pw : await passwordStampOf(token.sub, org);
+  let pw = typeof token.pw === 'string' ? token.pw : null;
+  if (pw === null) {
+    const profile = await profileOf(token.sub, org);
+    // A session without a mark ended if the password has changed: it must not come back as remembered.
+    if (profile?.passwordStamp) return;
+    pw = credentialStamp(profile?.credential?.passwordHash);
+  }
   await rememberAccount({ sub: token.sub, org, email: String(token.email ?? ''), pw });
 }
 

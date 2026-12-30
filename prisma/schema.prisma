@@ -632,7 +632,10 @@ model MemberProfile {
   removedAt     DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+  /// Mark of the current password, set when it is changed: a session carrying another one has ended.
+  passwordStamp String?
   credential    MemberCredential?
+  passwordReset PasswordReset?
   crmSavedViews CrmSavedView[]
 }
 
@@ -659,6 +662,17 @@ model MemberCredential {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   member       MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+/// The one recovery link a person may have at a time: a newer request replaces it.
+model PasswordReset {
+  organizationId String        @default("arvello")
+  memberId       String        @id
+  /// SHA-256 of the code in the link.
+  tokenHash      String        @unique
+  createdAt      DateTime      @default(now())
+  expiresAt      DateTime
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
 }
 
 model ResearchSearchSession {

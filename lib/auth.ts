@@ -5,7 +5,7 @@ import { cache } from 'react';
 import authConfig from './auth-config';
 import { signInMember } from './login';
 import { ensureMemberProfile } from './member-profile';
-import { openSavedAccount, passwordStampOf, savedAccounts } from './saved-accounts';
+import { openSavedAccount, savedAccounts } from './saved-accounts';
 import { prisma } from './db';
 
 /** Reaches the sign-in page as `error.code`. */
@@ -32,7 +32,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         if (result.status === 'blocked') throw new TooManyAttempts();
         if (result.status !== 'ok') return null;
         const { member } = result;
-        return { ...member, pw: await passwordStampOf(member.id, member.organizationId), keep: credentials.keep !== '0' };
+        return { ...member, keep: credentials.keep !== '0' };
       }
     }),
     // An account this device remembers: nothing but the choice comes from the request, and the
@@ -65,6 +65,10 @@ export const getCurrentUser = cache(async function getCurrentUser() {
     });
 
   if (profile.removedAt) return null;
+  // Signed in with a password that has been changed since. Sessions older than the mark carry none,
+  // and stay until the first change.
+  const { pw, ...person } = session.user;
+  if (profile.passwordStamp && pw !== profile.passwordStamp) return null;
 
-  return { ...session.user, role: profile.role, name: profile.name, email: profile.email, image: profile.avatarUrl, imageVersion: profile.updatedAt.getTime() };
+  return { ...person, role: profile.role, name: profile.name, email: profile.email, image: profile.avatarUrl, imageVersion: profile.updatedAt.getTime() };
 });

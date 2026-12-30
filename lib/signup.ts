@@ -7,10 +7,12 @@ import { prisma, unscopedPrisma } from './db';
 import { hashPassword } from './password';
 import { runAsOrganization } from './tenant';
 
+export const passwordRules = z.string().min(8).max(128);
+
 export const signupSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().toLowerCase().email().max(160),
-  password: z.string().min(8).max(128)
+  password: passwordRules
 });
 
 export type SignupError = 'invalid' | 'email' | 'invite' | 'limit';
