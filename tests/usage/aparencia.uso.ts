@@ -273,13 +273,18 @@ for (const look of chosen) {
       const shot = (name: string) => capture(`${look.name}/${name}`, { strict: true });
 
       // Loading: a lock on a table of this throwaway database holds the data, and the placeholder stays.
+      // The server has a single connection: when the locked query gets it before the frame's own
+      // queries do, the whole page fails instead, so that attempt is thrown away and made again.
       for (const [table, path, screen] of [['SaleEvent', '/financeiro', 'carregando-financeiro'], ['Lead', '/crm', 'carregando-funil'], ['SaleEvent', '/relatorios', 'carregando-relatorios'], ['Goal', '/metas', 'carregando']]) {
-        await db.$transaction(async (locked) => {
-          await locked.$executeRawUnsafe(`LOCK TABLE "atelier"."${table}" IN ACCESS EXCLUSIVE MODE`);
-          await page.goto(path, { waitUntil: 'commit' });
-          await expect(page.getByRole('status', { name: /Carregando/ }).or(page.locator('section[aria-busy="true"]')).first()).toBeVisible();
-          await shot(screen);
-        }, { timeout: 60_000 });
+        await expect(async () => {
+          await db.$transaction(async (locked) => {
+            await locked.$executeRawUnsafe(`LOCK TABLE "atelier"."${table}" IN ACCESS EXCLUSIVE MODE`);
+            await page.goto(path, { waitUntil: 'commit' });
+            await expect(page.getByRole('status', { name: /Carregando/ }).or(page.locator('section[aria-busy="true"]')).first()).toBeVisible({ timeout: 8_000 });
+            errors.length = 0;
+            await shot(screen);
+          }, { timeout: 60_000 });
+        }).toPass({ timeout: 120_000 });
         await page.waitForLoadState('load');
       }
 

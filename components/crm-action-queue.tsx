@@ -57,7 +57,7 @@ function CalendarEvent({ item, compact, onOpenLead, onEditTask, onMutateTask, bu
 }) {
   const isFollowUp = item.kind === 'FOLLOW_UP';
   const busy = busyId === item.id;
-  return <article className={`grid min-w-0 gap-1.5 rounded-control border p-2 ${isFollowUp ? 'border-info/30 bg-info/10' : item.kind === 'MEETING' ? 'border-warning/30 bg-warning/10' : 'border-brand-ink/20 bg-brand-soft'}`}>
+  return <article className={`grid min-w-0 gap-1.5 rounded-control border p-2 ${isFollowUp ? 'border-info/30' : item.kind === 'MEETING' ? 'border-warning/30' : 'border-brand-ink/20'} bg-surface-2`}>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-caption">
       <time className="whitespace-nowrap font-semibold tabular-nums text-ink-2" dateTime={new Date(item.dueDate).toISOString()}>{timeLabel(item.dueDate)}</time>
       <span className={`min-w-0 max-w-full break-words rounded-full px-1.5 py-0.5 text-right text-caption leading-tight font-medium ${isFollowUp ? 'bg-info/10 text-info' : item.kind === 'MEETING' ? 'bg-warning/10 text-warning' : 'bg-brand-soft text-brand-ink'}`}>{kindLabel(item)}</span>
@@ -396,7 +396,7 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
             const dayItems = itemsByDay.get(dayKey) ?? [];
             const isToday = dayKey === todayKey;
             const isSelected = dayKey === activeDayKey;
-            return <section key={dayKey} aria-label={`Ações para ${formatCrmCalendarDayKey(dayKey, { weekday: 'long', day: 'numeric', month: 'long' })}`} className={`grid min-h-64 min-w-0 content-start gap-2 rounded-card border p-2 ${isSelected ? 'border-brand-ink/45 bg-brand-soft' : 'border-transparent bg-surface-1'}`}>
+            return <section key={dayKey} aria-label={`Ações para ${formatCrmCalendarDayKey(dayKey, { weekday: 'long', day: 'numeric', month: 'long' })}`} className={`grid min-h-64 min-w-0 content-start gap-2 rounded-card border p-2 ${isSelected ? 'border-brand-ink bg-surface-1' : 'border-transparent bg-surface-1'}`}>
               <div className="flex min-w-0 items-start justify-between gap-1 border-b border-line pb-2">
                 <button type="button" aria-pressed={isSelected} onClick={() => setSelectedDayKey(dayKey)} className="min-w-0 text-left">
                   <span className={`block text-caption font-semibold ${isToday ? 'text-brand-ink' : 'text-ink-3'}`}>{formatCrmCalendarDayKey(dayKey, { weekday: 'short' })}{isToday ? ' · Hoje' : ''}</span>
