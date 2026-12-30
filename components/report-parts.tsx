@@ -71,8 +71,8 @@ export function RowList({ rows, empty }: { rows: { key: string; name: string; va
   return <ul className="@container divide-y divide-line">
     {rows.map((row) => <li key={row.key} className="grid gap-1.5 py-3 first:pt-0 last:pb-0 @xl:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] @xl:items-center @xl:gap-4">
       <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{row.name}</p>
-      <dl className="grid grid-cols-3 gap-x-3 gap-y-1.5 @xl:grid-flow-col @xl:auto-cols-fr @xl:grid-cols-none">
-        {row.values.map(([label, value]) => <div key={label} className="min-w-0">
+      <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1.5">
+        {row.values.map(([label, value]) => <div key={label} className="min-w-20">
           <dt className="text-caption text-ink-3">{label}</dt>
           <dd className="text-body tabular-nums text-ink [overflow-wrap:anywhere]">{value}</dd>
         </div>)}

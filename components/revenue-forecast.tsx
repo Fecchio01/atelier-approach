@@ -13,12 +13,12 @@ export function RevenueForecast({ forecast }: { forecast: Forecast }) {
   const { open, expected, left, stages } = forecast;
   return <Panel id="forecast-title" title="Previsão de receita" description="O que as propostas abertas podem virar em venda. É uma estimativa, não uma promessa.">
     {open.proposals === 0 ? <p className="mt-3 text-body text-ink-3">Nenhuma proposta aberta. Quando houver, o valor aparece aqui.</p> : <div className="@container mt-4 space-y-4">
-      {expected ? <dl className="grid gap-4 @md:grid-cols-2">
+      {expected ? <dl className="grid gap-4 @sm:grid-cols-2">
         <Stat large label="Estimativa · venda única" value={amount(expected.oneTimeCents)} />
         <Stat large label="Estimativa · mensal" value={amount(expected.monthlyCents)} detail="Por mês" />
       </dl> : <p className="text-body text-ink-2">Ainda não dá para estimar: cada etapa precisa de pelo menos {minimumOutcomes} empresas encerradas (ganhas ou descartadas) no histórico.</p>}
 
-      <dl className="grid gap-4 border-t border-line pt-4 @md:grid-cols-2">
+      <dl className="grid gap-4 border-t border-line pt-4 @sm:grid-cols-2">
         <Stat label="Em aberto · venda única" value={amount(open.oneTimeCents)} detail={plural(open.proposals, 'proposta aberta', 'propostas abertas')} />
         <Stat label="Em aberto · mensal" value={amount(open.monthlyCents)} detail="Por mês" />
       </dl>

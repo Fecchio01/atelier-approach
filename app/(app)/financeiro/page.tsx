@@ -17,7 +17,7 @@ import type { Sale } from '@/lib/sales';
 export const dynamic = 'force-dynamic';
 
 const shortDay = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
-const fullDay = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'medium' });
+const fullDay = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
 const cycleLabel = ({ start, end }: FinanceCycle) => `${shortDay.format(start)} a ${fullDay.format(new Date(end.getTime() - 1))}`;
 const listed = 12;
 
@@ -56,7 +56,7 @@ export default async function FinancePage() {
             name: <>{cycleLabel(cycle)}{cycle === current ? <strong className="ml-1 font-semibold text-ink">(atual)</strong> : null}</>,
             value: formatMoney(cycle.sales),
             ratio: cycle.sales / largest,
-            detail: `${plural(cycle.count, 'negócio', 'negócios')} · MRR ${formatMoney(cycle.mrr)}`
+            detail: cycle.count || cycle.mrr ? `${plural(cycle.count, 'negócio', 'negócios')} · MRR ${formatMoney(cycle.mrr)}` : undefined
           }))} />}
         </div>
       </Panel>
