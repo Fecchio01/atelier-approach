@@ -472,3 +472,13 @@ test('abordar um resultado não tira a pessoa do lugar na lista', async ({ page,
   await expect(results(page)).toHaveCount(20);
   await expect(chosen).toBeInViewport();
 });
+
+test('um nome sem espaços não alarga o cartão para fora da coluna', async ({ page, isMobile }) => {
+  const company = await ownCompany(`fluxos-nome-${isMobile ? 'cel' : 'pc'}`);
+  await company.lead('Odontoespecializada_Centro', 'CONTACTED');
+  await enter(page, company.email);
+  await open(page, '/crm');
+  const column = page.locator('[data-column="CONTACTED"]');
+  const [columnBox, cardBox] = [await column.boundingBox(), await column.locator('[data-card]').boundingBox()];
+  expect(cardBox!.width).toBeLessThanOrEqual(columnBox!.width);
+});

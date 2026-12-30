@@ -58,7 +58,7 @@ export const FunnelCard = memo(function FunnelCard({ lead, ownerName, now, pendi
 
   return <div data-card={lead.id} aria-busy={pending || undefined} onPointerDown={pending ? undefined : (event) => onPointerDown(event, lead.id)} className="relative cursor-grab select-none rounded-card bg-surface-1 shadow-raised [-webkit-touch-callout:none]">
     <button id={`lead-${lead.id}`} data-lead-id={lead.id} type="button" aria-label={`Abrir detalhes de ${name}`} aria-describedby={`lead-${lead.id}-facts`} onClick={() => onOpen(lead.id)} className="block w-full cursor-[inherit] rounded-card p-3 text-left hover:bg-surface-2">
-      <span className="block min-h-6 break-words pr-8 text-body font-semibold leading-snug text-ink">{name}</span>
+      <span className="block min-h-6 pr-8 text-body font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{name}</span>
       <span id={`lead-${lead.id}-facts`} className="mt-1 grid gap-1 text-caption text-ink-3">
         {pending ? <span role="status" className="font-semibold text-brand-ink">Salvando etapa…</span> : null}
         {stage === 'DISCARDED' && lead.discard ? <span className="break-words font-medium text-ink-2">Motivo: {discardReasonText(lead.discard)}</span> : null}
