@@ -44,5 +44,6 @@ export function ResetPasswordForm({ check, save }: {
     <PasswordField label="Senha nova" name="password" autoComplete="new-password" required minLength={8} maxLength={128} hint="Pelo menos 8 caracteres."
       error={result === 'password' ? 'A senha precisa ter de 8 a 128 caracteres.' : undefined} />
     <LoginSubmitButton label="Salvar senha" pendingLabel="Salvando..." />
+    <p className="text-caption text-ink-3">Ao salvar, todos os aparelhos saem da conta e você entra com a senha nova.</p>
   </form>;
 }

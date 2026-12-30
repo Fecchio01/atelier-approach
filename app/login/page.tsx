@@ -57,7 +57,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
     <form action={authenticate} className="mt-6 space-y-4">
       <Field label="E-mail" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com" required />
-      <div>
+      <div className={emailSettings() ? '-mb-2' : undefined}>
         <Field label="Senha" name="password" type="password" autoComplete="current-password" placeholder="Sua senha" required />
         {emailSettings() && <Link className="inline-flex min-h-tap items-center text-body font-semibold text-brand-ink md:min-h-9" href={adding ? '/esqueci-a-senha?adicionar=1' : '/esqueci-a-senha'}>Esqueci a senha</Link>}
       </div>

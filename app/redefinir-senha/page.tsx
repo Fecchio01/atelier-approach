@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Criar senha nova', robots: { index: 
 
 export default function ResetPasswordPage() {
   if (!emailSettings()) redirect('/login');
-  return <AuthFrame eyebrow="Recuperar acesso" title="Criar senha nova" description="Ao salvar, todos os aparelhos saem da conta e você entra com a senha nova.">
+  return <AuthFrame eyebrow="Recuperar acesso" title="Criar senha nova" description="Escolha a senha que você vai usar daqui em diante.">
     <ResetPasswordForm check={checkResetCode} save={saveNewPassword} />
   </AuthFrame>;
 }
