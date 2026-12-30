@@ -179,6 +179,8 @@
   --color-success: var(--ui-success);
   --color-info: var(--ui-info);
   --color-scrim: var(--ui-scrim);
+  /* The knob of a switch that is off: white in both themes. */
+  --color-knob: #ffffff;
 
   /* Type scale. 13px is the smallest size on any screen. */
   --text-caption: 0.8125rem;
