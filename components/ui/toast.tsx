@@ -9,9 +9,9 @@ import { Button } from '.';
 
 type Notice = { message: string; onUndo?: () => void };
 
-const ToastContext = createContext<(notice: Notice) => void>(() => undefined);
+const ToastContext = createContext<(notice: Notice | null) => void>(() => undefined);
 
-/** `const notify = useToast(); notify({ message, onUndo })` */
+/** `const notify = useToast(); notify({ message, onUndo })`; `notify(null)` takes the notice away. */
 export const useToast = () => useContext(ToastContext);
 
 const lifetime = 7000;
@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => modal?.removeEventListener('close', place);
   }, [notice]);
 
-  const notify = useCallback((next: Notice) => { setHeld(false); setNotice({ ...next, id: Date.now() }); }, []);
+  const notify = useCallback((next: Notice | null) => { setHeld(false); setNotice(next && { ...next, id: Date.now() }); }, []);
 
   useEffect(() => {
     if (!notice || held) return;

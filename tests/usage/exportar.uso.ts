@@ -110,6 +110,7 @@ test.describe('pela busca, sem sair da tela', () => {
     await page.route('**/api/export', (route) => route.abort());
     await fromMenu(page, 'Mais ações do funil')();
     await expect(page.getByRole('dialog', { name: 'A planilha não saiu' })).toContainText('Sem conexão');
+    await expect(page.getByText('Preparando a planilha…')).toBeHidden();
     await capture('exportar-erro', { strict: true });
     expect(downloads).toBe(0);
     await page.unroute('**/api/export');
@@ -135,6 +136,7 @@ for (const theme of ['dark', 'light'] as const) {
     await fromMenu(page, 'Mais ações do financeiro')();
     const ready = page.getByRole('dialog', { name: 'Planilha pronta' });
     await expect(ready).toContainText(/Vendas - .*\.csv/);
+    await expect(page.getByText('Preparando a planilha…')).toBeHidden();
     await capture(`exportar-pronta-${theme}`, { strict: true });
     await ready.getByRole('button', { name: 'Salvar ou compartilhar' }).click();
     await expect(ready).toBeHidden();

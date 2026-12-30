@@ -38,6 +38,11 @@ export function SpreadsheetExport() {
   const [view, setView] = useState<Window>({ name: 'closed' });
   const busy = useRef(false);
 
+  function fail(request: ExportRequested, message: string) {
+    notify(null);
+    setView({ name: 'failed', request, message });
+  }
+
   async function prepare(request: ExportRequested) {
     if (busy.current) return;
     busy.current = true;
@@ -49,16 +54,19 @@ export function SpreadsheetExport() {
       // A session that ended answers with the sign-in page instead of the file.
       if (!response.ok || !response.headers.get('content-type')?.startsWith('text/csv')) {
         const { error } = await response.json().catch(() => ({})) as { error?: string };
-        return setView({ name: 'failed', request, message: error ?? 'Não consegui preparar a planilha. Tente de novo.' });
+        return fail(request, error ?? 'Não consegui preparar a planilha. Tente de novo.');
       }
       const file = new File([await response.blob()], fileName(response), { type: 'text/csv' });
       // On a phone, and above all in the installed app, the share sheet saves without leaving the screen.
       const share = window.matchMedia('(pointer: coarse)').matches && Boolean(navigator.canShare?.({ files: [file] }));
-      if (share) return setView({ name: 'ready', file, canShare: true });
+      if (share) {
+        notify(null);
+        return setView({ name: 'ready', file, canShare: true });
+      }
       download(file);
       notify({ message: `Planilha baixada: ${file.name}` });
     } catch {
-      setView({ name: 'failed', request, message: 'Sem conexão: não consegui preparar a planilha.' });
+      fail(request, 'Sem conexão: não consegui preparar a planilha.');
     } finally {
       busy.current = false;
     }
