@@ -60,3 +60,34 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByText(results[0].name).first()).toBeVisible();
   });
 }
+
+test('uma empresa com contato registrado não volta como nova ao trocar de página', async ({ page, context }, testInfo) => {
+  const device = testInfo.project.name;
+  const results = Array.from({ length: 31 }, (_, index) => business(device, 100 + index, `Lavagem ${String(index).padStart(2, '0')}`));
+  await page.route('**/api/search?*', (route) => route.fulfill({ json: { businesses: results, searchId: 'contato', hasMore: false } }));
+  await context.route('https://wa.me/**', (route) => route.fulfill({ body: 'ok' }));
+  await open(page, '/pesquisa');
+  await page.getByLabel('Nicho').fill('lavagem');
+  await page.getByRole('button', { name: 'Pesquisar', exact: true }).click();
+  const first = page.locator('article').first();
+  const name = await first.getByRole('heading').innerText();
+
+  const popup = page.waitForEvent('popup');
+  await first.getByRole('link', { name: /^Abrir WhatsApp|^WhatsApp/ }).first().click();
+  await (await popup).close();
+  const visibility = (value: string) => page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, value);
+  await visibility('hidden');
+  await page.waitForTimeout(3_200);
+  await visibility('visible');
+  await page.getByRole('dialog', { name: 'Como foi?' }).getByRole('button', { name: /^Sem resposta/ }).click();
+  await expect(page.getByText('Contato registrado no funil.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Próxima' }).click();
+  await expect(page.getByRole('heading', { name })).toHaveCount(0);
+  // With the answered one gone, the company of the second page moved up to the only page left.
+  await expect(page.locator('article')).toHaveCount(30);
+  await expect(page.getByRole('heading', { name })).toHaveCount(0);
+});

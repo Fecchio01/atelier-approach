@@ -205,6 +205,29 @@ test('mover pelo menu e pelo teclado; venda e reunião abrem a ficha e cancelar 
   await expect(column(page, 'Qualificado').getByRole('button', { name: `Abrir detalhes de ${name}` })).toHaveCount(1);
 });
 
+test('a ficha de outra empresa não herda a venda pedida antes', async ({ page, isMobile }) => {
+  const name = leadName('aurora', 5);
+  const other = leadName('aurora', 3);
+  await open(page, '/crm');
+  const sheet = page.getByRole('dialog');
+  await expect(async () => {
+    await page.getByRole('button', { name: `Opções de ${name}` }).click({ timeout: 2_000 });
+    await page.getByRole('menuitem', { name: 'Ganho (registrar venda)' }).click({ timeout: 2_000 });
+    await expect(sheet.getByRole('button', { name: 'Fechar negócio', exact: true })).toBeVisible({ timeout: 3_000 });
+  }).toPass();
+  await sheet.getByRole('button', { name: 'Fechar detalhes' }).click();
+  await expect(sheet).toBeHidden();
+
+  // The search window asks the funnel for another company.
+  await page.evaluate((company) => {
+    const card = [...document.querySelectorAll('[aria-label]')].find((item) => item.getAttribute('aria-label') === `Abrir detalhes de ${company}`)!;
+    const id = card.closest('[data-lead-id]')!.getAttribute('data-lead-id');
+    window.dispatchEvent(new CustomEvent('atelier:open-company', { cancelable: true, detail: { id } }));
+  }, other);
+  await expect(sheet.getByRole('heading', { name: other })).toBeVisible();
+  await expect(sheet.getByRole('navigation', { name: 'Seções da ficha' }).locator('[aria-pressed="true"]')).toHaveText('Resumo');
+});
+
 test('conflito com outra pessoa devolve o cartão e explica', async ({ page, capture, isMobile }) => {
   const index = isMobile ? 1 : 0;
   const name = leadName('aurora', index);

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { LeadCard } from '@/components/lead-card';
+import { contactSavedEvent, type ContactSaved } from '@/lib/contact-outcome';
 import { DEFAULT_SEARCH_FILTERS, SearchForm, type SearchFailure, type SearchFilters, type SearchResultBatch } from '@/components/search-form';
 import { Button, buttonClass, Card, EmptyState, Group, PageHeading, Skeleton } from '@/components/ui';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -44,6 +45,22 @@ const SEARCH_SCROLL_KEY = 'atelier-approach:search-scroll';
 const PAGE_SIZE = 30;
 // Companies whose official site was already read in this search.
 let readSites = new Set<string>();
+
+/** A company with a contact just registered counts as worked, until that answer is undone. */
+function withContact<T extends ExternalBusiness & { workedHere?: boolean }>(business: T, { leadId, target, undone }: ContactSaved): T {
+  if (!('business' in target) || target.business.osmId !== business.osmId) return business;
+  // Undoing only takes back what a contact marked: a company that was already in the funnel stays there.
+  if (undone) return business.workedHere ? { ...business, workedHere: false, alreadyWorked: false, crmHref: undefined } : business;
+  return business.alreadyWorked ? business : { ...business, workedHere: true, alreadyWorked: true, crmHref: `/crm?lead=${encodeURIComponent(leadId)}` };
+}
+
+// The answer may be given after leaving this screen, so the remembered list follows it from here.
+if (typeof window !== 'undefined') {
+  window.addEventListener(contactSavedEvent, (event) => {
+    const { detail } = event as CustomEvent<ContactSaved>;
+    if (savedSearch) savedSearch.businesses = savedSearch.businesses.map((business) => withContact(business, detail));
+  });
+}
 
 function scoreAndSort(businesses: ExternalBusiness[]) {
   return withoutRepeats(businesses
@@ -90,6 +107,16 @@ export function ResearchScreen({ userId, suggestions, initialNiche = '', mapKey 
       setView(savedSearch.view);
     }
     setIsRestored(true);
+  }, []);
+
+  // Kept here and not only in the card, which is gone after a page change.
+  useEffect(() => {
+    const answered = (event: Event) => {
+      const { detail } = event as CustomEvent<ContactSaved>;
+      setBusinesses((previous) => previous.map((business) => withContact(business, detail)));
+    };
+    window.addEventListener(contactSavedEvent, answered);
+    return () => window.removeEventListener(contactSavedEvent, answered);
   }, []);
 
   useEffect(() => {
