@@ -5,13 +5,16 @@ import { SessionGuard } from '@/components/session-guard';
 import { AppShell } from '@/components/app-shell';
 import { getCurrentUser, signOut } from '@/lib/auth';
 import { pageAccount } from '@/lib/device-accounts';
+import { forgetDevice } from '@/lib/push/devices';
 import { getRequestBrand } from '@/lib/request-brand';
 import { forgetAccounts } from '@/lib/saved-accounts';
 
 async function logout() {
   'use server';
   // Signing out also takes the account off this device; the others stay.
-  await forgetAccounts(await pageAccount());
+  const account = await pageAccount();
+  await forgetAccounts(account);
+  await forgetDevice(account);
   await signOut({ redirectTo: '/login' });
 }
 

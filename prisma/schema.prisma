@@ -636,6 +636,9 @@ model MemberProfile {
   passwordStamp String?
   credential    MemberCredential?
   passwordReset PasswordReset?
+  pushSubscriptions      PushSubscription[]
+  notificationPreference NotificationPreference?
+  notificationDeliveries NotificationDelivery[]
   crmSavedViews CrmSavedView[]
 }
 
@@ -945,4 +948,45 @@ model MessageTemplate {
   updatedAt      DateTime  @updatedAt
 
   @@unique([organizationId, starterKey])
+}
+
+/// One device of one account that receives notices. The same browser serves every account it remembers.
+model PushSubscription {
+  organizationId String        @default("arvello")
+  memberId       String
+  /// From the HttpOnly cookie of the device.
+  deviceId       String
+  /// An address of the push service of the browser, given by the browser.
+  endpoint       String
+  p256dh         String
+  auth           String
+  /// The mark of the password when the device was turned on.
+  passwordStamp  String?
+  createdAt      DateTime      @default(now())
+  seenAt         DateTime      @default(now())
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, deviceId])
+  @@index([deviceId])
+  @@index([endpoint])
+}
+
+model NotificationPreference {
+  organizationId String        @default("arvello")
+  memberId       String        @id
+  followUp       Boolean       @default(false)
+  morning        Boolean       @default(false)
+  darwin         Boolean       @default(false)
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+/// What was already told: the key keeps a notice from going out twice.
+model NotificationDelivery {
+  organizationId String        @default("arvello")
+  memberId       String
+  key            String
+  createdAt      DateTime      @default(now())
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, key])
 }
