@@ -55,6 +55,8 @@ export default defineConfig({
       ...blank,
       DATABASE_URL: usageDatabaseUrl(),
       AUTH_SECRET: 'local-usage-tests-only',
+      // A made-up map key (the images are simulated in the browser). USAGE_MAP_KEY='' runs without the map.
+      GEOAPIFY_API_KEY: process.env.USAGE_MAP_KEY ?? 'chave-ficticia-de-teste',
       // Already ignored by git and listed in tsconfig.json.
       NEXT_DIST_DIR: built || '.next-e2e',
       AUTH_TRUST_HOST: 'true',
