@@ -112,7 +112,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     await page.goto('about:blank');
     await page.goto(link);
-    await expect(page.getByRole('alert')).toContainText('Este link não vale mais');
+    await expect(page.getByRole('alert').filter({ hasText: 'Este link não vale mais' })).toBeVisible();
     await capture(`senha-link-gasto-${mode}`, { strict: true });
 
     await open(page, '/login');
