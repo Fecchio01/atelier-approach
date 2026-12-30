@@ -59,8 +59,10 @@
 
 .research-map .leaflet-bar a.leaflet-disabled { color: var(--ui-ink-4); }
 
-@media (pointer: coarse) {
-  .research-map .leaflet-bar a {
+/* Phones and touch screens: finger-sized zoom buttons. */
+@media (max-width: 767px), (pointer: coarse) {
+  /* As specific as Leaflet's own 30px touch rule, and more. */
+  .research-map .leaflet-touch .leaflet-bar a {
     width: 2.75rem;
     height: 2.75rem;
     line-height: 2.75rem;

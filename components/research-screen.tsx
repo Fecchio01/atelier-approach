@@ -54,7 +54,6 @@ function scoreAndSort(businesses: ExternalBusiness[]) {
 export function ResearchScreen({ userId, suggestions, initialNiche = '', mapKey = null }: { userId: string; suggestions: string[]; initialNiche?: string; mapKey?: string | null }) {
   const [view, setView] = useState<View>('list');
   const [openOnMap, setOpenOnMap] = useState<string | null>(null);
-  const viewSwitch = useRef<HTMLDivElement>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [failure, setFailure] = useState<SearchFailure | null>(null);
   const [recent, setRecent] = useState<RecentSearch[]>([]);
@@ -132,12 +131,6 @@ export function ResearchScreen({ userId, suggestions, initialNiche = '', mapKey 
       .catch(() => { /* the page still shows what the base published */ });
     // unreadKey stands for the page's unread companies.
   }, [unreadKey]);
-
-  function showView(next: View) {
-    setView(next);
-    // The map takes most of the screen: bring it up with the choice that opened it.
-    if (next === 'map') requestAnimationFrame(() => viewSwitch.current?.scrollIntoView({ block: 'start' }));
-  }
 
   /** Approached companies leave the list on a page change, so the next ones move up. */
   function goToPage(target: number) {
@@ -320,13 +313,13 @@ export function ResearchScreen({ userId, suggestions, initialNiche = '', mapKey 
         <div>
           <div ref={resultsTop} />
           {mapKey ? (
-            <div ref={viewSwitch} className="mb-3 max-w-xs scroll-mt-20">
-              <SegmentedControl label="Ver resultados como" value={view} onChange={showView} options={[{ value: 'list', label: 'Lista' }, { value: 'map', label: 'Mapa' }]} />
+            <div className="mb-3 max-w-xs">
+              <SegmentedControl label="Ver resultados como" value={view} onChange={setView} options={[{ value: 'list', label: 'Lista' }, { value: 'map', label: 'Mapa' }]} />
             </div>
           ) : null}
           <p className="mb-3 px-1 text-body text-ink-3">{newProspectCount.toLocaleString('pt-BR')} empresa{newProspectCount === 1 ? '' : 's'} nova{newProspectCount === 1 ? '' : 's'}, em ordem de prioridade.{!showMap && pageCount > 1 ? ` Página ${currentPage} de ${pageCount}.` : ''}</p>
           {showMap ? (
-            <ResearchMap apiKey={mapKey} businesses={businesses} units={units} renderCard={card} onOpen={setOpenOnMap} onShowList={() => showView('list')} />
+            <ResearchMap apiKey={mapKey} businesses={businesses} units={units} renderCard={card} onOpen={setOpenOnMap} onShowList={() => setView('list')} />
           ) : (
             <>
               {/* items-start: opening one card does not stretch the others. */}

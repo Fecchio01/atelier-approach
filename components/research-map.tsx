@@ -43,6 +43,7 @@ function currentTheme(): MapTheme {
 }
 
 export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, businesses, units, renderCard, onOpen, onShowList }: ResearchMapProps<Item>) {
+  const frame = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -82,7 +83,7 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
         title: count === 1 ? first.label : `${count} empresas`,
         icon: L.divIcon({ className: 'research-marker', iconSize: [44, 44], html: count === 1 ? '<span class="research-dot"></span>' : `<span class="research-group">${count}</span>` })
       });
-      marker.on('click', () => {
+      const activate = () => {
         if (separable && current.getZoom() < MAX_ZOOM) {
           const bounds = L.latLngBounds(cluster.items.map((item) => [item.latitude, item.longitude]));
           const zoom = Math.min(MAX_ZOOM, Math.max(current.getZoom() + 1, current.getBoundsZoom(bounds, false, L.point(PADDING).multiplyBy(2))));
@@ -91,11 +92,18 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
         }
         const ids = cluster.items.map((item) => item.business.osmId);
         setSelection({ ids, chosen: ids.length === 1 ? ids[0] : null });
-      });
+      };
+      marker.on('click', activate);
       marker.addTo(layer);
       const element = marker.getElement();
       if (!element) continue;
       element.setAttribute('aria-label', label);
+      // Leaflet's markers take focus but do not turn Enter or Space into a tap.
+      element.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        activate();
+      });
       for (const item of cluster.items) elements.current.set(item.business.osmId, element);
     }
     // Zooming from the keyboard replaces the markers: the keyboard stays on the map.
@@ -133,6 +141,8 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
     markers.current.addTo(created);
     created.on('zoomend', () => draw.current());
     draw.current();
+    // The whole map in sight, clear of the bars that float over the page.
+    frame.current?.scrollIntoView({ block: 'nearest' });
 
     const system = matchMedia('(prefers-color-scheme: light)');
     const restyle = () => layer.setUrl(tileUrl(apiKey, currentTheme(), L.Browser.retina));
@@ -163,7 +173,19 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
   const chosenId = chosen?.business.osmId ?? null;
 
   useEffect(() => { onOpen(chosenId); return () => onOpen(null); }, [chosenId]);
-  useEffect(() => { if (open) panel.current?.focus({ preventScroll: true }); }, [open, chosenId]);
+  useEffect(() => {
+    if (!open) return;
+    frame.current?.scrollIntoView({ block: 'nearest' });
+    panel.current?.focus({ preventScroll: true });
+  }, [open, chosenId]);
+
+  // Wherever the focus went (a button in the card can disappear), Escape still closes it.
+  useEffect(() => {
+    if (!open) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close(); };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  });
 
   function close() {
     const id = selection?.ids[0];
@@ -177,10 +199,7 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
       <Button variant="quiet" onClick={onShowList}>Ver na lista</Button>
     </div> : null}
 
-    {hasPoints ? <div
-      className="research-map relative isolate h-[65dvh] max-h-[44rem] min-h-80 overflow-hidden rounded-card bg-surface-2"
-      onKeyDown={(event) => { if (event.key === 'Escape' && open) close(); }}
-    >
+    {hasPoints ? <div ref={frame} className="research-map relative isolate h-[65dvh] max-h-[44rem] min-h-80 scroll-mb-24 scroll-mt-20 overflow-clip rounded-card bg-surface-2 md:scroll-mb-4">
       <div ref={container} role="region" aria-label="Mapa das empresas. Use as setas para mover e as teclas mais e menos para aproximar. A lista traz as mesmas empresas." className="absolute inset-0" />
 
       {tilesFailed ? <div role="status" className="material-sheet absolute left-14 right-2 top-2 z-[1001] flex flex-wrap items-center justify-between gap-x-2 rounded-card px-3 py-1.5 shadow-float md:right-auto md:max-w-sm">
@@ -198,8 +217,8 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
           transition={springs.ui}
-          // Above the attribution, which stays readable; the map keeps its place behind.
-          className="ui-quiet-focus absolute inset-x-2 bottom-12 z-[1002] flex max-h-[calc(100%-3.5rem)] flex-col overflow-hidden rounded-card bg-surface-1 shadow-float md:left-auto md:top-2 md:max-h-none md:w-[24rem] md:bottom-10"
+          // Above the attribution, which stays readable, and below the zoom buttons when there is room.
+          className="ui-quiet-focus absolute inset-x-2 bottom-16 z-[1002] flex max-h-[max(16rem,calc(100%-11rem))] flex-col overflow-clip rounded-card bg-surface-1 shadow-float md:bottom-10 md:left-auto md:top-2 md:max-h-none md:w-[24rem]"
         >
           <div className="flex items-center gap-1 pl-4 pr-1 pt-1">
             {chosen && listed.length > 1 ? <button type="button" onClick={() => setSelection({ ids: selection!.ids, chosen: null })} aria-label="Voltar aos nomes" className="-ml-3 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink md:size-9"><ArrowLeftIcon size={18} weight="bold" aria-hidden="true" /></button> : null}

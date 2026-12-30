@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { baseURL } from './support/env';
-import { expect, open, test } from './support/fixtures';
+import { expect, open, test, type ScreenRecord } from './support/fixtures';
 import { simulateMapProvider } from './support/map-tiles';
 
 const withoutMap = process.env.USAGE_MAP_KEY === '';
@@ -34,6 +34,22 @@ const openMap = async (page: Page) => {
   await page.getByRole('radio', { name: 'Mapa' }).click();
   await expect(page.locator('.research-marker').first()).toBeVisible();
 };
+
+/**
+ * A card open over the map covers points on purpose, so those screens are held to everything the
+ * strict mode checks except that; what may never be covered is the attribution.
+ */
+async function checkWithCard(page: Page, record: ScreenRecord) {
+  const { contrast, touch, clipped, errors } = record;
+  expect.soft({ contrast, touch, clipped, errors }, record.screen).toEqual({ contrast: [], touch: [], clipped: [], errors: [] });
+  const attribution = page.locator('.leaflet-control-attribution');
+  await attribution.scrollIntoViewIfNeeded();
+  expect.soft(await attribution.evaluate((element) => [...element.querySelectorAll('a')].every((link) => {
+    const box = link.getClientRects()[0];
+    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return !top || element.contains(top) || Boolean(top.closest('nav'));
+  })), `atribuição visível: ${record.screen}`).toBe(true);
+}
 
 test('sem a chave do mapa, a opção não existe na tela nem no HTML', async ({ page, capture }) => {
   test.skip(!withoutMap, 'só na rodada com USAGE_MAP_KEY vazia');
@@ -82,7 +98,11 @@ test.describe('mapa na pesquisa', () => {
 
       // One alone: its card, with the same actions as in the list.
       const marker = page.getByRole('button', { name: `Brilho Automotivo ${suffix}, Estética automotiva` });
-      const before = await marker.boundingBox();
+      const inMap = async () => {
+        const [point, frame] = [await marker.boundingBox(), await page.locator('.research-map').boundingBox()];
+        return { x: Math.round(point!.x - frame!.x), y: Math.round(point!.y - frame!.y) };
+      };
+      const before = await inMap();
       await (touch ? marker.tap() : marker.click());
       const card = page.getByRole('group', { name: `Brilho Automotivo ${suffix}` });
       await expect(card).toContainText('Nicho: Estética automotiva');
@@ -90,16 +110,16 @@ test.describe('mapa na pesquisa', () => {
       await expect(card.getByRole('link', { name: `Abrir WhatsApp de Brilho Automotivo ${suffix}` })).toHaveAttribute('data-contact', /Brilho Automotivo/);
       await expect(card.getByRole('link', { name: `Ligar para Brilho Automotivo ${suffix}` })).toHaveAttribute('data-contact', /overture\/mapa-/);
       await expect(attribution).toBeInViewport();
-      await capture(`mapa-cartao-${theme}`, { strict: true });
+      await checkWithCard(page, await capture(`mapa-cartao-${theme}`));
       await card.getByRole('button', { name: 'Marcar como abordada' }).click();
       await card.getByRole('button', { name: 'Salvar abordagem' }).click();
       await expect(card.getByText('Abordagem salva no funil.')).toBeVisible();
-      await capture(`mapa-abordada-${theme}`, { strict: true });
+      await checkWithCard(page, await capture(`mapa-abordada-${theme}`));
       await page.keyboard.press('Escape');
       await expect(card).toHaveCount(0);
       await expect(marker).toBeFocused();
-      // Nothing moved under the card.
-      expect(await marker.boundingBox()).toEqual(before);
+      // The map kept its place under the card (the page may have scrolled to show all of it).
+      expect(await inMap()).toEqual(before);
 
       // Keyboard: the point has a name and answers to Enter.
       await page.keyboard.press('Enter');
@@ -112,18 +132,18 @@ test.describe('mapa na pesquisa', () => {
       await (touch ? group.tap() : group.click());
       await expect(page.getByRole('button', { name: `Oficina Vizinha ${suffix}, Estética automotiva` })).toBeVisible();
       await expect(page.getByRole('button', { name: `Lava Rápido Vizinho ${suffix}, Estética automotiva` })).toBeVisible();
-      await capture(`mapa-aproximado-${theme}`, { strict: true });
+      // Zoomed in, the points left outside the frame are cut by its edge: that is a map, not clipped text.
+      const zoomed = await capture(`mapa-aproximado-${theme}`);
+      expect.soft({ contrast: zoomed.contrast, touch: zoomed.touch, errors: zoomed.errors }).toEqual({ contrast: [], touch: [], errors: [] });
 
-      // The same exact point: listed, since no zoom separates them.
-      await open(page, '/pesquisa');
-      await expect(page.getByRole('radio', { name: 'Mapa' })).toBeVisible();
+      // The same exact point: listed, since no zoom separates them. Opening the map again reframes it.
       await page.getByRole('radio', { name: 'Lista' }).click();
       await openMap(page);
       const same = page.getByRole('button', { name: '2 empresas no mesmo ponto. Ver nomes' });
       await (touch ? same.tap() : same.click());
       const names = page.getByRole('group', { name: '2 empresas no mesmo ponto' });
       await expect(names.getByRole('button', { name: /Galeria Loja/ })).toHaveCount(2);
-      await capture(`mapa-mesmo-ponto-${theme}`, { strict: true });
+      await checkWithCard(page, await capture(`mapa-mesmo-ponto-${theme}`));
       await names.getByRole('button', { name: /Galeria Loja Um/ }).click();
       await expect(page.getByRole('group', { name: `Galeria Loja Um ${suffix}` })).toContainText('Marcar como abordada');
       await page.getByRole('button', { name: 'Voltar aos nomes' }).click();
