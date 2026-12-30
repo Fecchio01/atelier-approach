@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
+import { normalizePublishedPhone, toWhatsAppHref } from './contact-links';
 import { prisma } from './db';
 import { currentOrganizationId } from './tenant';
 
@@ -40,6 +41,15 @@ export async function saveCompanyProfile(answers: CompanyAnswers, updatedBy: str
   });
 }
 
+/** Where customers write from a proposal: kept as +55…, and empty clears it. */
+const whatsapp = z.string().trim().max(40).transform((value, context) => {
+  if (!value) return null;
+  const phone = normalizePublishedPhone(value);
+  if (phone && toWhatsAppHref(phone)) return phone;
+  context.addIssue({ code: 'custom', message: 'whatsapp' });
+  return z.NEVER;
+});
+
 /** Later edits: only what is sent changes, and nothing but the name is mandatory. */
 export const companyUpdateSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -50,7 +60,8 @@ export const companyUpdateSchema = z.object({
   startingCapital: money,
   monthlyProfit: money,
   prospectsPerDay: z.number().int().min(1).max(20),
-  existingClients: companySchema.shape.existingClients
+  existingClients: companySchema.shape.existingClients,
+  whatsapp: whatsapp.nullable()
 }).partial();
 
 export type CompanyUpdate = z.infer<typeof companyUpdateSchema>;

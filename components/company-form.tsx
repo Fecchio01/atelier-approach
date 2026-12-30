@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { saveCompanyAction } from '@/app/(app)/configuracoes/actions';
+import { toWhatsAppHref } from '@/lib/contact-links';
 import { formatMoneyField, isUnreadableMoney, parseCities, parseList, parseMoney } from '@/lib/company-fields';
 import type { CompanyFormValues } from '@/lib/company-values';
 import { Button, Field, Group, Row, TextArea } from './ui';
@@ -22,7 +23,8 @@ export function CompanyForm({ values, onlyNumbers = false }: { values: CompanyFo
     capital: formatMoneyField(values.startingCapital),
     profit: formatMoneyField(values.monthlyProfit),
     perDay: String(values.prospectsPerDay),
-    clients: values.existingClients === null ? '' : String(values.existingClients)
+    clients: values.existingClients === null ? '' : String(values.existingClients),
+    whatsapp: values.whatsapp ?? ''
   });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => { setResult(null); setForm((current) => ({ ...current, [key]: event.target.value })); };
 
@@ -36,10 +38,11 @@ export function CompanyForm({ values, onlyNumbers = false }: { values: CompanyFo
     const cities = parseCities(form.cities);
     if (isUnreadableMoney(form.capital) || isUnreadableMoney(form.profit)) return setResult({ ok: false, message: 'Não entendi o valor. Escreva assim: 1.500,50.' });
     if (!onlyNumbers && cities.includes(null)) return setResult({ ok: false, message: 'Use uma cidade por linha, assim: Niterói - RJ.' });
+    if (!onlyNumbers && form.whatsapp.trim() && !toWhatsAppHref(form.whatsapp)) return setResult({ ok: false, message: 'Confira o WhatsApp: use DDD e número, como (21) 99999-8888.' });
     setSaving(true);
     const response = await saveCompanyAction(onlyNumbers ? numbers : {
       ...numbers, name: form.name, niche: form.niche, offering: form.offering, targets: parseList(form.targets), cities,
-      prospectsPerDay: Math.round(Number(form.perDay))
+      prospectsPerDay: Math.round(Number(form.perDay)), whatsapp: form.whatsapp
     }).catch(() => ({ ok: false, message: 'Não consegui salvar agora. Tente de novo.' }));
     setSaving(false);
     setResult(response);
@@ -54,6 +57,7 @@ export function CompanyForm({ values, onlyNumbers = false }: { values: CompanyFo
         <Field label="Nome da empresa" value={form.name} onChange={set('name')} maxLength={80} className="sm:flex-1" />
         <Field label="Nicho" value={form.niche} onChange={set('niche')} maxLength={120} className="sm:flex-1" />
       </Row>
+      <Row><Field label="WhatsApp para clientes" type="tel" inputMode="tel" value={form.whatsapp} onChange={set('whatsapp')} maxLength={40} placeholder="(21) 99999-8888" hint="Opcional. É o botão “Chamar no WhatsApp” do link da proposta." className="flex-1" /></Row>
       <Row><TextArea label="O que vocês fazem" rows={3} value={form.offering} onChange={set('offering')} maxLength={600} hint="Vende para franquias ou grandes redes? Escreva aqui. Sem isso o Darwin não sugere redes." className="flex-1" /></Row>
       <Row><Field label="Tipos de empresa que o Darwin procura" value={form.targets} onChange={set('targets')} placeholder="Até 5, separados por vírgula" className="flex-1" /></Row>
       <Row><TextArea label="Cidades" rows={3} value={form.cities} onChange={set('cities')} placeholder="Niterói - RJ" hint="Uma por linha. Vazio procura no Brasil todo." className="flex-1" /></Row>

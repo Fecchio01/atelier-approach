@@ -6,7 +6,7 @@ import { FileTextIcon, GlobeIcon, InstagramLogoIcon, MapPinIcon, PhoneIcon, Tras
 import { mainFunnelStages, normalizeFunnelStage, stageLabels, type FunnelStage } from '@/lib/funnel';
 import type { CrmLead } from './kanban-board';
 import { googleMapsSearchUrl } from '@/lib/google-maps-url';
-import { normalizePublishedPhone, toWhatsAppHref } from '@/lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 
 import { displayCompanyName } from '@/lib/display-name';
 import { getBusinessNicheLabel } from '@/lib/business-category';
@@ -546,7 +546,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
               : activeTab === 'SUMMARY' ? renderSummary()
                 : activeTab === 'SALE' ? renderSale()
                   : activeTab === 'HISTORY' ? renderHistory()
-                    : activeTab === 'PROPOSAL' ? <LeadProposalsPanel leadId={lead.id} services={services} closed={lead.stage === 'WON' || lead.stage === 'DISCARDED'} startRequested={proposalRequested} onStarted={() => setProposalRequested(false)} />
+                    : activeTab === 'PROPOSAL' ? <LeadProposalsPanel leadId={lead.id} services={services} contact={{ name, whatsapp: toWhatsAppHref(lead.whatsapp) ?? phoneToWhatsAppHref(lead.phone) }} closed={lead.stage === 'WON' || lead.stage === 'DISCARDED'} startRequested={proposalRequested} onStarted={() => setProposalRequested(false)} />
                       : <LeadCadencePanel leadId={lead.id} />}
         </div>
         <div data-toast-slot className="shrink-0 px-3" />

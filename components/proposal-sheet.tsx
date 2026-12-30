@@ -6,7 +6,7 @@ import { proposalColors } from '@/lib/proposals/colors';
 import type { ProposalDocument } from '@/lib/proposals/document';
 import { day, money } from '@/lib/proposals/input';
 
-export function ProposalSheet({ proposal }: { proposal: ProposalDocument }) {
+export function ProposalSheet({ proposal, label = 'Prévia da proposta' }: { proposal: ProposalDocument; label?: string }) {
   const { company } = proposal;
   const colors = proposalColors(company);
   const muted = { color: colors.muted };
@@ -14,7 +14,7 @@ export function ProposalSheet({ proposal }: { proposal: ProposalDocument }) {
     ...(proposal.oneTimeCents || !proposal.monthlyCents ? [['Pagamento único', money(proposal.oneTimeCents)]] : []),
     ...(proposal.monthlyCents ? [['Mensal', `${money(proposal.monthlyCents)} por mês`]] : [])
   ];
-  return <article aria-label="Prévia da proposta" className="min-w-0 overflow-hidden rounded-card shadow-raised [overflow-wrap:anywhere]" style={{ background: '#ffffff', color: colors.ink }}>
+  return <article aria-label={label} className="min-w-0 overflow-hidden rounded-card shadow-raised [overflow-wrap:anywhere]" style={{ background: '#ffffff', color: colors.ink }}>
     <header className="flex items-center gap-3 px-5 py-5" style={{ background: colors.band, color: colors.onBand }}>
       {company.logo ? <span className="shrink-0 rounded-control p-2" style={{ background: company.logoTone === 'light' ? '#161618' : '#ffffff' }}>
         {/* A data URL kept with the version: there is nothing for next/image to optimise. */}
