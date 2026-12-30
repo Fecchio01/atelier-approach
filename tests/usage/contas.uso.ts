@@ -21,7 +21,11 @@ test.beforeAll(async () => {
   await db.organization.update({ where: { id: 'cliente-aurora' }, data: { brandPrimary: colors.aurora } });
   await db.organization.update({ where: { id: 'cliente-horizonte' }, data: { brandPrimary: colors.horizonte } });
 });
-test.afterAll(async () => { await db.$disconnect(); });
+// The database is shared with the other areas, which expect the default brand.
+test.afterAll(async () => {
+  await db.organization.updateMany({ where: { id: { in: ['cliente-aurora', 'cliente-horizonte'] } }, data: { brandPrimary: null } });
+  await db.$disconnect();
+});
 // Attempts of earlier scenarios must not add up.
 test.beforeEach(async () => { test.slow(); await db.attemptLimit.deleteMany(); });
 
