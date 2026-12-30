@@ -61,17 +61,20 @@ export function Menu({ label, items, icon, triggerClassName, disabled }: {
   useEffect(() => {
     if (!open) return;
     const dismiss = () => setOpen(false);
+    // The event of a scroll that ended before the menu opened may only arrive now: it moved nothing.
+    const openedAt = window.scrollY;
+    const scrolled = () => { if (window.scrollY !== openedAt) dismiss(); };
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!list.current?.contains(target) && !trigger.current?.contains(target)) dismiss();
     };
     window.addEventListener('pointerdown', outside);
     window.addEventListener('resize', dismiss);
-    window.addEventListener('scroll', dismiss);
+    window.addEventListener('scroll', scrolled);
     return () => {
       window.removeEventListener('pointerdown', outside);
       window.removeEventListener('resize', dismiss);
-      window.removeEventListener('scroll', dismiss);
+      window.removeEventListener('scroll', scrolled);
     };
   }, [open]);
 
