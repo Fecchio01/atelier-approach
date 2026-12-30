@@ -5,8 +5,28 @@ import authConfig from '@/lib/auth-config';
 
 const { auth } = NextAuth(authConfig);
 
+/*
+ * The proposal a customer opens without signing in: these three shapes of address and nothing else.
+ * Each takes only its own method, so nothing can be sent to the page (server actions included).
+ */
+const publicProposal = /^\/p\/[A-Za-z0-9_-]{1,128}(\/pdf|\/aberta)?$/;
+const publicProposalHeaders = {
+  'x-robots-tag': 'noindex, nofollow',
+  'referrer-policy': 'no-referrer',
+  'cache-control': 'private, no-store',
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'"
+};
+
 export default auth((request) => {
   const { pathname } = request.nextUrl;
+  const proposal = publicProposal.exec(pathname);
+  if (proposal) {
+    const allowed = proposal[1] === '/aberta' ? request.method === 'POST' : request.method === 'GET' || request.method === 'HEAD';
+    const response = allowed ? NextResponse.next() : new NextResponse(null, { status: 405 });
+    for (const [name, value] of Object.entries(publicProposalHeaders)) response.headers.set(name, value);
+    return response;
+  }
   const isRequiredAuthEndpoint =
     pathname === '/api/auth/csrf' || pathname === '/api/auth/callback/credentials';
   const isPublicCronEndpoint = pathname === '/api/cron/crm-lifecycle'
