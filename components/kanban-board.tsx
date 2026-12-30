@@ -25,6 +25,7 @@ import { Menu, type MenuItem } from './ui/menu';
 import { useToast } from './ui/toast';
 import { DiscardReasonSheet } from './discard-reason-sheet';
 import type { Discard } from '@/lib/discard-reasons';
+import type { CardValue } from '@/lib/crm-card';
 
 export type CrmLead = {
   id: string;
@@ -55,7 +56,7 @@ export type CrmLead = {
   followUps: { id: string; dueDate: string; state: string; returnStage?: LeadStage | null }[];
   detailsLoaded?: boolean;
   nextAction?: { label: string; at: string; ownerId: string | null; done?: boolean } | null;
-  cardValue?: { saleValue: string | null; mrr: string | null } | null;
+  cardValue?: CardValue | null;
 };
 
 

@@ -115,6 +115,28 @@ describe('retorno vencido', () => {
     expect(to('nt-ana').map((message) => message.title)).toEqual(['2 retornos vencidos', '3 retornos vencidos']);
   });
 
+  const returnTask = (company: string, owner: string, due: Date, effectKey: string | null) => here(async () => {
+    const { id } = await lead('arvello', company);
+    await prisma.crmTask.create({ data: { leadId: id, title: 'Retornar', type: 'PHONE', dueDate: due, assigneeId: owner, createdById: owner, updatedById: owner, effectKey } });
+    return id;
+  });
+
+  test('a return marked in "Como foi?" is told too, once; other tasks are not', async () => {
+    const id = await returnTask('Marcado', 'nt-bia', at('09:00'), 'contact-return:nt-1');
+    await returnTask('Tarefa comum', 'nt-bia', at('09:00'), null);
+    await returnTask('Mais tarde', 'nt-bia', at('18:00'), 'contact-return:nt-2');
+    await sendDueNotifications(at('10:00'), send);
+    await sendDueNotifications(at('11:00'), send);
+    expect(to('nt-bia')).toMatchObject([{ title: 'Retorno vencido', url: `/avisos/abrir?conta=nt-bia&para=empresa&item=${id}` }]);
+  });
+
+  test('a company with a follow-up and a marked return counts once', async () => {
+    const { id } = await lead('arvello', 'Duas marcas', { owner: 'nt-bia', due: at('09:00') });
+    await here(() => prisma.crmTask.create({ data: { leadId: id, title: 'Retornar', type: 'PHONE', dueDate: at('09:00'), assigneeId: 'nt-bia', createdById: 'nt-bia', updatedById: 'nt-bia', effectKey: 'contact-return:nt-3' } }));
+    await sendDueNotifications(at('10:00'), send);
+    expect(to('nt-bia').map((message) => message.title)).toEqual(['Retorno vencido']);
+  });
+
   test('nothing between 21h and 7h; what fell due at night goes in the morning', async () => {
     for (const time of ['21:00', '23:59', '00:30', '06:59']) await sendDueNotifications(at(time, '2027-03-11'), send);
     expect(sent).toEqual([]);

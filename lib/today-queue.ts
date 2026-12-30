@@ -35,7 +35,7 @@ export async function getTodayQueue(now = new Date()) {
     }),
     prisma.crmTask.findMany({
       where: { state: 'PENDING', dueDate: { lt: tomorrow }, ...open },
-      select: { id: true, title: true, priority: true, dueDate: true, assigneeId: true, updatedAt: true, lead: { select: leadFields } }
+      select: { id: true, title: true, priority: true, dueDate: true, assigneeId: true, updatedAt: true, effectKey: true, lead: { select: leadFields } }
     }),
     prisma.lead.findMany({ where: { stage: 'MEETING', meetingAt: { lt: tomorrow } }, select: leadFields }),
     prisma.lead.findMany({

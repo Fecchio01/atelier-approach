@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getCrmBoardLeads } from '../../lib/crm-board';
+import { formatCardValue } from '../../lib/crm-card';
 
 describe('CRM board query', () => {
   it('loads lifecycle timestamps, latest activity, and only the pending follow-up origin', async () => {
@@ -96,5 +97,24 @@ describe('CRM board query', () => {
     await expect(getCrmBoardLeads(database)).resolves.toMatchObject([
       { id: 'past-meeting', nextActionAt: null }
     ]);
+  });
+
+  it('says which values already hold the first month of the monthly services', async () => {
+    const card = (id: string, stage: string, extra: Record<string, unknown>) => ({
+      id, stage, stageEnteredAt: new Date('2026-10-01T00:00:00Z'), meetingAt: null, postFollowUpAt: null, discardedAt: null,
+      saleValue: '1390', mrr: '890', activities: [], followUps: [], ...extra
+    });
+    const database = {
+      lead: {
+        findMany: async () => [
+          card('proposal', 'PROPOSAL', { proposals: [{ versions: [{ saleValue: '1390', mrr: '890' }] }] }),
+          card('catalogue', 'WON', { saleEvents: [{ lineItems: [{ id: 'monthly' }] }] }),
+          card('typed', 'WON', { saleEvents: [{ lineItems: [] }] })
+        ]
+      }
+    } as unknown as Parameters<typeof getCrmBoardLeads>[0];
+
+    const cards = await getCrmBoardLeads(database);
+    expect(cards.map(({ cardValue }) => formatCardValue(cardValue as never))).toEqual(['R$ 500 + R$ 890/mês', 'R$ 500 + R$ 890/mês', 'R$ 1.390 + R$ 890/mês']);
   });
 });

@@ -15,7 +15,7 @@ export type QueueLead = {
 
 export type QueueSources = {
   followUps: { id: string; dueDate: Date; ownerId: string; returnStage: string | null; note: string; lead: QueueLead }[];
-  tasks: { id: string; title: string; priority: 'LOW' | 'NORMAL' | 'HIGH'; dueDate: Date; assigneeId: string; updatedAt: Date; lead: QueueLead }[];
+  tasks: { id: string; title: string; priority: 'LOW' | 'NORMAL' | 'HIGH'; dueDate: Date; assigneeId: string; updatedAt: Date; effectKey?: string | null; lead: QueueLead }[];
   /** In Reunião, dated up to the end of today. */
   meetings: QueueLead[];
   /** Nothing scheduled and nobody talking. */
@@ -41,6 +41,8 @@ export type Reason = {
   /** ISO. When it is due, or since when it waits. */
   at: string;
   high?: boolean;
+  /** A task that is the return marked in "Como foi?". */
+  isReturn?: boolean;
   /** Version of a task, for the routes that refuse to overwrite. */
   updatedAt?: string;
 };
@@ -129,7 +131,8 @@ export function buildQueue(sources: QueueSources, now: Date): QueueItem[] {
   for (const task of sources.tasks) {
     add(task.lead, {
       kind: 'TASK', id: task.id, ...dated('Tarefa', task.dueDate, now), detail: task.title, summary: 'tarefa', ownerId: task.assigneeId,
-      at: task.dueDate.toISOString(), high: task.priority === 'HIGH', updatedAt: task.updatedAt.toISOString()
+      at: task.dueDate.toISOString(), high: task.priority === 'HIGH', updatedAt: task.updatedAt.toISOString(),
+      ...(task.effectKey?.startsWith('contact-return:') ? { isReturn: true } : {})
     });
   }
   for (const lead of sources.meetings) {
