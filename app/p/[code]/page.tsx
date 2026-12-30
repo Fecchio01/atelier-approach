@@ -60,7 +60,10 @@ function Unavailable({ title, hint, icon }: { title: string; hint?: string; icon
   </Paper>;
 }
 
-const action = 'flex min-h-12 min-w-0 flex-1 basis-40 items-center justify-center gap-2 rounded-control border px-4 text-body font-semibold';
+// Side by side on a phone, each label on one line; on a very narrow one they stack.
+const action = 'flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-control border px-3 text-body font-semibold';
+const wide = `${action} flex-[1_1_13rem]`;
+const narrow = `${action} flex-[1_1_8rem]`;
 
 export default async function PublicProposalPage({ params }: Props) {
   const { code } = await params;
@@ -83,10 +86,10 @@ export default async function PublicProposalPage({ params }: Props) {
     {/* Always within reach of the thumb; the page scrolls under it. */}
     <nav aria-label="Ações da proposta" className="sticky bottom-0 border-t bg-[#f5f5f7]/80 backdrop-blur-xl contrast-more:bg-[#f5f5f7] [@media(prefers-reduced-transparency:reduce)]:bg-[#f5f5f7]" style={{ borderColor: '#dcdce1' }}>
       <div className="mx-auto flex w-full max-w-xl flex-wrap gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {chat ? <a href={`${chat}?text=${encodeURIComponent('Olá! Estou vendo a proposta e quero conversar.')}`} target="_blank" rel="noreferrer" className={action} style={main}>
+        {chat ? <a href={`${chat}?text=${encodeURIComponent('Olá! Estou vendo a proposta e quero conversar.')}`} target="_blank" rel="noreferrer" className={wide} style={main}>
           <WhatsappLogoIcon size={20} weight="fill" aria-hidden="true" /> Chamar no WhatsApp
         </a> : null}
-        <a href={`/p/${code}/pdf`} download className={action} style={chat ? plain : main}>
+        <a href={`/p/${code}/pdf`} download className={narrow} style={chat ? plain : main}>
           <DownloadSimpleIcon size={20} aria-hidden="true" /> Baixar PDF
         </a>
       </div>

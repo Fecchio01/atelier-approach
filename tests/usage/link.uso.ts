@@ -49,7 +49,8 @@ test.describe('da ficha ao cliente', () => {
   test('cria, manda, mostra a abertura, desliga e desfaz', async ({ page, capture, isMobile, playwright }) => {
     test.slow();
     await dress('aurora', { brandPrimary: '#0b1f4d', brandSecondary: '#f97316', ink: '#0b1220', whatsapp: '+5519999998888' });
-    const index = isMobile ? 7 : 6;
+    // Companies that the proposal scenarios leave alone: both run on the same database.
+    const index = isMobile ? 9 : 8;
     const { lead, versionId } = await readyVersion(page, 'aurora', index);
     const name = leadName('aurora', index);
     const record = page.getByRole('dialog', { name, exact: true });
@@ -204,7 +205,7 @@ test.describe('número da empresa', () => {
     await save.click();
     await expect(page.getByText('Confira o WhatsApp')).toBeVisible();
     await field.fill('(19) 99999-8888');
-    await field.scrollIntoViewIfNeeded();
+    await field.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await capture('link-configuracoes', { strict: true });
     await save.click();
     await expect(page.getByText('Dados da empresa salvos.')).toBeVisible();
