@@ -28,6 +28,8 @@ import { MessageTemplateSettings } from '@/components/message-template-settings'
 import { nicheForMessage } from '@/lib/messages/fill';
 import { listMessageTemplates } from '@/lib/messages/templates';
 import { AppearanceSettings } from '@/components/appearance-settings';
+import { NotificationSettings } from '@/components/notification-settings';
+import { vapidSettings } from '@/lib/push/config';
 import { BrandForm } from '@/components/brand-form';
 import { getCompanyBrand } from '@/lib/company-brand';
 import { parseTheme, themeCookie } from '@/lib/theme';
@@ -88,6 +90,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const initialTab = getSettingsInitialTab(params.password);
   const theme = parseTheme((await cookies()).get(themeCookie)?.value);
   const manages = canManage(user);
+  // Without the keys of the server the notices do not exist, not even in the HTML.
+  const noticeKey = vapidSettings()?.publicKey;
   const automation = {
     enabled: automationSettings?.prospectingEnabled ?? true,
     dailyLimit: automationSettings?.prospectingDailyLimit ?? 10,
@@ -108,7 +112,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
     <SettingsTabs
       initialTab={initialTab}
-      accountPanel={<div className="space-y-section"><ProfileForm name={user.name ?? ''} avatarUrl={user.image ?? ''} email={user.email ?? ''} /><AppearanceSettings initial={theme} /></div>}
+      accountPanel={<div className="space-y-section"><ProfileForm name={user.name ?? ''} avatarUrl={user.image ?? ''} email={user.email ?? ''} /><AppearanceSettings initial={theme} />{noticeKey && <NotificationSettings publicKey={noticeKey} />}</div>}
       securityPanel={<PasswordSettingsPanel initiallyExpanded={Boolean(params.password && passwordErrors[params.password])} error={params.password ? passwordErrors[params.password] : undefined}
         notice={params.password === 'updated' ? 'Senha atualizada. Os outros aparelhos foram desconectados.' : undefined}>
         <form action={changePassword} className="grid gap-4">

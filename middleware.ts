@@ -3,6 +3,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server
 
 import { accountChangedHeader, accountChangedMessage, accountHeader, publicPageHeader } from '@/lib/account-page';
 import authConfig from '@/lib/auth-config';
+import { openPath } from '@/lib/push/open';
 
 const { auth } = NextAuth(authConfig);
 
@@ -53,7 +54,10 @@ const guarded = auth((request) => {
   // The accounts of this device: reachable signed out, and the route checks every request itself.
   const isDeviceAccounts = pathname === '/api/accounts';
   const isPasswordRecovery = pathname === '/esqueci-a-senha' || pathname === resetPage;
-  const isPublic = isPasswordRecovery || pathname === '/login' || pathname === '/cadastro' || pathname.startsWith('/convite/') || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset;
+  const reading = !unsafe(request.method);
+  // The service worker of the notices, and the screen a tap on one opens: reading only, signed in or not.
+  const isNotice = reading && (pathname === '/sw.js' || pathname === openPath);
+  const isPublic = isNotice || isPasswordRecovery || pathname === '/login' || pathname === '/cadastro' || pathname.startsWith('/convite/') || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset;
 
   // A page drawn for one account never reads or writes in another: all tabs share one cookie, so
   // the page says whose it is and the server compares. A browser that does not say it sends nothing.

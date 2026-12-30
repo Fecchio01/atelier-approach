@@ -1,6 +1,7 @@
 import { getCurrentUser, signIn, signOut } from '@/lib/auth';
 import { deviceAccounts, pageAccount } from '@/lib/device-accounts';
 import { forgetDevice } from '@/lib/push/devices';
+import { targetPath } from '@/lib/push/open';
 import { forgetAccounts, maxSavedAccounts, openSavedAccount, rememberAccount, rememberCurrentSession, savedAccounts, sessionToken } from '@/lib/saved-accounts';
 
 export const dynamic = 'force-dynamic';
@@ -41,7 +42,9 @@ export async function POST(request: Request) {
   const signedOutOrIn = (path: string) => user ? path : path.replace('adicionar=1&', '');
 
   if (action === 'switch') {
-    if (target === current) return open('/');
+    // Where the notice that led here pointed: one of a few places of this site, never an address.
+    const next = targetPath(String(form.get('para') ?? ''), String(form.get('item') ?? ''));
+    if (target === current) return open(next);
     const account = saved.find(({ sub }) => sub === target);
     if (!account) return refused();
     await rememberCurrentSession();
@@ -49,7 +52,7 @@ export async function POST(request: Request) {
     await signIn('remembered', { account: target, redirect: false });
     // Another thirty days from the last use.
     await rememberAccount(account);
-    return open('/');
+    return open(next);
   }
 
   if (action === 'add') {

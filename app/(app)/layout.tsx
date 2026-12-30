@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 
 import { SessionGuard } from '@/components/session-guard';
 import { AppShell } from '@/components/app-shell';
+import { NotificationSync } from '@/components/notification-sync';
+import { vapidSettings } from '@/lib/push/config';
 import { getCurrentUser, signOut } from '@/lib/auth';
 import { pageAccount } from '@/lib/device-accounts';
 import { forgetDevice } from '@/lib/push/devices';
@@ -31,5 +33,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   const brand = await getRequestBrand();
   const logo = brand?.logo ? { url: brand.logo.url, tone: brand.logo.tone, companyName: brand.companyName } : null;
 
-  return <><SessionGuard /><AppShell logo={logo} user={{ id: user.id, role: user.role, name: user.name || 'Membro', email: user.email || '', image: avatar, company: organization?.name }} onSignOut={logout}>{children}</AppShell></>;
+  const noticeKey = vapidSettings()?.publicKey;
+
+  return <><SessionGuard />{noticeKey && <NotificationSync publicKey={noticeKey} />}<AppShell logo={logo} user={{ id: user.id, role: user.role, name: user.name || 'Membro', email: user.email || '', image: avatar, company: organization?.name }} onSignOut={logout}>{children}</AppShell></>;
 }
