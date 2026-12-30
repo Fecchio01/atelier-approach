@@ -167,6 +167,24 @@ test.describe('mapa na pesquisa', () => {
     await expect.poll(() => provider.asked.some(({ url }) => url.includes('/osm-bright-grey/'))).toBe(true);
   });
 
+  test('com animação ligada, tocar no grupo também aproxima', async ({ page }) => {
+    await simulateMapProvider(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await search(page, campinas('animado'));
+    await openMap(page);
+    await page.getByRole('button', { name: '2 empresas nesta área. Aproximar' }).click();
+    await expect(page.getByRole('button', { name: 'Oficina Vizinha animado, Estética automotiva' })).toBeVisible();
+  });
+
+  test('se o mapa não baixar, a tela avisa e a lista continua', async ({ page }) => {
+    await search(page, campinas('sem rede'));
+    await page.route('**/_next/static/**', (route) => route.abort());
+    await page.getByRole('radio', { name: 'Mapa' }).click();
+    await expect(page.getByText('Não foi possível abrir o mapa')).toBeVisible();
+    await page.getByRole('button', { name: 'Ver na lista' }).click();
+    await expect(page.locator('article')).toHaveCount(7);
+  });
+
   test('sem as imagens, os pontos e a lista continuam funcionando', async ({ page, capture }, testInfo) => {
     const provider = await simulateMapProvider(page, { failing: true });
     const suffix = `falha ${testInfo.project.name}`;
