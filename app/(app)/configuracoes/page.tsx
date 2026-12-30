@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { CredentialsSignin } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
@@ -56,7 +55,8 @@ async function changePassword(formData: FormData) {
   try {
     await enterAccount(email, newPassword, keep);
   } catch (error) {
-    if (error instanceof CredentialsSignin) redirect('/login?password=updated');
+    // Read by name: importing the class would bring next-auth into every test of this screen.
+    if ((error as { type?: string }).type === 'CredentialsSignin') redirect('/login?password=updated');
     throw error;
   }
   redirect('/configuracoes?password=updated');

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { prisma, unscopedPrisma } from '../../lib/db';
 import { loadFinance } from '../../lib/finance';
@@ -49,6 +49,9 @@ beforeEach(async () => {
   await unscopedPrisma.metricImportBatch.deleteMany();
   await unscopedPrisma.goal.deleteMany();
 });
+
+// Its sales fall in the same made up weeks other files count.
+afterAll(async () => { await unscopedPrisma.lead.deleteMany(); });
 
 describe('losses of a period', () => {
   test('counts each company once, with its latest reason, unless it came back', async () => {
