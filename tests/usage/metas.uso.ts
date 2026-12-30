@@ -48,7 +48,7 @@ test('salvar uma meta junto dos campos vale no painel', async ({ page }) => {
   await weekly.getByRole('spinbutton', { name: 'Meta para interesses' }).fill('11');
   await weekly.getByRole('button', { name: 'Salvar metas' }).click();
   await expect(weekly.getByRole('status').filter({ hasText: /salv/i })).toBeVisible();
-  await open(page, '/');
+  await open(page, '/painel');
   await page.getByText(/^Ver as outras \d+ metas/).first().click();
   await expect(page.getByText(/\d+ de 11$/).first()).toBeVisible();
 });

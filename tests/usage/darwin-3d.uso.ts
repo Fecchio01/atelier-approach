@@ -14,7 +14,7 @@ test('o Darwin em 3D só é baixado na tela dele', async ({ page, capture }) => 
     const code = await response.text().catch(() => '');
     if (code.includes('WebGLRenderer')) model.push(new URL(response.url()).pathname);
   });
-  for (const path of ['/', '/crm', '/pesquisa', '/metas', '/financeiro', '/relatorios', '/equipe', '/configuracoes']) {
+  for (const path of ['/', '/painel', '/crm', '/pesquisa', '/metas', '/financeiro', '/relatorios', '/equipe', '/configuracoes']) {
     await open(page, path);
     await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
   }

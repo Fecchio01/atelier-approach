@@ -6,6 +6,7 @@ import {
   FunnelIcon,
   GearSixIcon,
   SquaresFourIcon,
+  SunIcon,
   TargetIcon,
   UsersThreeIcon
 } from '@phosphor-icons/react';
@@ -26,7 +27,8 @@ export type Destination = {
 
 /** Every area of the app. The sidebar, the phone menus and the search all read from here. */
 export const destinations: Destination[] = [
-  { href: '/', label: 'Painel', Icon: SquaresFourIcon, group: 'main', bar: true, keywords: 'início dashboard indicadores fechar o dia' },
+  { href: '/', label: 'Hoje', Icon: SunIcon, group: 'main', bar: true, keywords: 'início fila do dia retornos tarefas reuniões o que fazer' },
+  { href: '/painel', label: 'Painel', Icon: SquaresFourIcon, group: 'main', keywords: 'dashboard indicadores fechar o dia' },
   { href: '/crm', label: 'Funil', Icon: FunnelIcon, group: 'main', bar: true, keywords: 'crm etapas ações tarefas clientes ativos lixeira' },
   { href: '/pesquisa', label: 'Pesquisa', Icon: BuildingsIcon, group: 'main', bar: true, keywords: 'pesquisar empresas novas prospecção nicho cidade' },
   { href: '/metas', label: 'Metas', Icon: TargetIcon, group: 'main', keywords: 'objetivos importar resultados' },

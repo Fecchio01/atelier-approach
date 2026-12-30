@@ -79,7 +79,7 @@ export function CompanyOnboarding({ firstName }: { firstName: string }) {
             <p className="mt-3 text-body text-ink-3">O Darwin vai procurar <strong className="text-ink">{plural(Number(form.perDay), 'empresa', 'empresas')} por dia</strong> ({parseList(form.targets).join(', ')}). A primeira pesquisa roda no próximo horário programado.</p>
             {/* A full load, so the page arrives with the company's colours. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" className={buttonClass('primary', 'mt-7')}>Abrir o painel <ArrowRightIcon size={18} aria-hidden="true" /></a>
+            <a href="/" className={buttonClass('primary', 'mt-7')}>Ver o que fazer hoje <ArrowRightIcon size={18} aria-hidden="true" /></a>
           </motion.div> : <form onSubmit={(event) => { event.preventDefault(); void next(); }} noValidate>
             <AnimatePresence mode="wait" initial={false} custom={direction}>
               <motion.div key={step} custom={direction} initial={{ opacity: 0, x: 32 * direction }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -32 * direction }} transition={springs.ui}>
