@@ -81,6 +81,12 @@ describe('gathering the queue', () => {
     expect(await listed()).toEqual({ 'Proposta e tarefa': ['TASK', 'PROPOSAL'] });
   });
 
+  test('does not call a return that is waiting a "follow-up without date"', async () => {
+    await followUp((await company('Retorno vencido', { stage: 'FOLLOW_UP' })).id, ago(1));
+    await company('Sem data', { stage: 'FOLLOW_UP' });
+    expect(await listed()).toEqual({ 'Retorno vencido': ['FOLLOW_UP'], 'Sem data': ['STALLED'] });
+  });
+
   test('gives work of someone who left to the team', async () => {
     await task((await company('De quem saiu')).id, ago(1), { assigneeId: 'today-saiu' });
     const { items, names } = await getTodayQueue(now);

@@ -40,7 +40,9 @@ export async function getTodayQueue(now = new Date()) {
     prisma.lead.findMany({ where: { stage: 'MEETING', meetingAt: { lt: tomorrow } }, select: leadFields }),
     prisma.lead.findMany({
       where: { AND: [...nothingAhead, { OR: [
-        { stage: { in: ['PROPOSAL', 'IN_CONVERSATION', 'INTEREST', 'QUALIFIED', 'FOLLOW_UP'] }, ...quiet(stalledDays) },
+        { stage: { in: ['PROPOSAL', 'IN_CONVERSATION', 'INTEREST', 'QUALIFIED'] }, ...quiet(stalledDays) },
+        // In Follow-up it is only stalled when the return itself is gone.
+        { stage: 'FOLLOW_UP', followUps: { none: { state: 'PENDING' } }, ...quiet(stalledDays) },
         // A return was made and nothing was said or scheduled since.
         { stage: { in: ['NEW', 'CONTACTED', 'NO_RESPONSE'] }, postFollowUpAt: { lt: before(stalledDays) }, ...quiet(stalledDays) },
         { stage: 'MEETING', meetingAt: null }

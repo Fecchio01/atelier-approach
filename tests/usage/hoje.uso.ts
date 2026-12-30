@@ -86,7 +86,13 @@ for (const theme of ['dark', 'light'] as const) {
 
     await row(page, 'Padaria Estrela').getByRole('button', { name: 'Adiar Padaria Estrela' }).click();
     await expect(page.getByRole('menu')).toBeVisible();
+    // Still there a moment later: nothing closes it by itself.
+    await page.waitForTimeout(1_500);
+    await expect(page.getByRole('menu')).toBeVisible();
     await capture(`hoje-adiar-${theme}`);
+    // The full-page capture resizes the window, which closes any menu.
+    await page.keyboard.press('Escape');
+    await row(page, 'Padaria Estrela').getByRole('button', { name: 'Adiar Padaria Estrela' }).click();
     await page.getByRole('menuitem', { name: 'Escolher data…' }).click();
     await expect(page.getByRole('dialog', { name: 'Adiar para quando?' })).toBeVisible();
     await capture(`hoje-data-${theme}`, { strict: true });
