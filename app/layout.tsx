@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
+import { accountAttribute, accountGuardScript } from '@/lib/account-page';
+import { pageAccount } from '@/lib/device-accounts';
 import { getRequestBrand } from '@/lib/request-brand';
 import { parseTheme, themeCookie, themeViewport } from '@/lib/theme';
 import './globals.css';
@@ -35,9 +37,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Written by the server so the first paint is already in the chosen colours.
   const theme = await chosenTheme();
   const brand = await getRequestBrand();
+  const account = await pageAccount();
   return (
-    <html lang="pt-BR" data-theme={theme} style={brand?.cssVariables}>
+    <html lang="pt-BR" data-theme={theme} style={brand?.cssVariables} {...{ [accountAttribute]: account }}>
       <head>
+        {/* First of all, so nothing the page sends goes without saying whose page it is. */}
+        <script dangerouslySetInnerHTML={{ __html: accountGuardScript }} />
         <link rel="manifest" href="/manifest-v7.webmanifest" />
         <link rel="apple-touch-startup-image" href="/launch/ios-390x844.png?v=7" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/launch/ios-393x852.png?v=7" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />

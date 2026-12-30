@@ -114,7 +114,7 @@ describe('the list', () => {
     await setSessionCookie('bruno');
     expect(await listed()).toEqual([
       { id: 'da-bruno', current: true, ok: true, name: 'Bruno Horizonte', company: 'Horizonte Contabilidade', color: '#fde047', onColor: '#000000', logo: null },
-      { id: 'da-ana', current: false, ok: true, name: 'Ana Aurora', company: 'Aurora Climatização', color: '#0b1f4d', onColor: '#ffffff', logo }
+      { id: 'da-ana', current: false, ok: true, name: 'Ana Aurora', company: 'Aurora Climatização', color: '#0b1f4d', onColor: '#ffffff', logo: { url: logo, tone: 'mixed' } }
     ]);
     const text = JSON.stringify(await listed());
     expect(text).not.toContain(saved('ana').pw);

@@ -3,7 +3,8 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import type { MouseEvent } from 'react';
 import { AppNavigationLink } from './app-navigation-link';
-import { DotsThreeIcon, MagnifyingGlassIcon, SignOutIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowsLeftRightIcon, DotsThreeIcon, MagnifyingGlassIcon, SignOutIcon, XIcon } from '@phosphor-icons/react';
+import { openAccounts } from './account-actions';
 import { ProfileAvatar } from './profile-avatar';
 import { DarwinButton } from './darwin-button';
 import { destinations, isActive as routeIsActive } from './destinations';
@@ -23,7 +24,7 @@ export function MobileNavigation({
   brandLogo
 }: {
   pathname: string;
-  user: { name: string; email: string; image?: string | null };
+  user: { name: string; email: string; image?: string | null; company?: string };
   onSignOut: () => Promise<void>;
   onNavigationStart: (href: string, label: string, event: MouseEvent<HTMLAnchorElement>) => boolean;
   brandLogo: ReactNode;
@@ -57,9 +58,9 @@ export function MobileNavigation({
         </AppNavigationLink>
         <span className="flex shrink-0 items-center gap-1">
           <DarwinButton />
-          <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={onNavigationStart} aria-label="Configurações" className="flex size-tap items-center justify-center rounded-full">
+          <button type="button" onClick={openAccounts} aria-haspopup="dialog" aria-label={`Contas: ${[user.name, user.company].filter(Boolean).join(', ')}`} className="flex size-tap items-center justify-center rounded-full">
             <ProfileAvatar name={user.name} src={user.image} className="size-9" />
-          </AppNavigationLink>
+          </button>
         </span>
       </div>
     </header>
@@ -154,6 +155,10 @@ export function MobileNavigation({
               <ProfileAvatar name={user.name} src={user.image} />
               <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">Configurações · {user.email}</span></span>
             </AppNavigationLink>
+            <button type="button" aria-haspopup="dialog" onClick={() => { closeDrawer(); openAccounts(); }} className="mt-1 flex min-h-tap w-full items-center gap-3 rounded-control px-3 text-left text-body text-ink-3">
+              <ArrowsLeftRightIcon size={18} aria-hidden="true" />
+              Contas
+            </button>
             <form action={onSignOut}>
               <button type="submit" className="mt-1 flex min-h-tap w-full items-center gap-3 rounded-control px-3 text-left text-body text-ink-3">
                 <SignOutIcon size={18} weight="regular" aria-hidden="true" />

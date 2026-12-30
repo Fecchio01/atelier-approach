@@ -19,7 +19,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     Credentials({
       credentials: {
         email: { label: 'E-mail', type: 'email' },
-        password: { label: 'Senha', type: 'password' }
+        password: { label: 'Senha', type: 'password' },
+        /** '0' when the person asked this device not to remember the account. */
+        keep: {}
       },
       async authorize(credentials, request) {
         if (typeof credentials?.email !== 'string' || typeof credentials.password !== 'string') {

@@ -4,6 +4,8 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 vi.mock('next-auth', () => ({ CredentialsSignin: class extends Error {} }));
 vi.mock('@/lib/auth', () => ({ signIn: vi.fn() }));
+const device = vi.hoisted(() => ({ accounts: [] as object[], current: '' }));
+vi.mock('@/lib/device-accounts', () => ({ deviceAccounts: async () => device.accounts, pageAccount: async () => device.current }));
 vi.mock('@/lib/db', () => ({ prisma: { organization: { findUnique: vi.fn(async ({ where }: { where: { inviteToken: string } }) => where.inviteToken === 'vale' ? { name: 'Aurora Climatização' } : null) } } }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -63,5 +65,28 @@ describe('entry screens', () => {
     expect(dead).toContain('Link inválido');
     expect(dead).toContain('href="/login"');
     expect(dead).not.toContain('<form');
+  });
+});
+
+describe('accounts of the device on the entry screens', () => {
+  const aurora = { id: 'a', current: false, ok: true, name: 'Carla', company: 'Aurora', color: '#0b1f4d', onColor: '#ffffff', logo: null };
+  const gone = { id: 'b', current: false, ok: false, email: 'fabio@horizonte.test' };
+
+  test('signed out, lists what is remembered and offers not to remember', async () => {
+    device.accounts = [aurora, gone];
+    const markup = await login();
+    for (const text of ['Contas neste aparelho', 'Aurora', 'Carla', 'fabio@horizonte.test', 'Entre de novo', 'Lembrar esta conta neste aparelho', 'Sair de todas']) expect(markup).toContain(text);
+  });
+
+  test('adding one while signed in asks for the password and can be cancelled', async () => {
+    device.accounts = [{ ...aurora, current: true }];
+    device.current = 'a';
+    const markup = await login({ adicionar: '1' });
+    expectEntryScreen(markup);
+    expect(markup).toContain('Adicionar conta');
+    expect(markup).toContain('Cancelar');
+    expect(markup).not.toContain('Contas neste aparelho');
+    device.accounts = [];
+    device.current = '';
   });
 });

@@ -1,10 +1,10 @@
 import { auth, getCurrentUser } from './auth';
-import { getCompanyBrand } from './company-brand';
+import { getCompanyBrand, type LogoTone } from './company-brand';
 import { openSavedAccount, savedAccounts, type SavedAccount } from './saved-accounts';
 import { runAsOrganization } from './tenant';
 
 export type DeviceAccount = { id: string; current: boolean } & (
-  | { ok: true; name: string; company: string; color: string; onColor: string; logo: string | null }
+  | { ok: true; name: string; company: string; color: string; onColor: string; logo: { url: string; tone: LogoTone } | null }
   | { ok: false; email: string }
 );
 
@@ -23,7 +23,7 @@ async function describe(id: string, name: string, organizationId: string, curren
   return {
     id, current, ok: true, name, company: brand.companyName, color: brand.primary,
     onColor: (luminance(brand.primary) + 0.05) / 0.05 >= 1.05 / (luminance(brand.primary) + 0.05) ? '#000000' : '#ffffff',
-    logo: brand.logo ? `data:${brand.logo.contentType};base64,${brand.logo.bytes.toString('base64')}` : null
+    logo: brand.logo ? { url: `data:${brand.logo.contentType};base64,${brand.logo.bytes.toString('base64')}`, tone: brand.logo.tone } : null
   };
 }
 
