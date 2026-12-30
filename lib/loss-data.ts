@@ -12,8 +12,16 @@ export async function loadLosses(from: Date, to: Date): Promise<Losses> {
     where: { fromStage: 'DISCARDED', toStage: { not: 'DISCARDED' }, createdAt, leadId: { in: [...new Set(discards.map((line) => line.leadId))] } },
     select: { leadId: true, createdAt: true }
   }) : [];
-  return summarizeLosses(discards.map((line) => ({
-    leadId: line.leadId, company: line.lead.name?.trim() || 'Empresa sem nome',
-    reason: line.discardReason, note: line.discardNote, createdAt: line.createdAt
-  })), recoveries);
+  // Companies erased since then: only the reason and the dates are left of them.
+  const erased = await prisma.lossRecord.findMany({ where: { createdAt }, select: { leadKey: true, reason: true, createdAt: true, recoveredAt: true } });
+  return summarizeLosses([
+    ...discards.map((line) => ({
+      leadId: line.leadId, company: line.lead.name?.trim() || 'Empresa sem nome',
+      reason: line.discardReason, note: line.discardNote, createdAt: line.createdAt
+    })),
+    ...erased.map((line) => ({ leadId: line.leadKey, company: '', reason: line.reason, note: null, createdAt: line.createdAt }))
+  ], [
+    ...recoveries,
+    ...erased.flatMap((line) => line.recoveredAt && line.recoveredAt < to ? [{ leadId: line.leadKey, createdAt: line.recoveredAt }] : [])
+  ]);
 }

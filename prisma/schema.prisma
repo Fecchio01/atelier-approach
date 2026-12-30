@@ -245,6 +245,19 @@ model Activity {
   @@index([actorId])
 }
 
+/// What stays of a discard when its company is erased for good: enough to sum losses by reason.
+model LossRecord {
+  organizationId String    @default("arvello")
+  id             String    @id @default(cuid())
+  /// The erased company's id, only to count it once.
+  leadKey        String
+  reason         String?
+  createdAt      DateTime
+  recoveredAt    DateTime?
+
+  @@index([organizationId, createdAt])
+}
+
 model StageHistory {
   id        String     @id @default(cuid())
   leadId    String
