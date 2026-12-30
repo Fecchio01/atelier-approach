@@ -355,7 +355,7 @@ export function buildRecommendations(report: WeeklyMonthlyReport): Recommendatio
   if (report.followUps.overdue > 0) {
     recommendations.push({
       metric: 'followUpsOverdue', direction: 'reduce',
-      message: `${report.followUps.overdue} follow-up${report.followUps.overdue === 1 ? ' está' : 's estão'} atrasado${report.followUps.overdue === 1 ? '.' : 's.'}`,
+      message: `${report.followUps.overdue} ${report.followUps.overdue === 1 ? 'retorno está atrasado.' : 'retornos estão atrasados.'}`,
       basis: 'Contagem de retornos pendentes com vencimento anterior ao momento da consulta.'
     });
   }

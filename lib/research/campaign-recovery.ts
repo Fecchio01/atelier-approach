@@ -26,6 +26,8 @@ export type RecoveryCheckpoint = {
 type SourceCheckpoint = RecoveryCheckpoint & {
   fsqSearch?: number;
   fsqCities?: string[];
+  fsqSkipped?: string[];
+  fsqFailStreak?: number;
   fsqUnavailable?: boolean;
   geocoderUnavailable?: boolean;
   apifyAttempted?: boolean;
@@ -83,7 +85,7 @@ export function resumeRefusal(campaign: CampaignPlace & { checkpoint: unknown },
 /** A new round asks the sources that failed again and gets its own allowance of cities. */
 export function reopenedCheckpoint(value: unknown, now = Date.now()) {
   const stored = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown> & SourceCheckpoint;
-  const { fsqUnavailable, geocoderUnavailable, fsqAttempts, fsqCity, fsqRunCities, fsqCities, openBaseUnavailable, shortfall, ...rest } = stored;
+  const { fsqUnavailable, geocoderUnavailable, fsqAttempts, fsqCity, fsqRunCities, fsqCities, fsqSkipped, fsqFailStreak, openBaseUnavailable, shortfall, ...rest } = stored;
   const unread = Boolean(rest.apifyFailed && rest.apifyRunId);
   if (unread) {
     // The lookup was paid for; only its answer is asked again.

@@ -70,3 +70,15 @@ test('finds the photo however the site announces it', () => {
   expect(image('<script type="application/ld+json">{"image":"https:\\/\\/x.com\\/c.jpg"}</script>')).toBe('https://x.com/c.jpg');
   expect(image('<p>sem foto</p>')).toBeNull();
 });
+
+test.each([
+  ['<a ', ''], ['<meta ', ''], ['<title ', ''], ['<a href="x">', ''], ['<a><b ', ''], ['property="og:title" ', '<meta '],
+  ['"image":   ', ''], ['unidade', '<a href="'], [' ', '"image":'], [' ', '<meta content='], ['&#', '<title>']
+])('reading a page of 200 KB takes a short time (%j after %j)', async (piece, start) => {
+  const html = start + piece.repeat(Math.ceil(200_000 / piece.length));
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(html, { status: 200 })));
+  const began = performance.now();
+  await addSiteContacts([{ osmId: 'x', name: 'Donana', latitude: -13, longitude: -38, address: null, phone: null, instagram: null, website: 'http://donana.com.br' }], 30_000);
+  expect(performance.now() - began).toBeLessThan(200);
+  vi.unstubAllGlobals();
+});

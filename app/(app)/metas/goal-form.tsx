@@ -120,6 +120,8 @@ export function GoalForm({
   const [cycleConfirmationOpen, setCycleConfirmationOpen] = useState(false);
   const [importerOpen, setImporterOpen] = useState(false);
   const [cycleCloseError, setCycleCloseError] = useState<string | null>(null);
+  // A number field with text the browser cannot read arrives empty, which would erase the goal.
+  const [unreadable, setUnreadable] = useState<string[]>([]);
   const [customGoalsDirty, setCustomGoalsDirty] = useState(false);
   const [importerBusy, setImporterBusy] = useState(false);
   const [importerRevision, setImporterRevision] = useState(0);
@@ -338,7 +340,13 @@ export function GoalForm({
 
   // noValidate: the server says what is wrong in words, and nothing stored blocks the save.
   return <>
-  <form action={formAction} noValidate className="space-y-4">
+  <form action={formAction} noValidate className="space-y-4" onSubmit={(event) => {
+    const bad = [...event.currentTarget.querySelectorAll<HTMLInputElement>('input.goal-target-number[type="number"]')].filter((input) => input.validity.badInput).map((input) => input.name);
+    setUnreadable(bad);
+    if (!bad.length) return;
+    event.preventDefault();
+    setGoalNotice({ status: 'error', message: 'Nada foi salvo. Corrija o campo marcado.' });
+  }}>
     <input type="hidden" name="customGoals" value={JSON.stringify(customGoals)} />
 
     {canEdit && <div hidden={!importerOpen} className="relative">
@@ -397,7 +405,9 @@ export function GoalForm({
                   <p aria-label={`${field.label}: ${formatGoalValue(field.key, actuals[field.key])} de ${written ?? 'meta não definida'}`} className="text-caption tabular-nums text-ink-3 [overflow-wrap:anywhere]">Atual: {formatGoalValue(field.key, actuals[field.key])}</p>
                   {money && written ? <p className="text-caption tabular-nums text-ink-3 [overflow-wrap:anywhere]">Meta: {formatMoney(target!)}</p> : null}
                 </div>
-                {canEdit ? <input
+                {canEdit ? <div className="min-w-0"><input
+                  aria-invalid={unreadable.includes(field.key) || undefined}
+                  aria-describedby={unreadable.includes(field.key) ? `${kind}-${field.key}-error` : undefined}
                   aria-label={`Meta para ${field.label.toLowerCase()}`}
                   name={field.key}
                   type={money ? 'text' : 'number'}
@@ -406,10 +416,12 @@ export function GoalForm({
                   step={field.step}
                   {...('max' in field ? { max: field.max } : {})}
                   value={draft[field.key]}
-                  onChange={(event) => { setGoalNotice(null); setDraft((current) => ({ ...current, [field.key]: event.target.value })); }}
+                  onChange={(event) => { setGoalNotice(null); setUnreadable((current) => current.filter((name) => name !== field.key)); setDraft((current) => ({ ...current, [field.key]: event.target.value })); }}
                   placeholder="Sem meta"
                   className={`goal-target-number ${fieldClass} text-right tabular-nums`}
-                /> : <span className="text-right text-body font-semibold tabular-nums text-ink [overflow-wrap:anywhere]">{written ?? 'Sem meta'}</span>}
+                />
+                  {unreadable.includes(field.key) ? <p id={`${kind}-${field.key}-error`} className="mt-1 text-caption text-danger">Escreva só números.</p> : null}
+                </div> : <span className="text-right text-body font-semibold tabular-nums text-ink [overflow-wrap:anywhere]">{written ?? 'Sem meta'}</span>}
               </div>;
             })}
             {customGoalsByGroup[key].map(customRow)}

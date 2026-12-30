@@ -133,3 +133,10 @@ test('o painel cabe na largura da tela', async ({ page }) => {
   await open(page, '/painel');
   await fits(page);
 });
+
+test('o painel diz o que cada número conta', async ({ page }) => {
+  await open(page, '/painel');
+  await expect(page.getByText('Empresas abordadas pela primeira vez').first()).toBeVisible();
+  await expect(page.getByText('Chegaram a Qualificado').first()).toBeVisible();
+  await expect(page.getByText('Avanços para reunião').first()).toBeVisible();
+});

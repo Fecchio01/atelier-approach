@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ user: vi.fn(), deleteMany: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: mocks.user }));
-vi.mock('../../lib/db', () => ({ prisma: { lead: { deleteMany: mocks.deleteMany } } }));
+// No discards to remember in this scenario.
+vi.mock('../../lib/db', () => {
+  const prisma = { lead: { deleteMany: mocks.deleteMany }, activity: { findMany: async () => [] }, $transaction: async (work: (tx: unknown) => unknown): Promise<unknown> => work(prisma) };
+  return { prisma };
+});
 vi.mock('@phosphor-icons/react', () => ({
   ArrowSquareOutIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, FunnelSimpleIcon: () => null, FileTextIcon: () => null, GlobeIcon: () => null, XIcon: () => null, CircleNotchIcon: () => null,
   InstagramLogoIcon: () => null, MapPinIcon: () => null, PhoneIcon: () => null,

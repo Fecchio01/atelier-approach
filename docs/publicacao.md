@@ -65,7 +65,7 @@ Esperado: nenhum erro, um número perto de **38** e um arquivo com tamanho maior
 npx prisma migrate status
 ```
 
-Esperado: exatamente estas 13 como pendentes, e nenhuma outra:
+Esperado: exatamente estas 14 como pendentes, e nenhuma outra:
 
 ```
 20261229060000_metric_import_proposals_and_cycle_dates
@@ -81,6 +81,7 @@ Esperado: exatamente estas 13 como pendentes, e nenhuma outra:
 20261229180000_message_templates
 20261229210000_password_reset
 20261229220000_push_notifications
+20261229230000_loss_records
 ```
 
 Se aparecerem outras (mais antigas) como pendentes, **pare**: o registro do banco está diferente do projeto, e aplicar tudo pode falhar no meio.
@@ -110,6 +111,7 @@ As variáveis `AUTH_INTERNAL_*`, se existirem, também ficam como estão.
 | `VAPID_SUBJECT` | contato exigido pelo serviço de avisos | `mailto:` seguido do seu e-mail, ou o endereço do sistema | idem |
 | `GEOAPIFY_API_KEY` | mapa na Pesquisa | myprojects.geoapify.com (plano gratuito); em **Allowed HTTP referrers** coloque o seu domínio | o mapa não aparece |
 | `PAID_SEARCH_DAILY_LIMIT` | máximo de buscas pagas por empresa por dia | você escolhe | vale 20; `0` bloqueia a busca paga manual |
+| `PAID_SEARCH_TOTAL_DAILY_LIMIT` | máximo de buscas pagas por dia no sistema todo | você escolhe | vale 100 |
 
 **Fontes de pesquisa e inteligência artificial (podem já existir):**
 
@@ -121,7 +123,7 @@ As variáveis `AUTH_INTERNAL_*`, se existirem, também ficam como estão.
 
 ## Publicar
 
-### 6. Atualizar o banco (12 das 13)
+### 6. Atualizar o banco (13 das 14)
 
 A `20261229070000` fica para a hora de publicar o código.
 
@@ -130,7 +132,7 @@ mv prisma/migrations/20261229070000_research_dismissal_company ../segurar-070000
 npx prisma migrate deploy
 ```
 
-Esperado: a lista com as 12 e no fim `All migrations have been successfully applied.` Se der erro, não repita às cegas: copie a mensagem (sem a conexão) e peça ajuda.
+Esperado: a lista com as 13 e no fim `All migrations have been successfully applied.` Se der erro, não repita às cegas: copie a mensagem (sem a conexão) e peça ajuda.
 
 ### 7. Conferir que o sistema atual continua de pé
 

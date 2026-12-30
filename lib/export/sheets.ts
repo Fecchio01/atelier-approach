@@ -87,7 +87,7 @@ async function report({ period, start }: Extract<ExportRequest, { kind: 'report'
     getMemberProfiles()
   ]);
   const actuals = data.goalActuals;
-  const happened = [actuals.approaches, actuals.interests, actuals.meetings, actuals.sales, actuals.revenue, actuals.mrr, losses.total, data.imports.batchCount, data.channels.length, data.members.length];
+  const happened = [actuals.approaches, actuals.interests, actuals.meetings, actuals.proposalsSent, actuals.sales, actuals.revenue, actuals.mrr, losses.total, data.imports.batchCount, data.channels.length, data.members.length];
   if (happened.every((value) => !value)) return { empty: true };
 
   const rows: Cell[][] = [
@@ -99,6 +99,7 @@ async function report({ period, start }: Extract<ExportRequest, { kind: 'report'
     ['Abordagens', data.conversion.approaches],
     ['Interesses', actuals.interests],
     ['Reuniões', actuals.meetings],
+    ['Propostas enviadas', actuals.proposalsSent],
     ['Ganhos', data.conversion.wins],
     ['Conversão', conversionText(data) ?? 'sem taxa'],
     ...(data.imports.batchCount ? [['Lotes de resultados importados incluídos', data.imports.batchCount]] : []),

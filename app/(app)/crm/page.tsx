@@ -26,7 +26,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const serializedLeads: CrmLead[] = leads.map(({ proposals, crmTasks, ...lead }) => ({
     ...lead,
     nextAction: lead.nextAction ? { ...lead.nextAction, at: lead.nextAction.at.toISOString() } : null,
-    cardValue: lead.cardValue ? { saleValue: lead.cardValue.saleValue?.toString() ?? null, mrr: lead.cardValue.mrr?.toString() ?? null } : null,
+    cardValue: lead.cardValue ? { saleValue: lead.cardValue.saleValue?.toString() ?? null, mrr: lead.cardValue.mrr?.toString() ?? null, holdsMonthly: lead.cardValue.holdsMonthly } : null,
     saleValue: lead.saleValue?.toString() ?? null,
     mrr: lead.mrr?.toString() ?? null,
     wonAt: lead.wonAt?.toISOString() ?? null,

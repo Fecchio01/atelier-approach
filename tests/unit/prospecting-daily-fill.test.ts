@@ -114,7 +114,7 @@ describe('the daily research fills the configured quantity', () => {
   test('an unavailable source is told apart from a city without companies', async () => {
     mocks.fsq.mockRejectedValue(new Error('401'));
     await prospectingCampaign('c1');
-    expect(mocks.fsq).toHaveBeenCalledTimes(3);
+    expect(mocks.fsq).toHaveBeenCalledTimes(9);
     expect(mocks.campaign.current.checkpoint.fsqUnavailable).toBe(true);
     expect(mocks.campaign.current.error).toMatch(/Foursquare não respondeu/);
   });
@@ -124,7 +124,7 @@ describe('the daily research fills the configured quantity', () => {
     mocks.fsq.mockImplementation(async () => { seen.push({ ...mocks.campaign.current.checkpoint }); throw new Error('timeout'); });
     await prospectingCampaign('c1');
     expect(seen[2]).toMatchObject({ fsqCity: 'sao paulo, sp', fsqAttempts: 2 });
-    expect(mocks.campaign.current.checkpoint).toMatchObject({ fsqAttempts: 3, fsqUnavailable: true, apifyCompleted: true });
+    expect(mocks.campaign.current.checkpoint).toMatchObject({ fsqFailStreak: 3, fsqUnavailable: true, apifyCompleted: true });
     expect(mocks.campaign.current.checkpoint.fsqSearch).toBeUndefined();
     expect(mocks.campaign.current.checkpoint.fsqCities).toBeUndefined();
   });
@@ -167,5 +167,19 @@ describe('the daily research fills the configured quantity', () => {
     mocks.fsq.mockResolvedValue([place('bar', { name: 'Bar Advocacia', category: 'Bar' }), place('law', { name: 'Lima Advocacia', category: 'Office' })]);
     await prospectingCampaign('c1');
     expect(mocks.saved.map(({ osmId }) => osmId)).toEqual(['fsq/law']);
+  });
+
+  test('a company with only a site and an address stays out of the daily list, as with the other sources', async () => {
+    setup({ criteria: { automatic: true, lockCity: true, pinnedCity: true } });
+    mocks.fsq.mockResolvedValue([place('site', { phone: null, website: 'https://a.example' }), place('phone')]);
+    await prospectingCampaign('c1');
+    expect(mocks.saved.map(({ osmId }) => osmId)).toEqual(['fsq/phone']);
+  });
+
+  test('an open base that did not answer is still named after the research ends', async () => {
+    mocks.apifyEnabled.current = false;
+    setup({ criteria: { automatic: true, lockCity: true, pinnedCity: false }, checkpoint: { areas: [], fsqSearch: 2, fsqCities: ['sao paulo, sp'], openBaseUnavailable: true, nationalFallbackUsed: true, nationalSearchVersion: 7 } });
+    await prospectingCampaign('c1');
+    expect(mocks.campaign.current.checkpoint.openBaseUnavailable).toBe(true);
   });
 });

@@ -47,7 +47,10 @@ export function GoalCharts({ progress, hasApproaches, elapsed, daysLeft, showTim
     const detail = reached && beyond > 0
       ? key === 'conversionRate' ? `${points.format(beyond)} pontos acima da meta` : `${formatGoalValue(key, beyond)} acima da meta`
       : pace && pace.remaining > 0 && daysLeft > 0 ? `faltam ${formatGoalValue(key, pace.remaining)}, ${formatGoalValue(key, pace.perDay)} por dia` : null;
-    return { key, target, actual, share, status: statuses[status], detail };
+    // Where the goal should be today; a finished period or a rate has none.
+    const expected = pace && daysLeft > 0 ? pace.expected : null;
+    const today = expected === null ? null : formatGoalValue(key, key === 'revenue' || key === 'mrr' ? expected : Math.round(expected));
+    return { key, target, actual, share, status: statuses[status], detail, mark: expected === null ? null : elapsed, today };
   });
   const main = goals.slice(0, 3);
   const others = goals.slice(3);
@@ -64,13 +67,14 @@ export function GoalCharts({ progress, hasApproaches, elapsed, daysLeft, showTim
         <span className="min-w-0 [overflow-wrap:anywhere]">{`${known(goal.key) ? `${Math.round(goal.share * 100)}%` : '—'} · ${text}`}</span>
       </span>
       {goal.detail ? <span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">{goal.detail}</span> : null}
+      {goal.today ? <span className="sr-only">Ritmo de hoje: {goal.today}</span> : null}
     </>;
   };
 
   const rest = <>
     {others.length > 0 ? <ul className="grid gap-4 border-t border-line pt-4 @lg:grid-cols-2 @3xl:grid-cols-3">
       {others.map((goal) => <li key={goal.key} className="flex items-start gap-3">
-        <Rings size={40} width={6} rings={[{ ratio: goal.share }]} className="mt-1" />
+        <Rings size={40} width={6} rings={[{ ratio: goal.share, mark: goal.mark }]} className="mt-1" />
         <div className="min-w-0 flex-1">
           <span className="block text-caption font-semibold text-ink-3">{goalMetricLabels[goal.key]}</span>
           {words(goal)}
@@ -90,7 +94,7 @@ export function GoalCharts({ progress, hasApproaches, elapsed, daysLeft, showTim
     {showTime && <p className="text-caption text-ink-3">{Math.round(elapsed * 100)}% do período · {daysLeft} {daysLeft === 1 ? 'dia restante' : 'dias restantes'}</p>}
 
     {main.length > 0 ? <div className="flex flex-col items-center gap-5 @md:flex-row @md:items-center @md:gap-7">
-      <Rings rings={main.map((goal) => ({ ratio: goal.share }))} />
+      <Rings rings={main.map((goal) => ({ ratio: goal.share, mark: goal.mark }))} />
       <ul className="grid w-full min-w-0 flex-1 gap-4">
         {main.map((goal, index) => <li key={goal.key} className="flex items-start gap-3">
           <RingKey index={index} count={main.length} />
@@ -101,6 +105,8 @@ export function GoalCharts({ progress, hasApproaches, elapsed, daysLeft, showTim
         </li>)}
       </ul>
     </div> : <p className="text-body text-ink-3">Nenhuma meta definida neste período.</p>}
+
+    {goals.some((goal) => goal.mark !== null) ? <p className="text-caption text-ink-3">O traço no anel marca o ritmo de hoje: onde a equipe deveria estar ({Math.round(elapsed * 100)}% da meta).</p> : null}
 
     {compact && others.length + free.length > 0 ? <details className="border-t border-line">
       <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink desk:min-h-9">Ver as outras {others.length + free.length} metas e indicadores</summary>

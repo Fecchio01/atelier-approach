@@ -192,6 +192,7 @@ describe('sales and report', () => {
     expect(answer.lines).toContain('Receita vendida;1000,00');
     expect(answer.lines).toContain('Abordagens;1');
     expect(answer.lines).toContain('Ganhos;1');
+    expect(answer.lines).toContain('Propostas enviadas;0');
     expect(answer.lines).toContain('Conversão;100%');
     expect(answer.lines).toContain('Preço;1;100%');
     expect(answer.lines).toContain('WhatsApp;1;0;0%');

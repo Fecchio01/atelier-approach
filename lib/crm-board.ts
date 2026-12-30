@@ -45,6 +45,13 @@ const cardSelect = {
   },
   // What the cards show. Prisma loads each relation once for the whole list, not once per company.
   crmTasks: { where: { state: 'PENDING' }, orderBy: { dueDate: 'asc' }, take: 1, select: { title: true, dueDate: true, assigneeId: true } },
+  // Only tells whether the closed sale summed a monthly service from the catalogue.
+  saleEvents: {
+    where: { reversedAt: null },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+    take: 1,
+    select: { lineItems: { where: { billingType: 'MONTHLY' }, take: 1, select: { id: true } } }
+  },
   proposals: {
     orderBy: { updatedAt: 'desc' },
     take: 1,
@@ -65,7 +72,9 @@ async function asCards<T extends CardLead>(database: Prisma.TransactionClient | 
       nextAction,
       nextActionAt: nextAction?.at ?? null,
       // A closed sale is worth what was sold; until then, what the latest proposal asks.
-      cardValue: lead.stage === 'WON' ? { saleValue: lead.saleValue, mrr: lead.mrr } : lead.proposals?.[0]?.versions[0] ?? null
+      cardValue: lead.stage === 'WON'
+        ? { saleValue: lead.saleValue, mrr: lead.mrr, holdsMonthly: Boolean(lead.saleEvents?.[0]?.lineItems.length) }
+        : lead.proposals?.[0]?.versions[0] ? { ...lead.proposals[0].versions[0], holdsMonthly: true } : null
     };
   });
 }

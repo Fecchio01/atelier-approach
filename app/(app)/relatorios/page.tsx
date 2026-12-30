@@ -115,7 +115,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <ReportPeriodNavigation activePeriod={viewingCurrent ? period : null} date={today} />
 
     <div>
-      <p className="text-body text-ink-3 [overflow-wrap:anywhere]">Período analisado: <strong className="font-semibold text-ink">{dateRangeLabel(selectedWindow)}</strong>{selectedGoal ? ' · meta salva' : ' · sem meta configurada'}</p>
+      <p className="text-body text-ink-3 [overflow-wrap:anywhere]">{period === 'week' ? 'Ciclo semanal' : 'Ciclo mensal'} · período analisado: <strong className="font-semibold text-ink">{dateRangeLabel(selectedWindow)}</strong>{selectedGoal ? ' · meta salva' : ' · sem meta configurada'}</p>
       {(previousGoal || nextGoal || !viewingCurrent) && <nav aria-label="Navegar pelos ciclos salvos" className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
         {previousGoal ? <Link href={cycleHref(previousGoal.periodStart)} className={buttonClass('quiet', '-ml-4')}><CaretLeftIcon size={14} weight="bold" aria-hidden="true" />Anterior · {dateRangeLabel({ kind, start: previousGoal.periodStart, end: previousGoal.periodEnd })}</Link> : null}
         {nextGoal ? <Link href={cycleHref(nextGoal.periodStart)} className={buttonClass('quiet')}>Próximo · {dateRangeLabel({ kind, start: nextGoal.periodStart, end: nextGoal.periodEnd })}<CaretRightIcon size={14} weight="bold" aria-hidden="true" /></Link> : null}

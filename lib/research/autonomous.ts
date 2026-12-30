@@ -174,3 +174,16 @@ function chooseTermsForNiche(niche: string, extraTerms?: string[]) {
   }
   return Array.from(new Set([niche, ...localNicheTerms(niche), ...cleanSearchTerms(extraTerms)]));
 }
+
+/** The next day and hour the daily research can start, in words. */
+export function getNextRunLabel(time: string) {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  const today = `${part('year')}-${part('month')}-${part('day')}`;
+  const next = new Date(`${today}T12:00:00-03:00`);
+  if (Number(part('hour')) >= Number(time.slice(0, 2))) next.setUTCDate(next.getUTCDate() + 1);
+  return `${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit' }).format(next)} às ${time}`;
+}

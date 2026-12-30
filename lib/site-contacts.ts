@@ -8,6 +8,7 @@ const MAX_REDIRECTS = 3;
 const SOCIAL_HOSTS = /(^|\.)(instagram\.com|facebook\.com|linkedin\.com|linktr\.ee|wa\.me|whatsapp\.com)$/;
 
 type Page = { url: string; html: string };
+// Patterns over a whole page stop at the next "<" or quote: the time they take grows with its size only.
 export type SiteUnit = { latitude: number; longitude: number; whatsapp: string };
 export type SiteContacts = {
   url: string; title: string; instagram: string | null; whatsapps: Array<{ label: string; href: string }>;
@@ -55,7 +56,7 @@ async function fetchPage(website: string): Promise<Page | null> {
 
 /** The photo the site itself offers for sharing; sites announce it in more than one way. */
 function publishedPicture(html: string) {
-  const tags = html.match(/<(meta|link)\b[^>]*>/gi) ?? [];
+  const tags = html.match(/<(meta|link)\b[^<>]*>/gi) ?? [];
   const attribute = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, 'i').exec(tag)?.[1];
   for (const wanted of ['og:image', 'og:image:secure_url', 'twitter:image', 'twitter:image:src', 'image', 'image_src']) {
     for (const tag of tags) {
@@ -65,7 +66,7 @@ function publishedPicture(html: string) {
     }
   }
   // Structured data for search engines: "image": "https://…".
-  return /"image"\s*:\s*\[?\s*"(https?:[^"]+)"/i.exec(html)?.[1]?.replace(/\\\//g, '/') ?? null;
+  return /"image"\s*:\s*(?:\[\s*)?"(https?:[^"]+)"/i.exec(html)?.[1]?.replace(/\\\//g, '/') ?? null;
 }
 
 export function extractSiteContacts({ url, html }: Page): SiteContacts {
@@ -74,7 +75,7 @@ export function extractSiteContacts({ url, html }: Page): SiteContacts {
   const places: SiteContacts['places'] = [];
   let pendingMap: string | null = null;
   // The text of a link ends where it closes or where the next one opens.
-  for (const match of html.matchAll(/<a\b([^>]*)>([^<]*(?:<(?!\/?a\b)[^<]*)*)/gi)) {
+  for (const match of html.matchAll(/<a\b([^<>]*)>([^<]*(?:<(?!\/?a\b)[^<]*)*)/gi)) {
     const raw = /href\s*=\s*["']([^"']+)["']/i.exec(match[1])?.[1];
     const href = raw ? safeHttpUrl(decode(raw), url) : null;
     if (!href) continue;
@@ -84,7 +85,7 @@ export function extractSiteContacts({ url, html }: Page): SiteContacts {
     } else if (whatsapp) {
       if (pendingMap) places.push({ map: pendingMap, whatsapp });
       pendingMap = null;
-      const label = decode(match[2].replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 60);
+      const label = decode(match[2].replace(/<[^<>]*>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 60);
       if (!whatsapps.get(whatsapp)) whatsapps.set(whatsapp, label);
     } else if (!instagram && /^https?:\/\/(www\.)?instagram\.com\/(?!p\/|reel\/|explore\/)[\w.]+\/?(\?|$)/i.test(href)) {
       instagram = href;
@@ -92,8 +93,9 @@ export function extractSiteContacts({ url, html }: Page): SiteContacts {
   }
   const picture = publishedPicture(html);
   const image = picture ? safeHttpUrl(decode(picture), url) : null;
-  const title = /property=["']og:(?:site_name|title)["'][^>]*content=["']([^"']+)/i.exec(html)?.[1]
-    ?? /<title[^>]*>([^<]+)/i.exec(html)?.[1] ?? '';
+  const shared = (html.match(/<meta\b[^<>]*>/gi) ?? []).find((tag) => /property=["']og:(?:site_name|title)["']/i.test(tag) && /content=["'][^"']/i.test(tag));
+  const title = (shared && /content=["']([^"']+)/i.exec(shared)?.[1])
+    ?? /<title\b[^<>]*>([^<]+)/i.exec(html)?.[1] ?? '';
   return { url, title: decode(title).trim(), instagram, whatsapps: [...whatsapps].map(([href, label]) => ({ href, label })), places, image };
 }
 
@@ -115,7 +117,8 @@ async function readSite(website: string): Promise<SiteContacts | null> {
   if (!home) return null;
   const contacts = extractSiteContacts(home);
   // Chains list each address on its own page.
-  const link = [...home.html.matchAll(/href\s*=\s*["']([^"']*(?:unidade|nossas-lojas|onde-estamos|enderecos)[^"']*)["']/gi)]
+  const link = [...home.html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)]
+    .filter((match) => /unidade|nossas-lojas|onde-estamos|enderecos/i.test(match[1]))
     .map((match) => safeHttpUrl(decode(match[1]), home.url))
     .find((url) => url && host(url) === host(home.url));
   const page = link ? await fetchPage(link).catch(() => null) : null;

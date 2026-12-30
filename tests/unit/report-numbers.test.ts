@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { DELETE as deleteCompany } from '../../app/api/leads/[id]/route';
+import { DELETE as emptyTrash } from '../../app/api/leads/trash/route';
 import { prisma, unscopedPrisma } from '../../lib/db';
 import { loadFinance } from '../../lib/finance';
 import { loadForecast } from '../../lib/forecast-data';
@@ -14,6 +16,8 @@ vi.mock('@/lib/tenant', () => ({
 }));
 
 const at = (iso: string) => new Date(iso);
+vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => ({ id: 'ana', role: 'OWNER' }) }));
+
 // March 2041, a cycle that starts on day 1, seen from the middle of it.
 const from = at('2041-03-01T03:00:00Z');
 const to = at('2041-04-01T03:00:00Z');
@@ -46,12 +50,13 @@ async function elsewhere(work: () => Promise<unknown>) {
 beforeEach(async () => {
   asking.id = 'arvello';
   await unscopedPrisma.lead.deleteMany();
+  await unscopedPrisma.lossRecord.deleteMany();
   await unscopedPrisma.metricImportBatch.deleteMany();
   await unscopedPrisma.goal.deleteMany();
 });
 
 // Its sales fall in the same made up weeks other files count.
-afterAll(async () => { await unscopedPrisma.lead.deleteMany(); });
+afterAll(async () => { await unscopedPrisma.lead.deleteMany(); await unscopedPrisma.lossRecord.deleteMany(); });
 
 describe('losses of a period', () => {
   test('counts each company once, with its latest reason, unless it came back', async () => {
@@ -71,6 +76,30 @@ describe('losses of a period', () => {
       ['Preço', 1, 25], ['Momento', 1, 25], ['Outro', 1, 25], ['Sem motivo informado', 1, 25]
     ]);
     expect(losses.otherNotes).toEqual([expect.objectContaining({ company: 'Duas vezes', note: 'Fechou as portas' })]);
+  });
+});
+
+describe('losses of companies erased for good', () => {
+  test('stay counted by reason after the trash is emptied or the company goes back to the research, keeping no personal data', async () => {
+    await lead({ stage: 'DISCARDED', activities: { create: discard('2041-03-02T12:00:00Z', 'PRICE') } });
+    await lead({ stage: 'DISCARDED', activities: { create: [discard('2041-03-02T12:00:00Z', 'PRICE'), discard('2041-03-09T12:00:00Z', 'OTHER', 'Ligar para o João, 11 98888-0000')] } });
+    const returned = await lead({ activities: { create: discard('2041-03-02T12:00:00Z', 'TIMING') }, stageHistory: { create: move('DISCARDED', 'CONTACTED', '2041-03-03T12:00:00Z') } });
+    const research = await lead({ stage: 'DISCARDED', activities: { create: discard('2041-03-04T12:00:00Z', 'NO_FIT') } });
+    await elsewhere(() => lead({ stage: 'DISCARDED', activities: { create: discard('2041-03-02T12:00:00Z', 'NO_FIT') } }));
+    const counted = async () => { const { total, reasons } = await loadLosses(from, to); return { total, reasons }; };
+    const before = await counted();
+    expect(before.total).toBe(3);
+
+    const one = (id: string) => deleteCompany(new Request('http://localhost', { method: 'DELETE' }), { params: Promise.resolve({ id }) });
+    expect((await one(research.id)).status).toBe(200);
+    expect((await one(returned.id)).status).toBe(200);
+    await expect((await emptyTrash()).json()).resolves.toEqual({ deletedCount: 2 });
+
+    expect(await prisma.lead.count()).toBe(0);
+    expect(await counted()).toEqual(before);
+    // Only what the sum by reason needs.
+    expect((await loadLosses(from, to)).otherNotes).toEqual([]);
+    expect(JSON.stringify(await unscopedPrisma.lossRecord.findMany())).not.toMatch(/João|98888|Empresa|numbers-/);
   });
 });
 

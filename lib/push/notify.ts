@@ -86,14 +86,16 @@ async function notifyCompany(organizationId: string, now: Date, send: PushSender
     const notices: Notice[] = [];
     if (wants.followUp) {
       const due = queue.flatMap((item) => item.reasons
-        .filter((reason) => reason.kind === 'FOLLOW_UP' && reason.ownerId === memberId && Date.parse(reason.at) <= now.getTime())
+        .filter((reason) => (reason.kind === 'FOLLOW_UP' || reason.isReturn) && reason.ownerId === memberId && Date.parse(reason.at) <= now.getTime())
         .map((reason) => ({ reason, leadId: item.leadId })));
+      // A company with both kinds of return is one company to get back to.
+      const companies = new Set(due.map(({ leadId }) => leadId)).size;
       if (due.length) notices.push({
         // The date is part of it: a return moved to another day is told again when that day comes.
         kind: 'followUp', keys: due.map(({ reason }) => `followUp:${reason.id}:${reason.at}`),
-        title: due.length === 1 ? 'Retorno vencido' : `${due.length} retornos vencidos`,
+        title: companies === 1 ? 'Retorno vencido' : `${companies} retornos vencidos`,
         body: `${name}. Toque para ver.`,
-        target: due.length === 1 ? { para: 'empresa', item: due[0].leadId } : { para: 'hoje' }
+        target: companies === 1 ? { para: 'empresa', item: due[0].leadId } : { para: 'hoje' }
       });
     }
     if (wants.morning && morning) {

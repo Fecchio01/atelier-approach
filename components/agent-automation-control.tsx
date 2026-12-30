@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { plural } from '@/lib/labels';
+import { getNextRunLabel } from '@/lib/research/autonomous';
 import { Button, buttonClass, Group, Row } from './ui';
 
 /** The routine, in the background of the list: what it is set to and the switch that stops it. */
@@ -32,6 +33,7 @@ export function AgentAutomationControl({ initiallyPaused, enabled, time, dailyLi
   }
   const facts = [
     ['Pesquisa diária', enabled ? `Ligada, às ${time} (Brasília)` : 'Desligada'],
+    ...(enabled && !paused ? [['Próxima janela', `${getNextRunLabel(time)} (Brasília), em qualquer minuto da hora`]] : []),
     ['Empresas por dia', `Até ${dailyLimit}`],
     ['Nichos', niches.length ? niches.join(', ') : 'Rodízio automático'],
     ['Última pesquisa de hoje', lastRun ? new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date(lastRun)) : 'Ainda não houve']

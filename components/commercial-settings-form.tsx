@@ -117,7 +117,7 @@ export function ServiceCatalogSettings({ services: initialServices, canEdit = tr
         {canEdit ? <div className="-ml-4 flex gap-1 sm:ml-0">
           <Button variant="quiet" disabled={busy} aria-label={`Editar ${service.name}`} onClick={() => editService(service)}>Editar</Button>
           {service.isActive ? <Button variant="quiet" className="!text-danger" disabled={busy} aria-label={`Arquivar ${service.name}`} onClick={() => void archiveService(service)}>Arquivar</Button> : null}
-        </div> : null}
+        </div> : <ServiceDetails service={service} />}
       </Row>)}
       {!services.length ? <Row><span className="text-body text-ink-3">Nenhum serviço cadastrado.</span></Row> : null}
     </Group>
@@ -142,6 +142,18 @@ export function ServiceCatalogSettings({ services: initialServices, canEdit = tr
       </fieldset>
     </form> : null}
   </div>;
+}
+
+/** What the service covers, for who reads the catalogue without changing it. */
+function ServiceDetails({ service }: { service: CatalogService }) {
+  const details = ([['Escopo', service.scope], ['Entregáveis', service.deliverables], ['Restrições', service.restrictions]] as const).filter(([, text]) => text);
+  if (!details.length) return null;
+  return <dl className="w-full space-y-1 pb-2 text-caption">
+    {details.map(([label, text]) => <div key={label}>
+      <dt className="font-semibold text-ink-3">{label}</dt>
+      <dd className="whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{text}</dd>
+    </div>)}
+  </dl>;
 }
 
 export function FollowUpSettings({ followUpDelayDays }: { followUpDelayDays: number }) {

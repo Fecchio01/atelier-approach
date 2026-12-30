@@ -12,6 +12,7 @@ import { createHumanCrmActor } from '../../../../lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '../../../../lib/crm/commands';
 import { discardNoteLimit, isDiscardReason } from '../../../../lib/discard-reasons';
 import { signStageUndo, stageUndoLifetimeMs, type StageUndo } from '../../../../lib/crm/stage-undo';
+import { eraseCompanies } from '../../../../lib/erase-companies';
 
 type FollowUpAction = 'COMPLETE' | 'CANCEL' | 'RESCHEDULE';
 
@@ -496,8 +497,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!canManage(user)) return Response.json({ error: forbiddenMessage }, { status: 403 });
 
   const { id } = await params;
-  const deleted = await prisma.lead.deleteMany({ where: { id } });
-  if (deleted.count === 0) return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
+  if (await eraseCompanies({ id }) === 0) return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
 
   return Response.json({ success: true });
 }

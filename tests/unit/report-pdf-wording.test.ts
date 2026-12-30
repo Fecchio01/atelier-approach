@@ -43,4 +43,18 @@ describe('wording of the exported report', () => {
     expect(text).toContain('1 empresa ');
     expect(text).not.toMatch(/IN_PERSON|system:|\bWON\b|\(s\)|\(ões\)/);
   });
+
+  test('the daily report says how many proposals were sent', async () => {
+    await prisma.dailyReport.deleteMany();
+    const dayStart = new Date('2026-03-04T03:00:00Z');
+    await prisma.dailyReport.create({ data: {
+      id: 'pdf-wording-day', dayStart, dayEnd: new Date('2026-03-05T03:00:00Z'), closedAt: new Date('2026-03-04T21:00:00Z'), closedById: 'ana',
+      snapshot: { summary: { approaches: 2, interests: 0, meetings: 0, proposalsSent: 3, sales: 0, revenue: 0, mrr: 0, followUpsCompleted: 0, conversionRate: 0, channels: [], members: [] }, actions: [] }
+    } });
+
+    const text = await pdfText(await GET(new Request('http://localhost/api/reports?format=pdf&period=day&date=2026-03-04')));
+    await prisma.dailyReport.deleteMany();
+
+    expect(text).toContain('Propostas enviadas: 3');
+  });
 });

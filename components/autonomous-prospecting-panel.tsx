@@ -92,6 +92,11 @@ const refusals: Record<string, string> = {
   batch_ready: 'A lista de hoje já está completa.'
 };
 
+const stateWords: Record<DarwinMode, string> = {
+  idle: 'pronto', queued: 'na fila', thinking: 'pensando', working: 'pesquisando', attention: 'precisa de atenção', complete: 'pesquisa concluída'
+};
+const endedWords = { COMPLETED: 'concluída', CANCELLED: 'cancelada', FAILED: 'com erro' } as const;
+
 type Company = AutonomousCandidate & { niche: string };
 
 export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time, enabled, paused, manages }: {
@@ -204,11 +209,13 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
       : latest?.status === 'FAILED' || Boolean(latest?.error) ? 'attention'
         : latest?.status === 'COMPLETED' && isCampaignBatchReady(latest) ? 'complete' : 'idle';
 
-  useEffect(() => {
-    setMode(companionMode);
-  }, [companionMode, setMode]);
-
   const stopped = paused ? 'As automações estão pausadas.' : !enabled ? 'A pesquisa diária está desligada.' : null;
+  const resting = Boolean(stopped) && !activeCampaign;
+  useEffect(() => {
+    setMode(resting ? 'paused' : companionMode);
+  }, [companionMode, resting, setMode]);
+  const stateWord = resting ? 'pausado' : latest?.status === 'FAILED' && !activeCampaign ? 'com erro' : stateWords[companionMode];
+
   const situation = activeCampaign ? 'Procurando agora. As empresas aparecem aqui assim que chegam.'
     : found >= requested ? 'Lista completa. Comece pela primeira.'
       : campaigns.length ? `${found ? '' : 'Nenhuma ainda. '}Faltam ${requested - found}.`
@@ -221,6 +228,8 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
   const { ready, onlyPhone, inFunnel } = splitForApproach(visible);
   const first = ready[0] ?? onlyPhone[0];
   const short = campaigns.filter((campaign) => campaign.explanation);
+  // Researches in progress and short ones are already described above.
+  const ended = campaigns.filter((campaign) => !campaign.explanation && campaign.status !== 'RUNNING' && campaign.status !== 'QUEUED');
   const details = companies.find((company) => company.id === detailsId);
   const confirming = companies.find((company) => company.id === identityConfirmId);
 
@@ -322,6 +331,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
         <h1 id="darwin-title" className="text-largetitle font-bold text-ink">Darwin</h1>
         <p className="text-headline font-semibold text-ink">{found} de {requested} empresas hoje</p>
         <p role="status" className="text-caption text-ink-3 md:text-body">{situation}</p>
+        <p className="text-caption text-ink-3">Estado: {stateWord}</p>
       </div>
       <Menu label="Opções da lista" items={[
         { label: busy ? 'Atualizando…' : 'Atualizar lista', onSelect: () => void refreshNow() },
@@ -362,6 +372,13 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
     <CompanyList title="Só telefone e endereço" companies={onlyPhone} render={row} />
     <CompanyList title="Já no funil" companies={inFunnel} render={row} />
     {showDiscarded ? <CompanyList title="Descartadas" companies={discarded} render={row} /> : null}
+    {ended.length ? <section aria-label="Pesquisas de hoje">
+      <h2 className="px-4 pb-2 text-caption font-semibold text-ink-3">Pesquisas de hoje</h2>
+      <ul className="divide-y divide-line rounded-card bg-surface-1">{ended.map((campaign) => <li key={campaign.id} className="px-4 py-3 [overflow-wrap:anywhere]">
+        <p className="text-body text-ink">{capitalize(campaign.niche)} em {placeOf(campaign)}: {endedWords[campaign.status as keyof typeof endedWords]}</p>
+        {campaign.error ? <p className="text-caption text-ink-3">{campaign.error}</p> : null}
+      </li>)}</ul>
+    </section> : null}
     {!campaigns.length ? <Card><EmptyState
       title="Nenhuma empresa hoje"
       description={stopped ? `${stopped} ${manages ? 'Retome ou ligue em Rotina, no fim da tela.' : 'Peça ao dono ou gestor para retomar.'}` : `A lista aparece aqui depois das ${time}. Se quiser começar antes, pesquise você mesmo.`}
@@ -402,6 +419,7 @@ function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDisca
   const published = toWhatsAppHref(company.whatsapp);
   const phone = normalizePublishedPhone(company.phone);
   const whatsapp = published ?? phoneToWhatsAppHref(phone);
+  const whatsappNumber = whatsapp ? `+${new URL(whatsapp).pathname.replace(/\D/g, '')}` : null;
   const recordedMapsUrl = company.evidence.find(({ field, value }) => field === 'googleMapsUrl' && value)?.value ?? null;
   const maps = safeExternalUrl(recordedMapsUrl)
     ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${company.name}${company.address ? `, ${company.address}` : ''}`)}`;
@@ -442,6 +460,8 @@ function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDisca
           : discarded ? company.discardedAt ? <Button variant="quiet" onClick={onRestore}>Restaurar</Button> : null
             : <Button variant="quiet" onClick={onAdd} disabled={promoting}>{promoting ? 'Adicionando…' : 'Adicionar ao funil'}</Button>}
       </div>
+      {whatsappNumber ? <p className="mt-2 text-caption text-ink-3">{published ? 'WhatsApp' : 'Telefone publicado, abrir no WhatsApp'}: <a {...contact} href={whatsapp!} target="_blank" rel="noreferrer" className="inline-flex min-h-tap items-center underline underline-offset-2 hover:text-ink desk:min-h-9">{whatsappNumber}</a></p>
+        : company.whatsapp ? <p className="mt-2 text-caption text-ink-3">Link de WhatsApp indisponível</p> : null}
       {error ? <p role="alert" className="mt-2 text-caption text-danger">{error}</p> : null}
     </article>
   </li>;

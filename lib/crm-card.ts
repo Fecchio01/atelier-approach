@@ -38,10 +38,16 @@ function money(value: number) {
     .format(value).replace(/\u00a0/g, ' ');
 }
 
-export function formatCardValue(value: { saleValue: string | null; mrr: string | null } | null | undefined) {
+/** `holdsMonthly`: the total was summed by the system, so it holds the first month of the monthly services. */
+export type CardValue = { saleValue: string | null; mrr: string | null; holdsMonthly?: boolean };
+
+export function formatCardValue(value: CardValue | null | undefined) {
+  const total = Number(value?.saleValue ?? 0);
+  const monthly = Number(value?.mrr ?? 0);
+  const once = value?.holdsMonthly && total >= monthly ? Math.round((total - monthly) * 100) / 100 : total;
   const parts = [
-    Number(value?.saleValue ?? 0) > 0 ? money(Number(value!.saleValue)) : null,
-    Number(value?.mrr ?? 0) > 0 ? `${money(Number(value!.mrr))}/mês` : null
+    once > 0 ? money(once) : null,
+    monthly > 0 ? `${money(monthly)}/mês` : null
   ].filter(Boolean);
   return parts.length ? parts.join(' + ') : null;
 }

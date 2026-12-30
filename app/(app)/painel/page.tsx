@@ -276,9 +276,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {byPeriod((view) => <dl className="grid grid-cols-6 gap-x-4 gap-y-4">
         <Result large className="col-span-6 @md:col-span-3" label="Receita vendida" value={formatMoney(view.metrics.sales)} detail={`${view.metrics.won} negócio${view.metrics.won === 1 ? '' : 's'} ganho${view.metrics.won === 1 ? '' : 's'}`} />
         <Result large className="col-span-6 @md:col-span-3" label="Mensalidade (MRR)" value={formatMoney(view.metrics.mrr)} detail="Receita recorrente" />
-        <Result className="col-span-2 border-t border-line pt-3" label="Abordagens" value={view.metrics.approaches} />
-        <Result className="col-span-2 border-t border-line pt-3" label="Interesses" value={view.metrics.interests} />
-        <Result className="col-span-2 border-t border-line pt-3" label="Reuniões" value={view.metrics.meetings} />
+        <Result className="col-span-2 border-t border-line pt-3" label="Abordagens" value={view.metrics.approaches} detail="Empresas abordadas pela primeira vez" />
+        <Result className="col-span-2 border-t border-line pt-3" label="Interesses" value={view.metrics.interests} detail="Chegaram a Qualificado" />
+        <Result className="col-span-2 border-t border-line pt-3" label="Reuniões" value={view.metrics.meetings} detail="Avanços para reunião" />
       </dl>)}
     </Card>}
 

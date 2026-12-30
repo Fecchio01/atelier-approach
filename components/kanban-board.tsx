@@ -25,6 +25,7 @@ import { Menu, type MenuItem } from './ui/menu';
 import { useToast } from './ui/toast';
 import { DiscardReasonSheet } from './discard-reason-sheet';
 import type { Discard } from '@/lib/discard-reasons';
+import type { CardValue } from '@/lib/crm-card';
 
 export type CrmLead = {
   id: string;
@@ -55,7 +56,7 @@ export type CrmLead = {
   followUps: { id: string; dueDate: string; state: string; returnStage?: LeadStage | null }[];
   detailsLoaded?: boolean;
   nextAction?: { label: string; at: string; ownerId: string | null; done?: boolean } | null;
-  cardValue?: { saleValue: string | null; mrr: string | null } | null;
+  cardValue?: CardValue | null;
 };
 
 
@@ -125,7 +126,7 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
   const pageWasSuspended = useRef(false);
   const boardVersionRef = useRef(boardVersion);
   useEffect(() => { boardVersionRef.current = boardVersion; }, [boardVersion]);
-  useEffect(() => { setSelectedLeadId(focusedLeadId ?? null); }, [focusedLeadId]);
+  useEffect(() => { setIntent(undefined); setSelectedLeadId(focusedLeadId ?? null); }, [focusedLeadId]);
   const [proposalRequest, setProposalRequest] = useState(focusedProposal);
   useEffect(() => { if (focusedProposal) setProposalRequest(true); }, [focusedProposal, focusedLeadId]);
   useEffect(() => {
@@ -134,6 +135,8 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
       const { id, proposal } = (event as CustomEvent<{ id: string; proposal?: boolean }>).detail;
       if (!leads.some((lead) => lead.id === id)) return;
       event.preventDefault();
+      // What a move asked for belongs to that company, not to the one opened now.
+      setIntent(undefined);
       setSelectedLeadId(id);
       if (proposal) setProposalRequest(true);
     };
@@ -501,7 +504,7 @@ export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, ser
       {dropBar.map(({ stage, label }) => <div key={stage} data-drop-stage={stage} className={`grid min-h-14 place-items-center rounded-control border border-dashed border-line px-2 text-center text-body font-semibold data-[over=true]:border-brand-ink data-[over=true]:bg-brand-soft ${stage === 'DISCARDED' ? 'text-danger' : 'text-ink'}`}>{label}</div>)}
     </div> : null}
     <p role="status" aria-live="assertive" className="sr-only">{draggingId ? `Arrastando ${draggingName}. Solte em uma etapa; a tecla Esc cancela.` : ''}</p>
-    <AnimatePresence>{selectedLead ? <LeadDetailModal key={selectedLead.id} lead={{ ...selectedLead, followUpOriginStage: selectedFollowUpOrigin }} intent={intent} startProposal={proposalRequest} onProposalStarted={() => setProposalRequest(false)} services={services} followUpDelayDays={followUpDelayDays} onClose={() => setSelectedLeadId(null)} onDeleted={(id) => {
+    <AnimatePresence>{selectedLead ? <LeadDetailModal key={selectedLead.id} lead={{ ...selectedLead, followUpOriginStage: selectedFollowUpOrigin }} intent={intent} startProposal={proposalRequest} onProposalStarted={() => setProposalRequest(false)} services={services} followUpDelayDays={followUpDelayDays} onClose={() => { setIntent(undefined); setSelectedLeadId(null); }} onDeleted={(id) => {
       setRemovedIds((previous) => [...previous, id]);
       setSelectedLeadId(null);
       router.refresh();

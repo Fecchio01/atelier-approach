@@ -24,6 +24,10 @@ describe('what a funnel card says', () => {
     expect(daysInStageLabel('2027-01-10T09:00:00Z', now)).toBe('Entrou hoje');
     expect(daysInStageLabel('2027-01-09T09:00:00Z', now)).toBe('1 dia na etapa');
     expect(daysInStageLabel('2027-01-01T09:00:00Z', now)).toBe('9 dias na etapa');
+    // The stored total holds the first month, which is only said once.
+    expect(formatCardValue({ saleValue: '4390.5', mrr: '890.5', holdsMonthly: true })).toBe('R$ 3.500 + R$ 890,50/mês');
+    expect(formatCardValue({ saleValue: '890', mrr: '890', holdsMonthly: true })).toBe('R$ 890/mês');
+    // Typed by hand, the sale and the monthly fee are two separate numbers.
     expect(formatCardValue({ saleValue: '3500', mrr: '890.5' })).toBe('R$ 3.500 + R$ 890,50/mês');
     expect(formatCardValue({ saleValue: '0', mrr: '890' })).toBe('R$ 890/mês');
     expect(formatCardValue(null)).toBeNull();

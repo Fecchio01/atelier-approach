@@ -47,12 +47,20 @@ type CampaignCheckpoint = RecoveryCheckpoint & {
   fsqRunCities?: number;
   fsqCity?: string;
   fsqAttempts?: number;
+  /** Cities given up in this round; a new one asks them again. */
+  fsqSkipped?: string[];
+  /** Cities that failed and never answered, asked after the others. */
+  fsqFailed?: string[];
+  /** Cities given up one after the other, with no answer in between. */
+  fsqFailStreak?: number;
   fsqUnavailable?: boolean;
   /** The failure was in locating the city, not in Foursquare. */
   geocoderUnavailable?: boolean;
 };
 
 const FSQ_MAX_ATTEMPTS = 3;
+// This many cities failing in a row is the source being down, not one city.
+const FSQ_MAX_FAILED_CITIES = 3;
 const FSQ_TIMEOUT_MS = 40_000;
 // Keeps one run within the workflow time; the cities left are for a later round.
 const FSQ_MAX_CITIES_PER_RUN = 8;
@@ -297,6 +305,11 @@ function isWellDocumented(business: ExternalBusiness) {
   return dataQualityScore(business) >= MIN_DAILY_DATA_QUALITY;
 }
 
+/** Well documented companies, then the ones with at least a phone and an address. */
+function belongsToDailyList(business: ExternalBusiness) {
+  return isWellDocumented(business) || Boolean((business.phone || business.whatsapp) && business.address);
+}
+
 function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, terms: string[]) {
   return businesses
     .filter((business) => matchesOvertureSearch(business, { niche, terms }))
@@ -307,7 +320,7 @@ function qualifiedBusinesses(businesses: ExternalBusiness[], niche: string, term
       latitude: business.latitude ?? null, longitude: business.longitude ?? null, status: 'NEW'
     }).fitScore >= MIN_ADHERENCE)
     // Well documented companies come first (they score higher); a phone and an address still make a short list.
-    .filter((business) => isWellDocumented(business) || Boolean((business.phone || business.whatsapp) && business.address))
+    .filter(belongsToDailyList)
     .sort((first, second) => dataQualityScore(second) - dataQualityScore(first));
 }
 
@@ -334,6 +347,10 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     fsqRunCities?: unknown;
     fsqCity?: unknown;
     fsqAttempts?: unknown;
+    fsqSkipped?: unknown;
+    fsqFailed?: unknown;
+    fsqFailStreak?: unknown;
+    openBaseUnavailable?: unknown;
     fsqUnavailable?: unknown;
     geocoderUnavailable?: unknown;
     apifyFailed?: unknown;
@@ -351,6 +368,10 @@ function parseCheckpoint(value: unknown): CampaignCheckpoint {
     ...(typeof parsed.apifyRunId === 'string' ? { apifyRunId: parsed.apifyRunId } : {}),
     ...(typeof parsed.fsqSearch === 'number' ? { fsqSearch: parsed.fsqSearch } : {}),
     ...(Array.isArray(parsed.fsqCities) ? { fsqCities: parsed.fsqCities.filter((city): city is string => typeof city === 'string') } : {}),
+    ...(Array.isArray(parsed.fsqSkipped) ? { fsqSkipped: parsed.fsqSkipped.filter((city): city is string => typeof city === 'string') } : {}),
+    ...(Array.isArray(parsed.fsqFailed) ? { fsqFailed: parsed.fsqFailed.filter((city): city is string => typeof city === 'string') } : {}),
+    ...(typeof parsed.fsqFailStreak === 'number' ? { fsqFailStreak: parsed.fsqFailStreak } : {}),
+    ...(parsed.openBaseUnavailable === true ? { openBaseUnavailable: true } : {}),
     ...(typeof parsed.fsqRunCities === 'number' ? { fsqRunCities: parsed.fsqRunCities } : {}),
     ...(typeof parsed.fsqCity === 'string' ? { fsqCity: parsed.fsqCity } : {}),
     ...(typeof parsed.fsqAttempts === 'number' ? { fsqAttempts: parsed.fsqAttempts } : {}),
@@ -380,8 +401,10 @@ function remainingFsqCities(campaign: FsqCampaign, checkpoint: CampaignCheckpoin
     const chosen = (campaign.criteria as { otherCities?: Array<{ city: string; state: string }> }).otherCities ?? [];
     for (const { city, state } of [...chosen, ...rotationCitiesAfter(campaign.city ?? '')]) cities.push(place(city, `${city}, ${state}`));
   }
-  const done = new Set(checkpoint.fsqCities);
-  return cities.filter(({ key }, index) => !done.has(key) && cities.findIndex((other) => other.key === key) === index);
+  const done = new Set([...checkpoint.fsqCities ?? [], ...checkpoint.fsqSkipped ?? []]);
+  const failed = new Set(checkpoint.fsqFailed);
+  return cities.filter(({ key }, index) => !done.has(key) && cities.findIndex((other) => other.key === key) === index)
+    .sort((first, second) => Number(failed.has(first.key)) - Number(failed.has(second.key)));
 }
 
 /** One attempt on one city, so the waits between attempts stay in the workflow. */
@@ -393,7 +416,7 @@ async function processFsqCity(
   checkpoint: CampaignCheckpoint,
   terms: string[]
 ) {
-  const { fsqCity, fsqAttempts, ...kept } = checkpoint;
+  const { fsqCity, fsqAttempts, fsqFailStreak, ...kept } = checkpoint;
   let found: ExternalBusiness[] = [];
   let located = false;
   try {
@@ -410,16 +433,27 @@ async function processFsqCity(
       campaignId: campaign.id, city: place.key, error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
     });
     const attempts = (fsqCity === place.key ? fsqAttempts ?? 0 : 0) + 1;
+    const skipped = attempts >= FSQ_MAX_ATTEMPTS;
+    const streak = (fsqFailStreak ?? 0) + Number(skipped);
     // The other sources still run for what is missing.
-    const unavailable = attempts >= FSQ_MAX_ATTEMPTS;
+    const unavailable = skipped && (streak >= FSQ_MAX_FAILED_CITIES || (!hasLaterCity && !kept.fsqCities?.length));
     await prisma.researchCampaign.updateMany({
       where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
       data: {
-        checkpoint: { ...kept, fsqCity: place.key, fsqAttempts: attempts, ...(unavailable ? { fsqUnavailable: true, ...(located ? {} : { geocoderUnavailable: true }) } : {}) },
+        checkpoint: {
+          ...kept,
+          ...(streak ? { fsqFailStreak: streak } : {}),
+          ...(skipped ? {
+            fsqSkipped: [...(kept.fsqSkipped ?? []), place.key],
+            fsqFailed: [...(kept.fsqFailed ?? []).filter((key) => key !== place.key), place.key],
+            fsqRunCities: (kept.fsqRunCities ?? 0) + 1
+          } : { fsqCity: place.key, fsqAttempts: attempts }),
+          ...(unavailable ? { fsqUnavailable: true, ...(located ? {} : { geocoderUnavailable: true }) } : {})
+        },
         checkpointVersion: { increment: 1 }
       }
     });
-    return !unavailable;
+    return !skipped;
   }
 
   // A company already suggested on an earlier day is not suggested again.
@@ -429,7 +463,8 @@ async function processFsqCity(
   const require = readRequirements(campaign.criteria);
   const fresh = forThisSeller(found, await loadSellerDescription())
     .filter((business) => !seen.has(business.osmId) && meetsRequirements(business, require)
-      && matchesStoredCandidateNiche({ name: business.name, category: business.category ?? null, source: business.source, address: business.address }, campaign.niche, terms))
+      && matchesStoredCandidateNiche({ name: business.name, category: business.category ?? null, source: business.source, address: business.address }, campaign.niche, terms)
+      && belongsToDailyList(business))
     .sort((first, second) => Number(isBigChain(first.name)) - Number(isBigChain(second.name))
       || Number(isWellDocumented(second)) - Number(isWellDocumented(first))
       || compareProspects(first, second));
@@ -447,7 +482,8 @@ async function processFsqCity(
           ...kept,
           fsqCities: [...(kept.fsqCities ?? []), place.key],
           fsqRunCities: (kept.fsqRunCities ?? 0) + 1,
-          ...(hasLaterCity ? {} : { fsqSearch: FSQ_SEARCH_VERSION })
+          ...(kept.fsqFailed ? { fsqFailed: kept.fsqFailed.filter((key) => key !== place.key) } : {}),
+          ...(hasLaterCity || kept.fsqSkipped?.length ? {} : { fsqSearch: FSQ_SEARCH_VERSION })
         },
         checkpointVersion: { increment: 1 },
         candidateCount,
@@ -599,6 +635,10 @@ function carriedCheckpoint(checkpoint: CampaignCheckpoint) {
     ...(checkpoint.fsqRunCities ? { fsqRunCities: checkpoint.fsqRunCities } : {}),
     ...(checkpoint.fsqCity ? { fsqCity: checkpoint.fsqCity } : {}),
     ...(checkpoint.fsqAttempts ? { fsqAttempts: checkpoint.fsqAttempts } : {}),
+    ...(checkpoint.fsqSkipped ? { fsqSkipped: checkpoint.fsqSkipped } : {}),
+    ...(checkpoint.fsqFailed ? { fsqFailed: checkpoint.fsqFailed } : {}),
+    ...(checkpoint.fsqFailStreak ? { fsqFailStreak: checkpoint.fsqFailStreak } : {}),
+    ...(checkpoint.openBaseUnavailable ? { openBaseUnavailable: true } : {}),
     ...(checkpoint.fsqUnavailable ? { fsqUnavailable: true } : {}),
     ...(checkpoint.geocoderUnavailable ? { geocoderUnavailable: true } : {}),
     ...(checkpoint.apifyFailed ? { apifyFailed: true } : {}),
