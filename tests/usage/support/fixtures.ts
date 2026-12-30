@@ -54,13 +54,15 @@ export const test = base.extend<{ persona: Persona | null; errors: string[]; cap
   /** Saves a capture of the current screen and audits it. */
   capture: async ({ page, errors }, use, testInfo) => {
     const device = testInfo.project.name;
-    await use(async (screen, options = {}) => {
+    await use(async (name, options = {}) => {
+      // `mode/screen` files the capture under the look it was taken in.
+      const [screen, mode] = name.split('/').reverse();
       await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       // Entrance transitions would otherwise be read as faded, low contrast text.
       await page.waitForTimeout(600);
 
-      const folder = path.join(outputDir, device);
+      const folder = path.join(outputDir, mode ?? '', device);
       mkdirSync(folder, { recursive: true });
       const shot = { scale: 'css' as const, animations: 'disabled' as const, style: 'nextjs-portal { display: none }' };
       await page.screenshot({ ...shot, path: path.join(folder, `${screen}.png`) });
@@ -68,13 +70,13 @@ export const test = base.extend<{ persona: Persona | null; errors: string[]; cap
       if (tall) await page.screenshot({ ...shot, fullPage: true, path: path.join(folder, `${screen}-inteira.png`) });
 
       const findings = await auditPage(page, { minTarget: testInfo.project.use.hasTouch ? 44 : 24 });
-      const record: ScreenRecord = { screen, device, path: new URL(page.url()).pathname, ...findings, errors: errors.splice(0) };
-      writeFileSync(path.join(dataDir, `${device}--${screen}.json`), JSON.stringify(record));
+      const record: ScreenRecord = { screen: name, device, path: new URL(page.url()).pathname, ...findings, errors: errors.splice(0) };
+      writeFileSync(path.join(dataDir, `${device}--${name.replace('/', '.')}.json`), JSON.stringify(record));
 
-      if (options.strict || isStrict(screen)) {
-        const { contrast, touch, clipped, covered, errors: pageErrors } = record;
-        expect.soft({ contrast, touch, clipped, covered, errors: pageErrors }, `modo estrito: ${screen} (${device})`)
-          .toEqual({ contrast: [], touch: [], clipped: [], covered: [], errors: [] });
+      if (options.strict || isStrict(name)) {
+        const { contrast, touch, clipped, covered, small, errors: pageErrors } = record;
+        expect.soft({ contrast, touch, clipped, covered, small, errors: pageErrors }, `modo estrito: ${name} (${device})`)
+          .toEqual({ contrast: [], touch: [], clipped: [], covered: [], small: [], errors: [] });
       }
       return record;
     });
