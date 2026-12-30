@@ -118,11 +118,13 @@ async function liveLink(code: string) {
  * The proposal behind a public code, or null: an address that never existed, expired or was turned
  * off all answer the same.
  */
-export async function openProposalLink(code: string): Promise<{ organizationId: string; document: ProposalDocument } | null> {
+export async function openProposalLink(code: string): Promise<{ organizationId: string; whatsapp: string | null; document: ProposalDocument } | null> {
   const link = await liveLink(code);
   if (!link) return null;
   const document = await runAsOrganization(link.organizationId, () => getProposalDocument({ versionId: link.versionId }));
-  return document && { organizationId: link.organizationId, document };
+  if (!document) return null;
+  const company = await prisma.organization.findUnique({ where: { id: link.organizationId }, select: { whatsapp: true } });
+  return { organizationId: link.organizationId, whatsapp: company?.whatsapp ?? null, document };
 }
 
 /** A person saw the page. `viewerOrganizationId` is the company of whoever is signed in there, if anyone. */

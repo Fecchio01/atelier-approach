@@ -37,7 +37,7 @@ async function version(organizationId: string, options: { validUntil?: Date; app
   });
 }
 
-const codeOf = (path: string) => path.replace('/p/', '');
+const codeOf = (path: string | null) => path!.replace('/p/', '');
 
 beforeEach(() => { vi.useRealTimers(); });
 
@@ -61,7 +61,7 @@ describe('criar o link', () => {
     const row = await unscopedPrisma.proposalLink.findFirstOrThrow({ where: { versionId: target.versionId } });
     expect(JSON.stringify(row)).not.toContain(codeOf(link.path));
     // And the team can still copy it later.
-    expect((await as(one, () => linkOfRecord(row))).path).toBe(link.path);
+    expect((await as(one, async () => linkOfRecord(row))).path).toBe(link.path);
   });
 
   test('rascunho não recebe link', async () => {
