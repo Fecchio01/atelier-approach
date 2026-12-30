@@ -2,14 +2,15 @@ import { activityLabels, channelLabels, memberLabel, plural } from '@/lib/labels
 import { formatReportNote } from '@/lib/report-notes';
 import Link from 'next/link';
 
+import { conversionAbove100, formatMoney } from '@/lib/goal-format';
+import { buttonClass, Card, PageHeading } from './ui';
+import { Panel, Stat } from './report-parts';
 import { DailyCloseControl } from './daily-close-control';
 import { ReportPdfDownload } from './report-pdf-download';
 import { ReportPeriodNavigation } from './report-period-navigation';
 import type { DailyReportArchiveItem, DailyReportRecord } from '@/lib/daily-reports';
 import { formatPercent } from '@/lib/dashboard-charts';
-import { ReportsMotionCard, ReportsMotionSurface } from './reports-motion-surface';
-
-const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
+import { ReportsMotionSurface } from './reports-motion-surface';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long' });
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
@@ -17,13 +18,6 @@ function localDateParam(value: Date) {
   const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return <ReportsMotionCard as="article" className="min-w-0 rounded-xl border border-white/[0.08] bg-[var(--atelier-surface)] p-4">
-    <p className="text-xs text-white/55">{label}</p>
-    <strong className="mt-2 block truncate text-2xl font-semibold tabular-nums text-white">{value}</strong>
-  </ReportsMotionCard>;
 }
 
 export function DailyReportView({
@@ -43,89 +37,75 @@ export function DailyReportView({
 }) {
   const selectedDate = new Date(`${date}T12:00:00.000Z`);
   const summary = report?.snapshot.summary;
-  return <ReportsMotionSurface testId="reports-page-canvas" className="mx-auto max-w-7xl px-4 py-8 sm:px-5 md:px-8 md:py-10">
-    <header className="flex flex-col gap-5 border-b border-white/[0.08] pb-8 sm:flex-row sm:items-end sm:justify-between">
-      <div className="max-w-3xl">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--atelier-green)]">Relatórios comerciais</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-white md:text-4xl">Relatório diário</h1>
-        <p className="mt-3 text-sm leading-6 text-white/55">Retrato da equipe em {dateFormatter.format(selectedDate)}. Cada fechamento preserva os dados existentes naquele instante.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
+  return <ReportsMotionSurface testId="reports-page-canvas" className="mx-auto max-w-5xl space-y-4 p-page pt-6 md:pt-10">
+    <PageHeading eyebrow="Relatórios comerciais" title="Relatório diário" description={`Retrato da equipe em ${dateFormatter.format(selectedDate)}. Cada fechamento preserva os dados existentes naquele instante.`}
+      action={<div className="flex flex-wrap items-center gap-2">
         {report ? <ReportPdfDownload href={`/api/reports?format=pdf&period=day&date=${date}`} /> : null}
-        <Link href="/painel" className="shrink-0 text-sm text-[var(--atelier-green)]">← Painel</Link>
-      </div>
-    </header>
+        <Link href="/painel" className={buttonClass('quiet')}>Ir para o Painel</Link>
+      </div>} />
 
     <ReportPeriodNavigation activePeriod="day" date={date} />
 
-    <div className="mt-5">
-      <DailyCloseControl initiallyClosed={todayReport} reportHref={todayHref} canReopen={canReopen} />
-    </div>
+    <DailyCloseControl initiallyClosed={todayReport} reportHref={todayHref} canReopen={canReopen} />
 
     {report ? <>
-      <p className="mt-6 text-sm text-white/60">Fechado em <strong className="text-white">{timeFormatter.format(report.closedAt)}</strong></p>
-      {report.snapshot.imports && <p className="mt-2 text-xs text-[var(--atelier-green)]">Este retrato inclui {plural(report.snapshot.imports.batchCount, 'lote', 'lotes')} de resultados importados que já existiam no momento do fechamento. Os totais não são atribuídos a membros ou canais.</p>}
-      <section aria-labelledby="daily-summary-title" className="mt-5">
-        <h2 id="daily-summary-title" className="mb-3 text-lg font-semibold">Resumo do dia</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          <Metric label="Abordagens" value={summary!.approaches} />
-          <Metric label="Interesses" value={summary!.interests} />
-          <Metric label="Reuniões" value={summary!.meetings} />
-          <Metric label="Propostas enviadas" value={summary!.proposalsSent} />
-          <Metric label="Vendas" value={summary!.sales} />
-          <Metric label="Receita vendida" value={money(summary!.revenue)} />
-          <Metric label="MRR" value={money(summary!.mrr)} />
-          <Metric label="Follow-ups concluídos" value={summary!.followUpsCompleted} />
-          <Metric label="Conversão" value={formatPercent(summary!.conversionRate)} />
-        </div>
-      </section>
+      <p className="text-body text-ink-3">Fechado em <strong className="font-semibold text-ink">{timeFormatter.format(report.closedAt)}</strong></p>
+      {report.snapshot.imports && <p className="text-caption text-ink-3">Este retrato inclui {plural(report.snapshot.imports.batchCount, 'lote', 'lotes')} de resultados importados que já existiam no momento do fechamento. Os totais não são atribuídos a membros ou canais.</p>}
+      <Panel id="daily-summary-title" title="Resumo do dia">
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
+          <Stat label="Abordagens" value={summary!.approaches} />
+          <Stat label="Interesses" value={summary!.interests} />
+          <Stat label="Reuniões" value={summary!.meetings} />
+          <Stat label="Propostas enviadas" value={summary!.proposalsSent} />
+          <Stat label="Vendas" value={summary!.sales} />
+          <Stat label="Receita vendida" value={formatMoney(summary!.revenue)} />
+          <Stat label="MRR" value={formatMoney(summary!.mrr)} />
+          <Stat label="Follow-ups concluídos" value={summary!.followUpsCompleted} />
+          <Stat label="Conversão" value={formatPercent(summary!.conversionRate)} detail={summary!.conversionRate > 100 ? conversionAbove100 : undefined} />
+        </dl>
+      </Panel>
 
-      <div className="mt-7 grid gap-5 lg:grid-cols-2">
-        <ReportsMotionCard as="section" className="min-w-0 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-5">
-          <h2 className="text-lg font-semibold">Atividades por canal</h2>
-          <ul className="mt-3 divide-y divide-white/[0.08]">
-            {summary!.channels.length ? summary!.channels.map((channel) => <li key={channel.channel} className="flex items-center justify-between gap-3 py-3 text-sm">
-              <span>{channelLabels[channel.channel]}</span><span className="text-white/60">{plural(channel.approaches, 'abordagem', 'abordagens')} · {plural(channel.wins, 'ganho', 'ganhos')}</span>
-            </li>) : <li className="py-3 text-sm text-white/50">Nenhuma abordagem por canal registrada.</li>}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel id="daily-channels-title" title="Atividades por canal">
+          <ul className="mt-2 divide-y divide-line">
+            {summary!.channels.length ? summary!.channels.map((channel) => <li key={channel.channel} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5">
+              <span className="text-body text-ink">{channelLabels[channel.channel]}</span><span className="text-body text-ink-3">{plural(channel.approaches, 'abordagem', 'abordagens')} · {plural(channel.wins, 'ganho', 'ganhos')}</span>
+            </li>) : <li className="py-2.5 text-body text-ink-3">Nenhuma abordagem por canal registrada.</li>}
           </ul>
-        </ReportsMotionCard>
-        <ReportsMotionCard as="section" className="min-w-0 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-5">
-          <h2 className="text-lg font-semibold">Desempenho da equipe</h2>
-          <ul className="mt-3 divide-y divide-white/[0.08]">
-            {summary!.members.length ? summary!.members.map((member) => <li key={member.memberId} className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-              <span className="min-w-0 truncate">{memberLabel(member.memberId, member.memberName)}</span><span className="text-white/60 sm:shrink-0 sm:text-right">{member.approaches} abord. · {plural(member.interests, 'interesse', 'interesses')} · {money(member.revenue)}</span>
-            </li>) : <li className="py-3 text-sm text-white/50">Nenhuma atividade registrada por membro.</li>}
+        </Panel>
+        <Panel id="daily-team-title" title="Desempenho da equipe">
+          <ul className="mt-2 divide-y divide-line">
+            {summary!.members.length ? summary!.members.map((member) => <li key={member.memberId} className="py-2.5">
+              <p className="text-body text-ink [overflow-wrap:anywhere]">{memberLabel(member.memberId, member.memberName)}</p>
+              <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{member.approaches} abord. · {plural(member.interests, 'interesse', 'interesses')} · {formatMoney(member.revenue)}</p>
+            </li>) : <li className="py-2.5 text-body text-ink-3">Nenhuma atividade registrada por membro.</li>}
           </ul>
-        </ReportsMotionCard>
+        </Panel>
       </div>
 
-      <ReportsMotionCard as="section" aria-labelledby="daily-actions-title" className="mt-7 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-5">
-        <h2 id="daily-actions-title" className="text-lg font-semibold">Ações do dia</h2>
-        <ol className="mt-3 divide-y divide-white/[0.08]">
-          {report.snapshot.actions.length ? report.snapshot.actions.map((action) => <li key={action.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:gap-5">
-            <time dateTime={action.occurredAt} className="shrink-0 text-xs tabular-nums text-white/45">{timeFormatter.format(new Date(action.occurredAt))}</time>
-            <div className="min-w-0 text-sm">
-              <p className="break-words font-medium text-white">{activityLabels[action.type]} · {action.leadName}</p>
-              <p className="mt-1 text-xs text-white/50">{[action.actorId ? memberLabel(action.actorId, action.actorName) : action.actorName, action.channel ? channelLabels[action.channel] : null].filter(Boolean).join(' · ') || 'Responsável não identificado'}</p>
-              {action.note ? <p className="mt-2 break-words text-sm text-white/65">{formatReportNote(action.note)}</p> : null}
+      <Panel id="daily-actions-title" title="Ações do dia">
+        <ol className="mt-2 divide-y divide-line">
+          {report.snapshot.actions.length ? report.snapshot.actions.map((action) => <li key={action.id} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-start sm:gap-5">
+            <time dateTime={action.occurredAt} className="shrink-0 text-caption tabular-nums text-ink-3">{timeFormatter.format(new Date(action.occurredAt))}</time>
+            <div className="min-w-0">
+              <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{activityLabels[action.type]} · {action.leadName}</p>
+              <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{[action.actorId ? memberLabel(action.actorId, action.actorName) : action.actorName, action.channel ? channelLabels[action.channel] : null].filter(Boolean).join(' · ') || 'Responsável não identificado'}</p>
+              {action.note ? <p className="mt-1 text-body text-ink-2 [overflow-wrap:anywhere]">{formatReportNote(action.note)}</p> : null}
             </div>
-          </li>) : <li className="py-4 text-sm text-white/50">Nenhuma atividade registrada antes do fechamento.</li>}
+          </li>) : <li className="py-2.5 text-body text-ink-3">Nenhuma atividade registrada antes do fechamento.</li>}
         </ol>
-      </ReportsMotionCard>
-    </> : <ReportsMotionCard as="section" role="status" className="mt-6 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-5 text-sm text-white/60">
-      Este dia ainda não foi fechado. Nenhum relatório diário salvo para esta data.
-    </ReportsMotionCard>}
+      </Panel>
+    </> : <Card className="p-4 md:p-5"><p role="status" className="text-body text-ink-3">Este dia ainda não foi fechado. Nenhum relatório diário salvo para esta data.</p></Card>}
 
-    <ReportsMotionCard as="section" aria-labelledby="recent-daily-reports-title" className="mt-7 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-4 sm:p-5">
-      <h2 id="recent-daily-reports-title" className="text-lg font-semibold">Fechamentos recentes</h2>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    <Panel id="recent-daily-reports-title" title="Fechamentos recentes">
+      <ul className="mt-2 grid gap-x-4 sm:grid-cols-2">
         {recent.length ? recent.map((item) => {
           const itemDate = localDateParam(item.dayStart);
-          return <li key={item.id}><Link href={`/relatorios?period=day&date=${itemDate}`} aria-current={itemDate === date ? 'page' : undefined} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-white/[0.08] px-3 py-2 text-sm transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:border-[var(--atelier-green)]">
-            <span className="font-medium">{dateFormatter.format(item.dayStart)}</span><span className="text-xs text-white/50">{plural(item.approaches, 'abordagem', 'abordagens')}</span>
+          return <li key={item.id} className="border-b border-line"><Link href={`/relatorios?period=day&date=${itemDate}`} aria-current={itemDate === date ? 'page' : undefined} className="flex min-h-tap flex-wrap items-center justify-between gap-x-3 rounded-control px-2 py-2 hover:bg-surface-2 aria-[current=page]:bg-surface-3">
+            <span className="text-body font-semibold text-ink">{dateFormatter.format(item.dayStart)}</span><span className="text-caption text-ink-3">{plural(item.approaches, 'abordagem', 'abordagens')}</span>
           </Link></li>;
-        }) : <li className="py-2 text-sm text-white/50">Nenhum dia fechado ainda.</li>}
+        }) : <li className="py-2 text-body text-ink-3">Nenhum dia fechado ainda.</li>}
       </ul>
-    </ReportsMotionCard>
+    </Panel>
   </ReportsMotionSurface>;
 }

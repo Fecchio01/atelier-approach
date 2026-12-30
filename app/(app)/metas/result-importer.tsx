@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FilePdfIcon, TrashIcon } from '@phosphor-icons/react';
 
+import { Button, buttonClass, Card, fieldClass } from '@/components/ui';
+import { Sheet } from '@/components/ui/sheet';
+
 import { isMoneyEntry, parseMoney } from '@/lib/company-fields';
 import type { CustomGoalMetric } from '@/lib/custom-goals';
 import type { GoalMetricKey } from '@/lib/metrics';
@@ -58,6 +61,7 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [confirmAdditional, setConfirmAdditional] = useState(false);
+  const [removing, setRemoving] = useState<HistoryBatch | null>(null);
 
   const customByIdentity = useMemo(() => new Map(customGoals.map((goal) => [`${normalized(goal.name)}|${normalized(goal.unit ?? '')}`, goal.id])), [customGoals]);
 
@@ -130,60 +134,82 @@ export function ResultImporter({ customGoals, disabled, onActivityChange }: {
   }
 
   async function remove(batchId: string) {
-    if (!window.confirm('Remover apenas este lote importado? Os registros do funil e relatórios diários já fechados não serão alterados.')) return;
+    setRemoving(null);
+    setError(''); setNotice('');
     const response = await fetch(`/api/metric-imports/${encodeURIComponent(batchId)}`, { method: 'DELETE' });
     if (!response.ok) { setError('Não foi possível remover este lote.'); return; }
     router.refresh();
     await refreshHistory();
   }
 
-  return <section aria-labelledby="result-import-heading" aria-busy={busy} className="mb-7 rounded-2xl border border-white/[0.09] bg-[#11171b] p-4 sm:p-5">
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--atelier-green)]/[0.08] text-[var(--atelier-green)]"><FilePdfIcon size={19} aria-hidden="true" /></span>
-        <div><h3 id="result-import-heading" className="font-semibold text-white/90">Importar resultados (PDF)</h3><p className="mt-1 max-w-2xl text-xs leading-5 text-white/50">Importe totais realizados por indicador e período. O PDF é lido localmente; só os valores revisados são salvos.</p></div>
-      </div>
-      <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-[var(--atelier-green)]/40 px-3.5 text-xs font-semibold text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/[0.08] has-[:disabled]:opacity-50">
-        {busy ? 'Lendo / salvando…' : fileName ? 'Escolher outro PDF' : 'Selecionar PDF'}
-        <input aria-label="Importar resultados de PDF" type="file" accept="application/pdf,.pdf" disabled={disabled || busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void handleFile(file); }} className="sr-only" />
-      </label>
+  const label = 'grid min-w-0 content-start gap-1.5 text-caption text-ink-3';
+  const batchRow = (batch: HistoryBatch) => <li key={batch.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line py-2.5 first:border-0">
+    <div className="min-w-0 flex-1 basis-56">
+      <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{batch.fileName}</p>
+      <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{displayPeriod(batch.periodStart, batch.periodEnd)} · {batch.rows.map((row) => `${row.label}: ${row.value}${row.unit ? ` ${row.unit}` : ''}`).join(' · ')}</p>
     </div>
+    <Button variant="quiet" disabled={disabled || busy} onClick={() => setRemoving(batch)}>Remover lote</Button>
+  </li>;
 
-    {fileName && <p className="mt-3 truncate text-xs text-white/45">Arquivo lido localmente: <span className="text-white/65">{fileName}</span></p>}
-    {rows.length > 0 && <div className="mt-4 space-y-4 border-t border-white/[0.07] pt-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs text-white/55">Início do período<input aria-label="Início do período dos resultados" type="date" value={periodStart} onChange={(event) => updatePeriod(setPeriodStart, event.target.value)} className="h-10 rounded-lg border border-white/[0.1] bg-[#171e22] px-3 text-sm text-white" /></label>
-        <label className="grid gap-1 text-xs text-white/55">Fim do período<input aria-label="Fim do período dos resultados" type="date" value={periodEnd} onChange={(event) => updatePeriod(setPeriodEnd, event.target.value)} className="h-10 rounded-lg border border-white/[0.1] bg-[#171e22] px-3 text-sm text-white" /></label>
+  return <section aria-labelledby="result-import-heading" aria-busy={busy}>
+    <Card className="min-w-0 p-4 md:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 id="result-import-heading" className="text-headline font-semibold text-ink">Importar resultados (PDF)</h2>
+          <p className="text-caption text-ink-3">Totais realizados por indicador e período. O PDF é lido no seu aparelho; só os valores revisados são salvos.</p>
+        </div>
+        <label className={buttonClass('secondary', 'cursor-pointer focus-within:outline-2 focus-within:outline-brand-ink has-[:disabled]:opacity-45')}>
+          <FilePdfIcon size={18} aria-hidden="true" />
+          {busy ? 'Lendo / salvando…' : fileName ? 'Escolher outro PDF' : 'Selecionar PDF'}
+          <input aria-label="Importar resultados de PDF" type="file" accept="application/pdf,.pdf" disabled={disabled || busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void handleFile(file); }} className="sr-only" />
+        </label>
       </div>
-      <p className="text-xs text-white/45">Confira cada total. Valores desconhecidos precisam ser vinculados a um indicador personalizado já cadastrado neste ciclo.</p>
-      <div className="space-y-2">
-        {rows.map((row, index) => <div key={row.id} className="grid gap-2 rounded-xl border border-white/[0.08] bg-[#0d1215] p-3 sm:grid-cols-[minmax(150px,1fr)_minmax(160px,0.9fr)_130px_40px] sm:items-end">
-          <label className="grid min-w-0 gap-1 text-[10px] text-white/45">Indicador / descrição<input aria-label={`Indicador importado ${index + 1}`} value={row.label} maxLength={80} onChange={(event) => updateRow(row.id, { label: event.target.value })} className="h-9 min-w-0 rounded-md border border-white/[0.09] bg-[#171e22] px-2 text-sm text-white" /></label>
-          <label className="grid gap-1 text-[10px] text-white/45">Contabilizar como<select aria-label={`Vínculo do indicador importado ${index + 1}`} value={row.metricKey ?? (row.customGoalId ? `custom:${row.customGoalId}` : '')} onChange={(event) => {
-            const value = event.target.value;
-            if (value.startsWith('custom:')) {
-              const custom = customGoals.find((goal) => goal.id === value.slice(7));
-              updateRow(row.id, { metricKey: null, customGoalId: custom?.id ?? null, unit: custom?.unit ?? null });
-            } else updateRow(row.id, { metricKey: (value || null) as GoalMetricKey | null, customGoalId: null, unit: value === 'revenue' || value === 'mrr' ? 'R$' : value === 'conversionRate' ? '%' : null });
-          }} className="h-9 rounded-md border border-white/[0.09] bg-[#171e22] px-2 text-xs text-white"><option value="">Selecione…</option>{metricOptions.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}{customGoals.map((goal) => <option key={goal.id} value={`custom:${goal.id}`}>Personalizado: {goal.name}</option>)}</select></label>
-          <label className="grid gap-1 text-[10px] text-white/45">Realizado{row.unit && <span>Unidade: {row.unit}</span>}<input aria-label={`Valor realizado ${index + 1}`} type={isMoneyEntry(row.metricKey, row.unit) ? 'text' : 'number'} inputMode="decimal" min="0" step="any" value={row.value} onChange={(event) => updateRow(row.id, { value: event.target.value })} className="h-9 rounded-md border border-white/[0.09] bg-[#171e22] px-2 text-sm text-white" /></label>
-          <button type="button" aria-label={`Remover linha importada ${index + 1}`} onClick={() => { setRows((current) => current.filter((item) => item.id !== row.id)); setConfirmAdditional(false); }} className="inline-flex size-9 items-center justify-center rounded-lg text-white/45 hover:bg-red-400/10 hover:text-red-300"><TrashIcon size={16} /></button>
-        </div>)}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-        <span className="text-xs text-white/45">{periodStart && periodEnd ? `Período: ${periodStart} a ${periodEnd} (datas locais)` : 'O período não foi identificado; informe as duas datas.'}</span>
-        <button type="button" disabled={busy || disabled} onClick={() => void save()} className="min-h-10 rounded-lg bg-[var(--atelier-green)] px-4 text-xs font-semibold text-[#11170b] disabled:opacity-50">{busy ? 'Salvando…' : confirmAdditional ? 'Confirmar lote adicional e somar' : 'Salvar resultados revisados'}</button>
-      </div>
-    </div>}
-    {error && <p role="alert" className="mt-3 rounded-lg border border-red-300/25 bg-[#281a1e] p-3 text-sm text-red-300">{error}</p>}
-    {notice && <p role="status" className="mt-3 text-xs text-[var(--atelier-green)]">{notice}</p>}
 
-    {history.length > 0 && <div className="mt-5 border-t border-white/[0.07] pt-4">
-      <h4 className="text-sm font-semibold text-white/85">Importações salvas</h4>
-      <ul className="mt-2 space-y-2">{history.map((batch) => <li key={batch.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#0d1215] px-3 py-2.5">
-        <div className="min-w-0"><p className="truncate text-xs font-medium text-white/80">{batch.fileName} · {displayPeriod(batch.periodStart, batch.periodEnd)}</p><p className="mt-1 text-[10px] text-white/45">{batch.rows.map((row) => `${row.label}: ${row.value}${row.unit ? ` ${row.unit}` : ''}`).join(' · ')}</p></div>
-        <button type="button" disabled={disabled || busy} onClick={() => void remove(batch.id)} className="min-h-8 rounded-md px-2 text-xs text-white/45 hover:bg-red-400/10 hover:text-red-300">Remover lote</button>
-      </li>)}</ul>
-    </div>}
+      {fileName && <p className="mt-3 text-caption text-ink-3 [overflow-wrap:anywhere]">Arquivo lido: <span className="text-ink-2">{fileName}</span></p>}
+      {rows.length > 0 && <div className="mt-4 space-y-4 border-t border-line pt-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={label}>Início do período<input aria-label="Início do período dos resultados" type="date" value={periodStart} onChange={(event) => updatePeriod(setPeriodStart, event.target.value)} className={fieldClass} /></label>
+          <label className={label}>Fim do período<input aria-label="Fim do período dos resultados" type="date" value={periodEnd} onChange={(event) => updatePeriod(setPeriodEnd, event.target.value)} className={fieldClass} /></label>
+        </div>
+        <p className="text-caption text-ink-3">Confira cada total. Valores desconhecidos precisam ser vinculados a um indicador personalizado já cadastrado neste ciclo.</p>
+        <ul className="divide-y divide-line">
+          {rows.map((row, index) => <li key={row.id} className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto] sm:items-end">
+            <label className={label}>Indicador / descrição<input aria-label={`Indicador importado ${index + 1}`} value={row.label} maxLength={80} onChange={(event) => updateRow(row.id, { label: event.target.value })} className={fieldClass} /></label>
+            <label className={label}>Contabilizar como<select aria-label={`Vínculo do indicador importado ${index + 1}`} value={row.metricKey ?? (row.customGoalId ? `custom:${row.customGoalId}` : '')} onChange={(event) => {
+              const value = event.target.value;
+              if (value.startsWith('custom:')) {
+                const custom = customGoals.find((goal) => goal.id === value.slice(7));
+                updateRow(row.id, { metricKey: null, customGoalId: custom?.id ?? null, unit: custom?.unit ?? null });
+              } else updateRow(row.id, { metricKey: (value || null) as GoalMetricKey | null, customGoalId: null, unit: value === 'revenue' || value === 'mrr' ? 'R$' : value === 'conversionRate' ? '%' : null });
+            }} className={fieldClass}><option value="">Selecione…</option>{metricOptions.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}{customGoals.map((goal) => <option key={goal.id} value={`custom:${goal.id}`}>Personalizado: {goal.name}</option>)}</select></label>
+            <label className={label}>Realizado{row.unit ? ` (${row.unit})` : ''}<input aria-label={`Valor realizado ${index + 1}`} type={isMoneyEntry(row.metricKey, row.unit) ? 'text' : 'number'} inputMode="decimal" min="0" step="any" value={row.value} onChange={(event) => updateRow(row.id, { value: event.target.value })} className={fieldClass} /></label>
+            <button type="button" aria-label={`Remover linha importada ${index + 1}`} onClick={() => { setRows((current) => current.filter((item) => item.id !== row.id)); setConfirmAdditional(false); }} className="inline-flex size-tap items-center justify-center justify-self-end rounded-control text-ink-3 hover:bg-danger/10 hover:text-danger md:size-9"><TrashIcon size={18} aria-hidden="true" /></button>
+          </li>)}
+        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+          <span className="min-w-0 text-caption text-ink-3">{periodStart && periodEnd ? `Período: ${periodStart} a ${periodEnd} (datas locais)` : 'O período não foi identificado; informe as duas datas.'}</span>
+          <Button disabled={busy || disabled} onClick={() => void save()}>{busy ? 'Salvando…' : confirmAdditional ? 'Confirmar lote adicional e somar' : 'Salvar resultados revisados'}</Button>
+        </div>
+      </div>}
+      {error && <p role="alert" className="mt-3 rounded-control bg-danger/10 p-3 text-body text-danger">{error}</p>}
+      {notice && <p role="status" className="mt-3 text-caption text-ink-2">{notice}</p>}
+
+      {history.length > 0 && <div className="mt-4 border-t border-line pt-3">
+        <h3 className="text-body font-semibold text-ink">Importações salvas</h3>
+        <ul className="mt-1">{history.slice(0, 3).map(batchRow)}</ul>
+        {history.length > 3 && <details className="border-t border-line">
+          <summary className="flex min-h-tap cursor-pointer items-center text-body font-semibold text-brand-ink">Ver as outras {history.length - 3} importações</summary>
+          <ul>{history.slice(3).map(batchRow)}</ul>
+        </details>}
+      </div>}
+    </Card>
+
+    <Sheet open={removing !== null} onClose={() => setRemoving(null)} title="Remover este lote?" description="Só os valores importados saem. Os registros do funil e os relatórios diários já fechados não mudam.">
+      <p className="mt-3 text-body text-ink-2 [overflow-wrap:anywhere]">{removing?.fileName}</p>
+      <div className="mt-5 flex flex-col gap-2 md:flex-row-reverse">
+        <Button variant="danger" onClick={() => { if (removing) void remove(removing.id); }}>Confirmar remoção do lote</Button>
+        <Button onClick={() => setRemoving(null)}>Manter lote</Button>
+      </div>
+    </Sheet>
   </section>;
 }
