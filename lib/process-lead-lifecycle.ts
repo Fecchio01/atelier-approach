@@ -55,6 +55,7 @@ export interface LifecycleTransaction {
     updateMany(args: { where: { leadId: string; state: 'PENDING' }; data: { state: 'CANCELLED'; cancelledAt: Date; cancelledById: string } }): Promise<{ count: number }>;
     create(args: { data: { leadId: string; dueDate: Date; ownerId: string; returnStage: string; note: string } }): Promise<unknown>;
   };
+  crmTask?: { findFirst(args: { where: { leadId: string; state: 'PENDING'; OR: ({ type: { in: ('WHATSAPP' | 'PHONE')[] } } | { effectKey: { startsWith: string } })[] }; select: { id: true } }): Promise<{ id: string } | null> };
   stageHistory: { create(args: { data: { leadId: string; actorId: string; fromStage: string; toStage: string } }): Promise<unknown> };
   memberProfile?: AssigneeLookup['memberProfile'];
   cadenceEnrollment?: { findFirst(args: { where: { leadId: string; status: { in: readonly string[] } }; select: { id: true } }): Promise<{ id: string } | null> };
@@ -143,6 +144,11 @@ export async function processLeadLifecycle(database: LifecycleDatabase, now: Dat
           postFollowUpAt: candidate.postFollowUpAt,
           delayDays: rule.delayDays,
           now
+        })) return false;
+        // A marked return is already the next step, and stays visible in Hoje when overdue.
+        if (await tx.crmTask?.findFirst({
+          where: { leadId: candidate.id, state: 'PENDING', OR: [{ type: { in: ['WHATSAPP', 'PHONE'] } }, { effectKey: { startsWith: 'contact-return:' } }] },
+          select: { id: true }
         })) return false;
         const changed = await tx.lead.updateMany({
           where: snapshotWhere(candidate),

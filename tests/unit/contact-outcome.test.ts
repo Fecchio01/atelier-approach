@@ -6,7 +6,9 @@ const session = vi.hoisted(() => ({ id: 'contact-member' }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: async () => session }));
 import { POST as register } from '../../app/api/contacts/route';
 import { DELETE as undo } from '../../app/api/contacts/[id]/route';
+import { POST as markApproached } from '../../app/api/leads/route';
 import { getApproachEvents } from '../../lib/approach-events';
+import { processLeadLifecycle, type LifecycleDatabase } from '../../lib/process-lead-lifecycle';
 import { prisma, unscopedPrisma } from '../../lib/db';
 
 // Friday, 14 August 2026, 15:00 in São Paulo.
@@ -278,4 +280,115 @@ test('an answer can be undone for ten minutes and then stays', async () => {
   vi.setSystemTime(friday.valueOf() + 10 * 60_000);
   expect((await takeBack(requestId)).status).toBe(200);
   expect((await state(company.id)).stage).toBe('CONTACTED');
+});
+
+const pending = async (id: string) => {
+  const after = await state(id);
+  return [...after.followUps, ...after.crmTasks].filter((item) => item.state === 'PENDING').map((item) => item.dueDate.toISOString());
+};
+
+describe('the automatic cycle and a marked return', () => {
+  const runCycle = async (at: string) => {
+    vi.setSystemTime(new Date(at));
+    await processLeadLifecycle(prisma as unknown as LifecycleDatabase, new Date(at));
+  };
+
+  test('leaves the company where it is while the marked return is pending, even overdue', async () => {
+    const company = await lead();
+    await answer({ leadId: company.id }, 'CALL_LATER', { date: '2026-08-28' });
+    await runCycle('2026-08-20T12:00:00Z');
+    expect((await state(company.id)).stage).toBe('CONTACTED');
+    await runCycle('2026-09-05T12:00:00Z');
+    expect((await state(company.id)).stage).toBe('CONTACTED');
+    expect(await pending(company.id)).toEqual(['2026-08-28T12:00:00.000Z']);
+  });
+
+  test.each(['WHATSAPP', 'PHONE'])('does the same for a pending %s task', async (type) => {
+    const company = await lead({ stageEnteredAt: new Date('2026-08-01T12:00:00Z') });
+    await task(company.id, { type, dueDate: new Date('2026-09-30T12:00:00Z') });
+    await runCycle('2026-08-14T18:00:00Z');
+    expect((await state(company.id)).stage).toBe('CONTACTED');
+  });
+
+  test('still follows up a company with nothing marked', async () => {
+    const company = await lead({ stageEnteredAt: new Date('2026-08-01T12:00:00Z') });
+    await task(company.id, { type: 'OTHER' });
+    await runCycle('2026-08-14T18:00:00Z');
+    expect((await state(company.id)).stage).toBe('FOLLOW_UP');
+  });
+});
+
+describe('"Respondeu" with a date while in Follow-up', () => {
+  const inFollowUp = async (returnStage: 'CONTACTED' | 'PROPOSAL') => {
+    const company = await lead({ stage: 'FOLLOW_UP' });
+    await prisma.followUp.create({ data: { leadId: company.id, dueDate: friday, ownerId: 'contact-member', note: 'Retorno.', returnStage } });
+    return company;
+  };
+
+  test.each([['CONTACTED', 'IN_CONVERSATION'], ['PROPOSAL', 'PROPOSAL']] as const)('coming from %s goes to %s with one return on the chosen date', async (from, to) => {
+    const company = await inFollowUp(from);
+    await answer({ leadId: company.id }, 'REPLIED', { date: '2026-08-21' });
+
+    const after = await state(company.id);
+    expect(after.stage).toBe(to);
+    expect(await pending(company.id)).toEqual(['2026-08-21T12:00:00.000Z']);
+    // Finishing that return is finishing a task, which never moves the company back.
+    expect(after.followUps).toMatchObject([{ state: 'COMPLETED' }]);
+  });
+
+  test('an automatic return already waiting is the one that moves', async () => {
+    const company = await inFollowUp('CONTACTED');
+    const waiting = await task(company.id, { effectKey: `contact-return:${randomUUID()}` });
+    await answer({ leadId: company.id }, 'REPLIED', { date: '2026-08-21' });
+
+    expect((await state(company.id)).crmTasks).toMatchObject([{ id: waiting.id, state: 'PENDING' }]);
+    expect(await pending(company.id)).toEqual(['2026-08-21T12:00:00.000Z']);
+  });
+
+  test('never leaves two returns pending, and Desfazer puts everything back', async () => {
+    const company = await inFollowUp('CONTACTED');
+    await task(company.id, { effectKey: `contact-return:${randomUUID()}` });
+    const before = await state(company.id);
+    for (const [outcome, date] of [['NO_REPLY', undefined], ['CALL_LATER', '2026-08-25'], ['REPLIED', '2026-08-21']] as const) {
+      const { requestId } = await answer({ leadId: company.id }, outcome, { date });
+      expect(await pending(company.id)).toHaveLength(1);
+      await takeBack(requestId);
+      const after = await state(company.id);
+      const bare = (rows: Array<{ updatedAt: Date }>) => rows.map(({ updatedAt: _at, ...row }) => row);
+      expect({ ...after, version: 0, followUps: bare(after.followUps), crmTasks: bare(after.crmTasks) })
+        .toEqual({ ...before, version: 0, followUps: bare(before.followUps), crmTasks: bare(before.crmTasks) });
+    }
+  });
+});
+
+describe('a task someone set by hand for later', () => {
+  test('keeps its date, and the return is created beside it', async () => {
+    const company = await lead();
+    const later = await task(company.id, { dueDate: new Date('2026-10-01T12:00:00Z'), title: 'Visitar a loja' });
+    await answer({ leadId: company.id }, 'NO_REPLY');
+
+    expect((await state(company.id)).crmTasks).toMatchObject([
+      { id: later.id, state: 'PENDING', dueDate: new Date('2026-10-01T12:00:00Z') },
+      { state: 'PENDING', dueDate: new Date('2026-08-18T12:00:00Z') }
+    ]);
+  });
+
+  test('due by the end of today is the return that moves', async () => {
+    const company = await lead();
+    const today = await task(company.id, { dueDate: new Date('2026-08-15T02:00:00Z') });
+    await answer({ leadId: company.id }, 'NO_REPLY');
+
+    expect((await state(company.id)).crmTasks).toMatchObject([{ id: today.id, dueDate: new Date('2026-08-18T12:00:00Z') }]);
+  });
+});
+
+describe('"Marcar como abordada"', () => {
+  test('counts as the last interaction', async () => {
+    const osmId = `contact-${randomUUID()}`;
+    const response = await markApproached(new Request('http://localhost/api/leads', {
+      method: 'POST', body: JSON.stringify({ business: { osmId, name: 'Mercado' }, channel: 'WHATSAPP' })
+    }));
+    expect(response.status).toBe(201);
+    expect((await prisma.lead.findFirstOrThrow({ where: { osmId } })).lastMeaningfulInteractionAt).toEqual(friday);
+  });
 });

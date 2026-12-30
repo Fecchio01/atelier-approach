@@ -68,7 +68,8 @@ export async function POST(request: Request) {
           latitude: typeof business?.latitude === 'number' ? business.latitude : null,
           longitude: typeof business?.longitude === 'number' ? business.longitude : null,
           syncedAt: new Date(),
-          stage: 'CONTACTED'
+          stage: 'CONTACTED',
+          lastMeaningfulInteractionAt: new Date()
         }
       });
       await tx.activity.create({

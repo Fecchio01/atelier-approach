@@ -162,15 +162,17 @@ export async function registerContact(tx: Tx, actor: CrmActor, input: ContactInp
   const enrollment = await tx.cadenceEnrollment.findUnique({ where: { leadId } });
   const cadence = enrollment && (enrollment.status === CadenceStatus.ACTIVE || enrollment.status === CadenceStatus.WAITING_HUMAN) ? enrollment : null;
   const step = cadence?.activeTaskId ? await tx.crmTask.findFirst({ where: { id: cadence.activeTaskId, state: CrmTaskState.PENDING } }) : null;
+  const endOfToday = saoPauloTime(addDays(saoPauloDay(now), 1), 0);
+  // The return that is waiting: one the system scheduled, or a call or message due by today.
+  // What someone set by hand for a later day is left alone.
   const pendingReturn = await tx.crmTask.findFirst({
     where: { leadId, state: CrmTaskState.PENDING, OR: [
-      { type: { in: [CrmTaskType.WHATSAPP, CrmTaskType.PHONE] } },
+      { type: { in: [CrmTaskType.WHATSAPP, CrmTaskType.PHONE] }, dueDate: { lt: endOfToday } },
       { effectKey: { startsWith: 'contact-return:' } },
       { effectKey: { startsWith: 'cadence:' } }
     ] },
     orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }]
   });
-  const endOfToday = saoPauloTime(addDays(saoPauloDay(now), 1), 0);
   const stepDone = step !== null && (replied || step.dueDate < endOfToday);
 
   const tasks: Restore[] = [];
@@ -189,33 +191,40 @@ export async function registerContact(tx: Tx, actor: CrmActor, input: ContactInp
     followUpRestore = { id: after.id, after: after.updatedAt.toISOString(), before: pick(followUp!, followUpFields) };
   };
   const nextLabel = nextAt ? dateTimeLabel(nextAt) : '';
-  if (nextAt && followUp) {
-    await changeFollowUp({ dueDate: nextAt });
+  const completeReturn = async () => {
+    movedTaskId = pendingReturn!.id;
+    await changeTask(pendingReturn!, complete);
+    await write('CRM_TASK_COMPLETED', `Ação concluída: ${pendingReturn!.title}.`);
+  };
+  // An answer ends the follow-up even with a new date: finishing a follow-up sends the company
+  // back to the stage it came from, so what comes next is a task.
+  const movesFollowUp = Boolean(nextAt && followUp) && !(replied && lead.stage === 'FOLLOW_UP');
+  if (movesFollowUp) {
+    await changeFollowUp({ dueDate: nextAt! });
     await write('FOLLOW_UP_SCHEDULED', `Retorno marcado para ${nextLabel}.`);
-  } else if (nextAt && pendingReturn) {
-    movedTaskId = pendingReturn.id;
-    await changeTask(pendingReturn, { dueDate: nextAt });
-    await write('CRM_TASK_UPDATED', `Retorno marcado para ${nextLabel}.`);
-  } else if (nextAt) {
-    const created = await tx.crmTask.create({ data: {
-      leadId,
-      title: `${input.channel === Channel.PHONE || input.outcome === 'CALL_LATER' ? 'Ligar para' : 'Retornar para'} ${lead.name ?? 'empresa'}`.slice(0, 160),
-      type: input.channel === Channel.PHONE || input.outcome === 'CALL_LATER' ? CrmTaskType.PHONE : CrmTaskType.WHATSAPP,
-      dueDate: nextAt, assigneeId: actor.id, createdById: actor.id, updatedById: actor.id,
-      effectKey: `contact-return:${input.requestId}`
-    } });
-    createdTaskId = created.id;
-    await write('CRM_TASK_CREATED', `Retorno marcado para ${nextLabel}.`);
+    // One return only. The cadence step is settled below.
+    if (pendingReturn && pendingReturn.id !== step?.id) await completeReturn();
   } else {
     if (followUp) {
       await changeFollowUp({ state: FollowUpState.COMPLETED, completedAt: now, completedById: actor.id });
       await write('FOLLOW_UP_COMPLETED', 'Follow-up concluído.');
     }
-    const automatic = /^(contact-return|cadence):/.test(pendingReturn?.effectKey ?? '');
-    if (pendingReturn && (automatic || pendingReturn.dueDate < endOfToday)) {
+    if (nextAt && pendingReturn) {
       movedTaskId = pendingReturn.id;
-      await changeTask(pendingReturn, complete);
-      await write('CRM_TASK_COMPLETED', `Ação concluída: ${pendingReturn.title}.`);
+      await changeTask(pendingReturn, { dueDate: nextAt });
+      await write('CRM_TASK_UPDATED', `Retorno marcado para ${nextLabel}.`);
+    } else if (nextAt) {
+      const created = await tx.crmTask.create({ data: {
+        leadId,
+        title: `${input.channel === Channel.PHONE || input.outcome === 'CALL_LATER' ? 'Ligar para' : 'Retornar para'} ${lead.name ?? 'empresa'}`.slice(0, 160),
+        type: input.channel === Channel.PHONE || input.outcome === 'CALL_LATER' ? CrmTaskType.PHONE : CrmTaskType.WHATSAPP,
+        dueDate: nextAt, assigneeId: actor.id, createdById: actor.id, updatedById: actor.id,
+        effectKey: `contact-return:${input.requestId}`
+      } });
+      createdTaskId = created.id;
+      await write('CRM_TASK_CREATED', `Retorno marcado para ${nextLabel}.`);
+    } else if (pendingReturn) {
+      await completeReturn();
     }
   }
   // A cadence step this contact fulfilled cannot stay open beside the return.
@@ -236,7 +245,7 @@ export async function registerContact(tx: Tx, actor: CrmActor, input: ContactInp
   }
 
   // Coming back from a follow-up returns to where the company was.
-  const resumed = replied && !nextAt && lead.stage === 'FOLLOW_UP' ? followUp?.returnStage ?? 'IN_CONVERSATION' : lead.stage;
+  const resumed = replied && lead.stage === 'FOLLOW_UP' ? followUp?.returnStage ?? 'IN_CONVERSATION' : lead.stage;
   const stage = replied && beforeConversation.includes(resumed) ? 'IN_CONVERSATION' : resumed;
   const stageHistoryIds = [...target.stageHistoryIds];
   await write('CONTACT', [`${outcomeLabels[input.outcome]}.`, input.note?.trim()].filter(Boolean).join(' '), { channel: input.channel, effectKey: `contact:${input.requestId}` });
