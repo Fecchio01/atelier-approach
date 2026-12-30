@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DailyReport as PrismaDailyReport, Prisma } from '@prisma/client';
 
 import { prisma } from './db';
+import { table } from './db-schema';
 import { getLocalDayWindow } from './goal-periods';
 import { buildDailyReportSnapshot, type DailyReportSnapshot } from './reports';
 
@@ -65,7 +66,7 @@ export async function listRecentDailyReports(limit = 30): Promise<DailyReportArc
   return prisma.$queryRaw<DailyReportArchiveItem[]>`
     SELECT "id", "dayStart",
       COALESCE(("snapshot" #>> '{summary,approaches}')::integer, 0) AS "approaches"
-    FROM "DailyReport"
+    FROM ${table('DailyReport')}
     WHERE "organizationId" = ${organizationId}
     ORDER BY "dayStart" DESC
     LIMIT ${take}

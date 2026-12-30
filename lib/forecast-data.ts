@@ -1,4 +1,5 @@
 import { prisma } from './db';
+import { table } from './db-schema';
 import { buildForecast, type Forecast } from './forecast';
 import { currentOrganizationId } from './tenant';
 
@@ -18,13 +19,13 @@ export async function loadForecast(): Promise<Forecast> {
         SUM(version."saleValue" - version."mrr") AS "oneTime", SUM(version."mrr") AS "monthly"
       FROM (
         SELECT DISTINCT ON (proposal."leadId") proposal."id", proposal."currentVersion", lead."stage"::text AS "stage"
-        FROM "Proposal" proposal
-        JOIN "Lead" lead ON lead."id" = proposal."leadId"
+        FROM ${table('Proposal')} proposal
+        JOIN ${table('Lead')} lead ON lead."id" = proposal."leadId"
         WHERE lead."organizationId" = ${organizationId}
           AND lead."stage"::text NOT IN ('WON', 'DISCARDED') AND lead."discardedAt" IS NULL
         ORDER BY proposal."leadId", proposal."updatedAt" DESC, proposal."id"
       ) current
-      JOIN "ProposalVersion" version ON version."proposalId" = current."id" AND version."version" = current."currentVersion"
+      JOIN ${table('ProposalVersion')} version ON version."proposalId" = current."id" AND version."version" = current."currentVersion"
       WHERE version."status"::text NOT IN ('REJECTED', 'EXPIRED')
       GROUP BY current."stage"`,
     // Companies that already ended (won or discarded today), once per stage they went through.
@@ -33,8 +34,8 @@ export async function loadForecast(): Promise<Forecast> {
       FROM (
         SELECT DISTINCT lead."id", lead."stage"::text = 'WON' AS "won",
           CASE side."stage" WHEN 'NEW' THEN 'CONTACTED' WHEN 'INTEREST' THEN 'IN_CONVERSATION' ELSE side."stage" END AS "stage"
-        FROM "Lead" lead
-        JOIN "StageHistory" history ON history."leadId" = lead."id"
+        FROM ${table('Lead')} lead
+        JOIN ${table('StageHistory')} history ON history."leadId" = lead."id"
         CROSS JOIN LATERAL (VALUES (history."fromStage"::text), (history."toStage"::text)) AS side("stage")
         WHERE lead."organizationId" = ${organizationId} AND lead."stage"::text IN ('WON', 'DISCARDED') AND side."stage" IS NOT NULL
       ) passed
