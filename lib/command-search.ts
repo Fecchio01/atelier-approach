@@ -1,12 +1,15 @@
 import { normalizeWords } from './crm-search';
+import type { ExportKind } from './export-request';
 import { canManage } from './roles';
 
 export type Action = {
-  id: 'task' | 'proposal' | 'research' | 'darwin' | 'invite' | 'import' | 'signout';
+  id: 'task' | 'proposal' | 'research' | 'darwin' | 'invite' | 'import' | 'export-companies' | 'export-sales' | 'export-report' | 'signout';
   label: string;
   keywords: string;
   /** Actions that only open a screen. */
   href?: string;
+  /** Actions that download a spreadsheet, from whatever screen. */
+  spreadsheet?: ExportKind;
   managersOnly?: boolean;
 };
 
@@ -17,6 +20,9 @@ const actions: Action[] = [
   { id: 'darwin', label: 'Conversar com o Darwin', keywords: 'perguntar chat ajuda agente' },
   { id: 'invite', label: 'Convidar pessoa para a equipe', keywords: 'convite link vendedor gestor', href: '/equipe', managersOnly: true },
   { id: 'import', label: 'Importar resultados', keywords: 'pdf planilha metas relatórios', href: '/relatorios#importar', managersOnly: true },
+  { id: 'export-companies', label: 'Exportar empresas para planilha', keywords: 'baixar excel csv funil clientes', spreadsheet: 'companies' },
+  { id: 'export-sales', label: 'Exportar vendas para planilha', keywords: 'baixar excel csv financeiro faturamento', spreadsheet: 'sales' },
+  { id: 'export-report', label: 'Exportar relatório para planilha', keywords: 'baixar excel csv período resultados', spreadsheet: 'report' },
   { id: 'signout', label: 'Sair da conta', keywords: 'encerrar sessão logout' }
 ];
 

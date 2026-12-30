@@ -13,9 +13,8 @@ const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'curren
 const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'medium' });
 
 /** Won deals live here instead of taking a column of the funnel. */
-export function ActiveClients({ clients, expected = 0, onOpen }: { clients: CrmLead[]; expected?: number; onOpen: (id: string) => void }) {
+export function ActiveClients({ clients, expected = 0, onOpen, query, onQuery: setQuery }: { clients: CrmLead[]; expected?: number; onOpen: (id: string) => void; query: string; onQuery: (query: string) => void }) {
   const router = useRouter();
-  const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState('');
   // Clients the company said it has but has not filled in yet.
