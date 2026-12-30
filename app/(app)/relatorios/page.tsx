@@ -23,7 +23,8 @@ import { normalizeFunnelStage, stageLabels } from '@/lib/funnel';
 import { getTeamGoalProgress, getTeamGoalTargets } from '@/lib/metrics';
 import { prisma } from '@/lib/db';
 import { formatPercent } from '@/lib/dashboard-charts';
-import { getGoalPeriodWindow, selectGoalPeriod, type GoalPeriodWindow } from '@/lib/goal-periods';
+import type { GoalPeriodWindow } from '@/lib/goal-periods';
+import { conversionText, loadReportWindow, parsePeriodStart, reportGoalSelect } from '@/lib/report-window';
 import { buildRecommendations, buildReport } from '@/lib/reports';
 import { loadLosses } from '@/lib/loss-data';
 import { conversionAbove100, formatMoney } from '@/lib/goal-format';
@@ -33,13 +34,6 @@ export const dynamic = 'force-dynamic';
 type Period = 'week' | 'month';
 const teamOwnerId = '__team__';
 const percent = (value: number) => formatPercent(value * 100);
-const percentPrecise = (value: number) => `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value)}%`;
-
-function parsePeriodStart(value?: string) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? null : date;
-}
 
 function dateRangeLabel(window: GoalPeriodWindow) {
   const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -81,40 +75,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const period: Period = requestedPeriod === 'month' ? 'month' : 'week';
   const kind = period === 'week' ? 'WEEKLY' : 'MONTHLY';
   const start = parsePeriodStart(requestedStart);
-  const goalSelect = {
-    periodKind: true, periodStart: true, periodEnd: true,
-    approachesTarget: true, interestsTarget: true, meetingsTarget: true, proposalsSentTarget: true,
-    salesTarget: true, revenueTarget: true, mrrTarget: true,
-    followUpsCompletedTarget: true, conversionRateTarget: true, customGoals: true
-  } as const;
-  const [settings, activeGoal, requestedGoal] = await Promise.all([
-    prisma.teamGoalSettings.findUnique({ where: { id: 'team' } }),
-    prisma.goal.findFirst({
-      where: { ownerId: teamOwnerId, periodKind: kind, periodStart: { lte: now }, periodEnd: { gt: now } },
-      select: goalSelect,
-      orderBy: { periodStart: 'desc' }
-    }),
-    start
-      ? prisma.goal.findFirst({ where: { ownerId: teamOwnerId, periodKind: kind, periodStart: start }, select: goalSelect })
-      : Promise.resolve(null)
-  ]);
-
-  const monthlyStartDay = settings?.monthlyStartDay ?? 1;
-  const activeWindow: GoalPeriodWindow = activeGoal
-    ? { kind, start: activeGoal.periodStart, end: activeGoal.periodEnd }
-    : getGoalPeriodWindow(kind, now, monthlyStartDay);
-  const selectedGoal = selectGoalPeriod(start, requestedGoal, activeGoal);
-  const selectedWindow: GoalPeriodWindow = selectedGoal ? { kind, start: selectedGoal.periodStart, end: selectedGoal.periodEnd } : activeWindow;
+  const { requestedGoal, activeWindow, selectedGoal, selectedWindow } = await loadReportWindow(kind, start, now);
   const [report, previousGoal, nextGoal, profiles, dailyReport, losses] = await Promise.all([
     buildReport({ from: selectedWindow.start, to: selectedWindow.end }),
     prisma.goal.findFirst({
       where: { ownerId: teamOwnerId, periodKind: kind, periodStart: { lt: selectedWindow.start } },
-      select: goalSelect,
+      select: reportGoalSelect,
       orderBy: { periodStart: 'desc' }
     }),
     prisma.goal.findFirst({
       where: { ownerId: teamOwnerId, periodKind: kind, periodStart: { gt: selectedWindow.start, lte: activeWindow.start } },
-      select: goalSelect,
+      select: reportGoalSelect,
       orderBy: { periodStart: 'asc' }
     }),
     getMemberProfiles(),
@@ -131,7 +102,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   const hasRate = report.conversion.approaches > 0 || report.conversion.rateSource === 'reported';
   const rateValue = report.conversion.reportedRate ?? report.goalActuals.conversionRate;
-  const conversion = !hasRate ? '—' : report.conversion.reportedRate !== undefined ? percentPrecise(report.conversion.reportedRate) : formatPercent(report.goalActuals.conversionRate);
+  const conversion = conversionText(report) ?? '—';
   const conversionDetail = report.conversion.rateSource === 'reported' ? 'Informada no PDF de resultados'
     : !hasRate ? 'Sem abordagens no período'
       : rateValue > 100 ? `${plural(report.conversion.wins, 'ganho', 'ganhos')} para ${plural(report.conversion.approaches, 'abordagem', 'abordagens')}. ${conversionAbove100}`
@@ -140,7 +111,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const cycleHref = (periodStart: Date) => `/relatorios?period=${period}&start=${encodeURIComponent(periodStart.toISOString())}`;
 
   return <ReportsMotionSurface testId="reports-page-canvas" className="mx-auto max-w-5xl space-y-4 p-page pt-6 md:pt-10">
-    <PageHeading eyebrow="Relatórios comerciais" title="Relatórios" description="O que aconteceu no período, contado a partir do funil." action={<div className="flex flex-wrap items-center gap-2"><ReportPdfDownload href={pdfHref} /><ReportActions manages={manages} /></div>} />
+    <PageHeading eyebrow="Relatórios comerciais" title="Relatórios" description="O que aconteceu no período, contado a partir do funil." action={<div className="flex flex-wrap items-center gap-2"><ReportPdfDownload href={pdfHref} /><ReportActions manages={manages} period={period} start={requestedStart} /></div>} />
     <ReportPeriodNavigation activePeriod={viewingCurrent ? period : null} date={today} />
 
     <div>

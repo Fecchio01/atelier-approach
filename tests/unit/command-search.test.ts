@@ -21,7 +21,7 @@ describe('screens and actions found by typing', () => {
 
   test('a seller does not see what the server would refuse', () => {
     const labels = (role: string) => actionsFor(role).map(({ label }) => label);
-    expect(labels('SELLER')).toEqual(['Criar tarefa', 'Fazer proposta', 'Pesquisar empresas novas', 'Conversar com o Darwin', 'Sair da conta']);
+    expect(labels('SELLER')).toEqual(['Criar tarefa', 'Fazer proposta', 'Pesquisar empresas novas', 'Conversar com o Darwin', 'Exportar empresas para planilha', 'Exportar vendas para planilha', 'Exportar relatório para planilha', 'Sair da conta']);
     for (const role of ['OWNER', 'MANAGER']) expect(labels(role)).toEqual(expect.arrayContaining(['Convidar pessoa para a equipe', 'Importar resultados']));
   });
 });

@@ -2,9 +2,10 @@
 
 import { startTransition, useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowLeftIcon, ArrowsLeftRightIcon, BuildingOfficeIcon, CheckSquareIcon, FileArrowUpIcon, FileTextIcon, MagnifyingGlassIcon, PlusIcon, SignOutIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, ArrowsLeftRightIcon, BuildingOfficeIcon, CheckSquareIcon, FileArrowUpIcon, FileCsvIcon, FileTextIcon, MagnifyingGlassIcon, PlusIcon, SignOutIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react';
 
 import { actionsFor, isSearchShortcut, matchesCommand, type Action } from '@/lib/command-search';
+import { requestExport } from '@/lib/export-request';
 import { postAccountAction } from './account-actions';
 import { loadDeviceAccounts, type DeviceAccounts } from './account-switcher';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
@@ -26,6 +27,9 @@ const actionIcons: Record<Action['id'], Icon> = {
   darwin: DarwinAvatar as Icon,
   invite: UserPlusIcon,
   import: FileArrowUpIcon,
+  'export-companies': FileCsvIcon,
+  'export-sales': FileCsvIcon,
+  'export-report': FileCsvIcon,
   signout: SignOutIcon
 };
 
@@ -163,7 +167,8 @@ export function SearchPalette({ user, navigate, onSignOut }: {
     }
     if (action.id === 'darwin') return askDarwin();
     close();
-    if (action.id === 'signout') startTransition(() => { void onSignOut(); });
+    if (action.spreadsheet) requestExport(action.spreadsheet);
+    else if (action.id === 'signout') startTransition(() => { void onSignOut(); });
     else if (action.href) navigate(action.href, action.label);
   }
 
@@ -177,7 +182,8 @@ export function SearchPalette({ user, navigate, onSignOut }: {
       : step.purpose === 'proposal' ? openCompany(company, true) : void startTask(company)
   }));
   const actionOptions: Option[] = actionsFor(user.role)
-    .filter((action) => !text || matchesCommand(text, action))
+    // The spreadsheets wait to be asked for: the list that opens stays short.
+    .filter((action) => text ? matchesCommand(text, action) : !action.spreadsheet)
     .map((action) => ({ key: action.id, group: 'Ações', label: action.label, Icon: actionIcons[action.id], run: () => runAction(action) }));
   const accountOptions: Option[] = !device ? [] : [
     ...device.accounts.flatMap((account) => account.current || !account.ok ? [] : [{
