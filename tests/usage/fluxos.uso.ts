@@ -398,3 +398,77 @@ test('a gaveta do celular fecha com Esc e devolve o foco', async ({ page, isMobi
   await expect(drawer).toBeHidden();
   await expect(more).toBeFocused();
 });
+
+test('venda recusada pelo servidor mantém o que foi marcado e digitado', async ({ page, isMobile }) => {
+  const company = await ownCompany(`fluxos-venda-${isMobile ? 'cel' : 'pc'}`);
+  await db.serviceCatalogItem.create({ data: { organizationId: company.id, name: 'Lavagem', price: 100, billingType: 'ONE_TIME' } });
+  const listed = await company.lead('Frota com Serviço', 'QUALIFIED');
+  await company.lead('Frota sem Serviço', 'QUALIFIED');
+  await enter(page, company.email);
+  await open(page, '/crm');
+  let fails = true;
+  await page.route('**/api/leads/*', (route) => fails && route.request().method() === 'PATCH'
+    ? route.fulfill({ status: 503, json: { error: 'Falha temporária na venda.' } }) : route.continue());
+
+  let record = await openRecord(page, 'Frota com Serviço');
+  await record.getByRole('button', { name: 'Venda', exact: true }).click();
+  await record.getByRole('checkbox', { name: /^Lavagem/ }).check();
+  await record.getByLabel('Preço nesta venda: Lavagem').fill('90,50');
+  await record.getByRole('button', { name: 'Fechar negócio' }).click();
+  await expect(record.getByRole('alert')).toContainText('Falha temporária na venda.');
+  await expect(record.getByRole('checkbox', { name: /^Lavagem/ })).toBeChecked();
+  await expect(record.getByLabel('Preço nesta venda: Lavagem')).toHaveValue('90,50');
+  fails = false;
+  await record.getByRole('button', { name: 'Fechar negócio' }).click();
+  await expect(page.getByText(/agora está em Clientes ativos/)).toBeVisible();
+  expect(Number((await db.lead.findUniqueOrThrow({ where: { id: listed.id } })).saleValue)).toBe(90.5);
+
+  // Without a service of the catalog, the values are typed.
+  await open(page, '/crm');
+  record = await openRecord(page, 'Frota sem Serviço');
+  await record.getByRole('button', { name: 'Venda', exact: true }).click();
+  await record.getByRole('button', { name: 'Informar valores manualmente' }).click();
+  await record.getByLabel('Valor manual da venda').fill('1.500');
+  await record.getByLabel('Mensalidade (MRR) manual').fill('0');
+  await record.getByRole('button', { name: 'Fechar negócio' }).click();
+  await expect(page.getByText(/agora está em Clientes ativos/)).toBeVisible();
+  const sale = await db.saleEvent.findFirstOrThrow({ where: { lead: { organizationId: company.id, name: 'Frota sem Serviço' } } });
+  expect([Number(sale.saleValue), Number(sale.mrr)]).toEqual([1500, 0]);
+});
+
+test('ao voltar de outro aplicativo, o funil mostra o que mudou', async ({ page, isMobile }) => {
+  const company = await ownCompany(`fluxos-volta-${isMobile ? 'cel' : 'pc'}`);
+  await company.lead('Primeira Empresa', 'CONTACTED');
+  await enter(page, company.email);
+  await open(page, '/crm');
+  await expect(page.getByRole('button', { name: 'Abrir detalhes de Primeira Empresa', exact: true })).toBeVisible();
+  const visibility = (state: 'hidden' | 'visible') => page.evaluate((value) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await visibility('hidden');
+  await company.lead('Empresa que Chegou Depois', 'CONTACTED');
+  await visibility('visible');
+  await expect(page.getByRole('button', { name: 'Abrir detalhes de Empresa que Chegou Depois', exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+test('abordar um resultado não tira a pessoa do lugar na lista', async ({ page, isMobile }) => {
+  const company = await ownCompany(`fluxos-lugar-${isMobile ? 'cel' : 'pc'}`);
+  const found = Array.from({ length: 20 }, (_, index) => business(`lugar-${isMobile}-${index}`, `Oficina ${String(index).padStart(2, '0')}`));
+  await page.route('**/api/search?*', (route) => route.fulfill({ json: { businesses: found, searchId: 'lugar', hasMore: false } }));
+  await enter(page, company.email);
+  await open(page, '/pesquisa');
+  await search(page);
+  const chosen = card(page, 'Oficina 12');
+  await chosen.getByRole('button', { name: 'Marcar como abordada' }).click();
+  const save = chosen.getByRole('button', { name: 'Salvar abordagem' });
+  await save.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(300);
+  await save.click();
+  await expect(chosen.getByRole('button', { name: 'Abrir no funil' })).toBeVisible();
+  await expect(chosen.getByRole('button', { name: 'Marcar como abordada' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/pesquisa$/);
+  await expect(results(page)).toHaveCount(20);
+  await expect(chosen).toBeInViewport();
+});
