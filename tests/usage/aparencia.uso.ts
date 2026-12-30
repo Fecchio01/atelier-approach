@@ -399,15 +399,20 @@ test.describe('larguras e texto ampliado', () => {
       await useTheme(page, theme);
       const mode = theme === 'dark' ? 'preto' : 'claro';
       const enlarge = () => page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      // Each choice keeps its whole word, inside the screen.
+      const fits = (name: string) => expect.poll(() => page.getByRole('navigation', { name, exact: true }).locator('a, button')
+        .evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth || item.getBoundingClientRect().right > window.innerWidth).map((item) => item.textContent))).toEqual([]);
       for (const [name, path] of screens) {
         await open(page, path);
         await enlarge();
+        if (name === 'painel') await fits('Período do dashboard');
         await capture(`texto200-${mode}/${name}`, { strict: true });
       }
       await open(page, '/crm');
       const lead = leadName('aurora', 3);
       await tapUntil(page.getByRole('button', { name: `Abrir detalhes de ${lead}`, exact: true }), dialog(page, lead));
       await enlarge();
+      await fits('Contato');
       await capture(`texto200-${mode}/ficha`, { strict: true });
     });
   }
