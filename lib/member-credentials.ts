@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
+import { clearAttempts, takeAttempt } from './attempt-limit';
 import { credentialStamp } from './credential-stamp';
 import { prisma, unscopedPrisma } from './db';
 import { authenticateInternalUser } from './internal-auth';
@@ -42,6 +43,16 @@ export async function changeMemberPassword(member: { id: string; email: string }
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction((tx) => storePassword(tx, member, passwordHash));
   return true;
+}
+
+const CHANGE = { scope: 'password-change', max: 5, windowMs: 15 * 60_000 };
+
+/** Changing it while signed in: guessing the current one is limited like signing in. */
+export async function changeOwnPassword(member: { id: string; email: string }, currentPassword: string, newPassword: string) {
+  if (!await takeAttempt(CHANGE, member.id)) return 'blocked' as const;
+  if (!await changeMemberPassword(member, currentPassword, newPassword)) return 'current' as const;
+  await clearAttempts(CHANGE, member.id);
+  return 'ok' as const;
 }
 
 /**

@@ -1,10 +1,17 @@
 import Link from 'next/link';
+import { CredentialsSignin } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
+import { after } from 'next/server';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
 
-import { getCurrentUser, signOut } from '@/lib/auth';
-import { changeMemberPassword } from '@/lib/member-credentials';
+import { clearAttempts } from '@/lib/attempt-limit';
+import { getCurrentUser } from '@/lib/auth';
+import { LOGIN_ACCOUNT } from '@/lib/login';
+import { changeOwnPassword } from '@/lib/member-credentials';
+import { notifyPasswordChanged } from '@/lib/password-reset';
+import { sessionToken } from '@/lib/saved-accounts';
+import { enterAccount } from '@/lib/sign-in';
 import { ProfileForm } from '@/components/profile-form';
 import { FollowUpSettings, ServiceCatalogSettings } from '@/components/commercial-settings-form';
 import { CommercialParts } from '@/components/commercial-parts';
@@ -38,18 +45,29 @@ async function changePassword(formData: FormData) {
   if (newPassword.length < 8 || newPassword.length > 128) redirect('/configuracoes?password=length');
   if (newPassword !== confirmPassword) redirect('/configuracoes?password=confirm');
   if (newPassword === currentPassword) redirect('/configuracoes?password=same');
-  if (!await changeMemberPassword({ id: user.id, email: user.email }, currentPassword, newPassword)) {
-    redirect('/configuracoes?password=current');
-  }
+  const email = user.email.trim().toLowerCase();
+  const keep = (await sessionToken())?.keep !== false;
+  const result = await changeOwnPassword({ id: user.id, email }, currentPassword, newPassword);
+  if (result !== 'ok') redirect(`/configuracoes?password=${result}`);
+  after(() => notifyPasswordChanged(email));
 
-  await signOut({ redirectTo: '/login?password=updated' });
+  // Every session ended with the old password: this device signs in again and stays.
+  await clearAttempts(LOGIN_ACCOUNT, email);
+  try {
+    await enterAccount(email, newPassword, keep);
+  } catch (error) {
+    if (error instanceof CredentialsSignin) redirect('/login?password=updated');
+    throw error;
+  }
+  redirect('/configuracoes?password=updated');
 }
 
 const passwordErrors: Record<string, string> = {
   length: 'A nova senha precisa ter de 8 a 128 caracteres.',
   confirm: 'A confirmação não corresponde à nova senha.',
   same: 'Escolha uma senha diferente da atual.',
-  current: 'A senha atual não confere.'
+  current: 'A senha atual não confere.',
+  blocked: 'Muitas tentativas com a senha atual. Aguarde 15 minutos e tente de novo.'
 };
 
 const onlyManagers = 'Só o dono ou um gestor muda esta parte.';
@@ -91,11 +109,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <SettingsTabs
       initialTab={initialTab}
       accountPanel={<div className="space-y-section"><ProfileForm name={user.name ?? ''} avatarUrl={user.image ?? ''} email={user.email ?? ''} /><AppearanceSettings initial={theme} /></div>}
-      securityPanel={<PasswordSettingsPanel initiallyExpanded={Boolean(params.password && passwordErrors[params.password])} error={params.password ? passwordErrors[params.password] : undefined}>
+      securityPanel={<PasswordSettingsPanel initiallyExpanded={Boolean(params.password && passwordErrors[params.password])} error={params.password ? passwordErrors[params.password] : undefined}
+        notice={params.password === 'updated' ? 'Senha atualizada. Os outros aparelhos foram desconectados.' : undefined}>
         <form action={changePassword} className="grid gap-4">
           <Field label="Senha atual" name="currentPassword" type="password" autoComplete="current-password" required />
           <Field label="Nova senha" name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
-          <Field label="Confirmar nova senha" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required hint="Após salvar, você entrará novamente com a nova senha." />
+          <Field label="Confirmar nova senha" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required hint="Ao salvar, os outros aparelhos saem. Este continua conectado." />
           <Button type="submit" variant="primary" className="w-full sm:w-fit">Atualizar senha</Button>
         </form>
       </PasswordSettingsPanel>}

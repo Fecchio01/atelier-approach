@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 vi.mock('next-auth', () => ({ CredentialsSignin: class extends Error {} }));
 vi.mock('@/lib/auth', () => ({ signIn: vi.fn() }));
@@ -8,13 +8,18 @@ const device = vi.hoisted(() => ({ accounts: [] as object[], current: '' }));
 vi.mock('@/lib/device-accounts', () => ({ deviceAccounts: async () => device.accounts, pageAccount: async () => device.current }));
 vi.mock('@/lib/db', () => ({ prisma: { organization: { findUnique: vi.fn(async ({ where }: { where: { inviteToken: string } }) => where.inviteToken === 'vale' ? { name: 'Aurora Climatização' } : null) } } }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+const nav = vi.hoisted(() => ({ redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }) }));
+vi.mock('next/navigation', () => nav);
+vi.mock('next/server', () => ({ after: vi.fn() }));
+vi.mock('@/lib/password-reset', () => ({ allowResetRequest: vi.fn(async () => true), sendResetLink: vi.fn(), isResetCodeValid: vi.fn(), resetPassword: vi.fn() }));
 vi.mock('next/link', async () => {
   const { createElement } = await import('react');
   return { default: ({ href, children, prefetch: _prefetch, ...props }: React.PropsWithChildren<{ href: string; prefetch?: boolean }>) => createElement('a', { href, ...props }, children) };
 });
 
 import LoginPage from '../../app/login/page';
+import ForgotPasswordPage from '../../app/esqueci-a-senha/page';
+import ResetPasswordPage from '../../app/redefinir-senha/page';
 import SignupPage from '../../app/cadastro/page';
 import InvitePage from '../../app/convite/[token]/page';
 
@@ -30,6 +35,48 @@ function expectEntryScreen(markup: string) {
   expect(markup).not.toMatch(/atelier-(green|surface|line|black)|text-white|bg-black|#[0-9a-f]{6}/i);
   expect(markup).not.toMatch(/text-(xs|\[1[0-2]px\])/);
 }
+
+const withEmail = () => {
+  vi.stubEnv('RESEND_API_KEY', 'chave-de-teste');
+  vi.stubEnv('EMAIL_FROM', 'nao-responda@atelier.test');
+  vi.stubEnv('APP_URL', 'https://app.atelier.test');
+};
+const forgot = async (params: Record<string, string> = {}) => renderToStaticMarkup(await ForgotPasswordPage({ searchParams: Promise.resolve(params) }));
+afterEach(() => { vi.unstubAllEnvs(); });
+
+describe('password recovery screens', () => {
+  test('hidden and refused without e-mail settings', async () => {
+    for (const name of ['RESEND_API_KEY', 'EMAIL_FROM', 'APP_URL']) {
+      withEmail();
+      vi.stubEnv(name, '');
+      expect(await login(), name).not.toContain('Esqueci');
+      await expect(forgot(), name).rejects.toThrow('redirect:/login');
+      expect(() => ResetPasswordPage(), name).toThrow('redirect:/login');
+    }
+  });
+
+  test('the sign-in screen offers it, keeping the way of adding an account', async () => {
+    withEmail();
+    expect(await login()).toContain('href="/esqueci-a-senha"');
+    device.accounts = [{ id: 'a', current: true, ok: true, name: 'Pessoa', company: 'Empresa', color: '#000000', onColor: '#ffffff', logo: null }];
+    expect(await login({ adicionar: '1' })).toContain('href="/esqueci-a-senha?adicionar=1"');
+    device.accounts = [];
+    expect(await forgot({ adicionar: '1' })).toContain('href="/login?adicionar=1"');
+  });
+
+  test('asks for the e-mail, then answers without saying whether it exists', async () => {
+    withEmail();
+    const form = await forgot();
+    expectEntryScreen(form);
+    expect(form).toContain('name="email"');
+    expect(await forgot({ enviado: '1' })).toContain('Se houver uma conta com esse e-mail');
+  });
+
+  test('the page of the link follows the same design', () => {
+    withEmail();
+    expectEntryScreen(renderToStaticMarkup(ResetPasswordPage()));
+  });
+});
 
 describe('entry screens', () => {
   test('sign in: fields, the way to create a company and no recovery link yet', async () => {

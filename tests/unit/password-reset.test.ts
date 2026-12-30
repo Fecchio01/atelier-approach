@@ -17,7 +17,7 @@ import { getCurrentUser } from '../../lib/auth';
 import { prisma } from '../../lib/db';
 import { emailSettings } from '../../lib/email';
 import { signInMember } from '../../lib/login';
-import { authenticateMember, changeMemberPassword } from '../../lib/member-credentials';
+import { authenticateMember, changeMemberPassword, changeOwnPassword } from '../../lib/member-credentials';
 import { hashPassword } from '../../lib/password';
 import { allowResetRequest, isResetCodeValid, resetPassword, sendResetLink } from '../../lib/password-reset';
 import { rememberCurrentSession, savedAccounts } from '../../lib/saved-accounts';
@@ -224,6 +224,14 @@ describe('remembering the open session', () => {
 });
 
 describe('changing the password while signed in', () => {
+  test('limits guesses of the current password', async () => {
+    const member = { id: 'pr-pessoa', email };
+    const answers = [];
+    for (let i = 0; i < 6; i += 1) answers.push(await changeOwnPassword(member, 'errada', 'senha-nova-1'));
+    expect(answers).toEqual(['current', 'current', 'current', 'current', 'current', 'blocked']);
+    await expect(changeOwnPassword(member, 'senha-antiga', 'senha-nova-1')).resolves.toBe('blocked');
+  }, 30_000);
+
   test('ends a recovery link asked for before', async () => {
     await sendResetLink(email);
     const code = lastCode();
