@@ -74,6 +74,7 @@ vi.mock('../../lib/research/runtime', () => ({
 
 import { runAutonomousProspecting } from '../../lib/agents/autonomous-prospecting-cron';
 import { resumeIncompleteDailyCampaign } from '../../lib/agents/resume-incomplete-daily-campaign';
+import { routineTargets } from '../../lib/research/daily-plan';
 
 const places = (prefix: string, count: number): ExternalBusiness[] => Array.from({ length: count }, (_, index) => ({
   osmId: `fsq/${prefix}${index}`, name: `Barbearia ${prefix}${index}`, phone: '(11) 98888-0000', website: null, instagram: null, whatsapp: null,
@@ -266,4 +267,112 @@ test('with the routine off, only the searches asked for in the chat are resumed'
   expect(await resumeIncompleteDailyCampaign()).toMatchObject({ resumed: false });
   campaign().idempotencyKey = 'autonomous:2026-12-29:plan-1-0';
   expect(await resumeIncompleteDailyCampaign()).toMatchObject({ resumed: true });
+});
+
+describe('a city that fails is skipped, not the whole source', () => {
+  const down = (city: string) => mocks.bounds.mockImplementation(async (_region: string, name: string) => ({ south: -24, north: -23, west: -47, east: -46, name, city }));
+  const failing = (...names: string[]) => {
+    down('');
+    mocks.fsq.mockImplementation(async ({ bounds }: { bounds: { name: string } }) => {
+      asked.push(bounds.name);
+      if (names.includes(bounds.name)) throw new Error('503');
+      return places(bounds.name, 2);
+    });
+  };
+  const asked: string[] = [];
+  const city = () => routineTargets('2026-12-29', ['barbearia'], 10)[0].city;
+  beforeEach(() => { asked.length = 0; });
+
+  test('after three attempts the next city goes on, and Google is not needed', async () => {
+    failing(city());
+    await cronAt('09:00');
+    expect(asked.filter((name) => name === city())).toHaveLength(3);
+    expect(mocks.saved).toHaveLength(10);
+    expect(mocks.apifyStart).not.toHaveBeenCalled();
+    expect(campaign().checkpoint.fsqUnavailable).toBeUndefined();
+  });
+
+  test('three different cities failing in a row make the source unavailable, and only then Google is asked', async () => {
+    down('');
+    mocks.fsq.mockImplementation(async ({ bounds }: { bounds: { name: string } }) => {
+      expect(mocks.apifyStart).not.toHaveBeenCalled();
+      asked.push(bounds.name);
+      throw new Error('401');
+    });
+    await cronAt('09:00');
+    expect(asked).toHaveLength(9);
+    expect(new Set(asked).size).toBe(3);
+    expect(campaign().checkpoint.fsqUnavailable).toBe(true);
+    expect(mocks.apifyStart).toHaveBeenCalledTimes(1);
+  });
+
+  test('in the next round the city that failed comes after the others', async () => {
+    mocks.plan.mockResolvedValue({ areas: [{ depth: 6 }], release: 'r', areaPlanTruncated: false });
+    mocks.apifyEnabled.current = false;
+    down('');
+    mocks.fsq.mockImplementation(async ({ bounds }: { bounds: { name: string } }) => { asked.push(bounds.name); if (bounds.name === city()) throw new Error('503'); return []; });
+    await cronAt('09:00');
+    asked.length = 0;
+    await cronAt('10:00');
+    expect(asked[0]).not.toBe(city());
+    for (const hour of ['11', '12', '13', '14', '15']) await cronAt(`${hour}:00`);
+    expect(asked).toContain(city());
+    // Only after the 19 cities the first round had not reached.
+    expect(asked.indexOf(city())).toBe(19);
+  });
+});
+
+describe('a routine with several niches is never left in part', () => {
+  beforeEach(() => { mocks.settings!.prospectingNiches = ['3x barbearia', '3x academia']; mocks.run.current = false; });
+
+  test('every niche is saved before any city is located', async () => {
+    const saved: number[] = [];
+    mocks.plan.mockImplementation(async () => { saved.push(mocks.campaigns.length); return { areas: [{ depth: 6 }], release: 'r', areaPlanTruncated: false }; });
+    await cronAt('09:00');
+    expect(saved).toEqual([2, 2]);
+    expect(mocks.started).toEqual(['c1', 'c2']);
+    expect(mocks.campaigns.map((row) => row.checkpoint)).toEqual([{ areas: [{ depth: 6 }] }, { areas: [{ depth: 6 }] }]);
+  });
+
+  test('the next hour creates the niches still missing without repeating the others', async () => {
+    await cronAt('09:00');
+    mocks.campaigns.pop();
+    await cronAt('10:00');
+    await cronAt('11:00');
+    expect(mocks.campaigns.map((row) => row.niche)).toEqual(['barbearia', 'academia']);
+  });
+
+  test('a niche added after the day started waits for the next day', async () => {
+    await cronAt('09:00');
+    mocks.settings!.prospectingNiches = ['3x barbearia', '3x academia', '3x pet shop'];
+    await cronAt('10:00');
+    expect(mocks.campaigns).toHaveLength(2);
+  });
+});
+
+describe('a chat request is taken up again before the routine hour', () => {
+  test.each([['on', true], ['off', false]])('with the routine %s', async (_name, enabled) => {
+    mocks.fsq.mockRejectedValue(new Error('503'));
+    mocks.plan.mockResolvedValue({ areas: [{ depth: 6 }], release: 'r', areaPlanTruncated: false });
+    await cronAt('09:00');
+    campaign().idempotencyKey = 'autonomous:2026-12-29:plan-1-0';
+    mocks.settings!.prospectingTime = '18:00';
+    mocks.settings!.prospectingEnabled = enabled;
+    mocks.fsq.mockReset().mockResolvedValue(places('a', 30));
+    await cronAt('10:00');
+    expect(mocks.saved).toHaveLength(10);
+    expect(mocks.campaigns).toHaveLength(1);
+  });
+});
+
+test('a research left running from the day before is closed, keeping what it found', async () => {
+  mocks.run.current = false;
+  vi.setSystemTime(new Date('2026-12-28T23:00:00-03:00'));
+  await runAutonomousProspecting(new Request('http://localhost/cron', { headers: { authorization: 'Bearer test-secret' } }));
+  mocks.saved.push({ ...places('a', 1)[0], campaignId: campaign().id });
+  mocks.settings!.paused = true;
+  await cronAt('09:00');
+  expect(campaign()).toMatchObject({ status: 'FAILED', candidateCount: 1 });
+  expect(campaign().error).toMatch(/dia terminou/);
+  expect(mocks.cancelled).toEqual(['run-1']);
 });

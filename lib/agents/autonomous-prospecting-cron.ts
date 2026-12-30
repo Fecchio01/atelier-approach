@@ -7,7 +7,7 @@ import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, getSaoPauloD
 import { dailyKeyPrefix, isRoutineKey, routineKey, routineTargets } from '@/lib/research/daily-plan';
 import { parsePreferences, type ContactRequirement, type PreferredCity } from '@/lib/research/preferences';
 import { planCampaignAreas } from '@/lib/research/campaign-plan';
-import { isStalled, MAX_STALL_RESTARTS, reopenedCheckpoint, resumeRefusal } from '@/lib/research/campaign-recovery';
+import { isStalled, MAX_STALL_RESTARTS, readRecovery, reopenedCheckpoint, resumeRefusal } from '@/lib/research/campaign-recovery';
 import { countVisibleCampaignCandidates } from '@/lib/research/candidates';
 import { cancelProspectingRun, startProspectingCampaign } from '@/lib/research/runtime';
 
@@ -19,6 +19,7 @@ const MAX_DISPATCH_RETRIES = 3;
 // Within the 60 seconds of the hourly job. A company cut off here is picked up the next hour.
 const COMPANY_TIMEOUT_MS = 25_000;
 const COMPANIES_AT_ONCE = 5;
+const SOURCE_NOT_READY = 'A fonte de empresas não respondeu. O Darwin tentará de novo na próxima hora.';
 
 function getSaoPauloHour(now = new Date()) {
   return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(now));
@@ -48,6 +49,8 @@ export async function runAutonomousProspecting(request: Request, expectedHour?: 
 
 async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
   try {
+    const dateKey = getSaoPauloDateKey();
+    await closeUnfinishedDays(dateKey);
     const settings = await prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } });
     if (settings?.paused) return Response.json({ skipped: true, reason: 'automation_paused' });
     // Turning the routine off does not drop the searches asked for in the chat.
@@ -58,22 +61,26 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
     if (expectedHour !== undefined) {
       currentHour = getSaoPauloHour();
       configuredTime = settings?.prospectingTime ?? '09:00';
-      const configuredHour = Number(configuredTime.slice(0, 2));
-      if (expectedHour < configuredHour) return Response.json({ skipped: true, reason: 'before_configured_time' });
     }
+    const configuredHour = Number((configuredTime ?? '09:00').slice(0, 2));
+    const beforeTime = expectedHour !== undefined && expectedHour < configuredHour;
 
-    const dateKey = getSaoPauloDateKey();
     const stored = await prisma.researchCampaign.findMany({
       where: { ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID, idempotencyKey: { startsWith: dailyKeyPrefix(dateKey) } },
       orderBy: { createdAt: 'asc' }
     });
-    const existing = routineOff ? stored.filter((campaign) => !isRoutineKey(campaign.idempotencyKey)) : stored;
+    const existing = routineOff || beforeTime ? stored.filter((campaign) => !isRoutineKey(campaign.idempotencyKey)) : stored;
     if (routineOff && !existing.length) return Response.json({ skipped: true, reason: 'research_disabled' });
-    const configuredHour = Number((configuredTime ?? '09:00').slice(0, 2));
-    let campaigns = existing;
-    if (expectedHour !== undefined && currentHour !== expectedHour) {
+    // Creating them is immediate, so all of the day's niches are saved before any slow step.
+    const missing = routineOff || beforeTime ? [] : await createMissingNiches(dateKey, existing);
+    let campaigns = [...missing, ...existing];
+    if (beforeTime) {
+      // What was asked for in the chat does not wait for the routine's hour to be taken up again.
+      campaigns = existing.filter(wasStarted);
+      if (!campaigns.length) return Response.json({ skipped: true, reason: 'before_configured_time' });
+    } else if (expectedHour !== undefined && currentHour !== expectedHour) {
       const retryWindowOpen = currentHour !== null && currentHour >= configuredHour;
-      campaigns = retryWindowOpen ? existing.filter(({ status }) => ['FAILED', 'RUNNING', 'COMPLETED'].includes(status)) : [];
+      campaigns = retryWindowOpen ? campaigns.filter(({ status, idempotencyKey }) => ['FAILED', 'RUNNING', 'COMPLETED'].includes(status) || isRoutineKey(idempotencyKey)) : [];
       if (!campaigns.length) return Response.json({ skipped: true, reason: 'outside_scheduled_hour' });
     } else {
       const hasRoutine = existing.some((campaign) => isRoutineKey(campaign.idempotencyKey));
@@ -87,8 +94,9 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
         if (!changedTooLate) {
           const preferences = parsePreferences(settings?.darwinPreferences);
           const targets = routineTargets(dateKey, settings?.prospectingNiches ?? [], settings?.prospectingDailyLimit ?? 10, preferences.cities);
+          const day: RoutineDay = { targets, require: preferences.require, cities: preferences.cities };
           const routine = [];
-          for (const [index, target] of targets.entries()) routine.push(await createRoutineCampaign(dateKey, index, target, preferences.require, preferences.cities));
+          for (const index of targets.keys()) routine.push(await createRoutineCampaign(dateKey, index, day));
           campaigns = [...routine, ...existing];
         }
       }
@@ -112,13 +120,26 @@ async function runCompanyProspecting(expectedHour?: number): Promise<Response> {
   }
 }
 
-async function createRoutineCampaign(dateKey: string, index: number, target: ReturnType<typeof routineTargets>[number], require: ContactRequirement[], cities: PreferredCity[]) {
-  const idempotencyKey = routineKey(dateKey, index);
-  const plan = await planCampaignAreas({ niche: target.niche, region: target.region, city: target.city, maxAreas: INITIAL_AREAS }).catch((error) => {
-    console.error('[cron/autonomous-prospecting] No source is ready for this niche', { niche: target.niche, error });
-    return null;
-  });
+/** What the routine set out to search on a day, kept with each of its campaigns. */
+type RoutineDay = { targets: ReturnType<typeof routineTargets>; require: ContactRequirement[]; cities: PreferredCity[] };
 
+function wasStarted({ status, checkpoint }: ResearchCampaign) {
+  return ['FAILED', 'RUNNING', 'COMPLETED'].includes(status) || (status === 'QUEUED' && Object.keys(readRecovery(checkpoint)).length > 0);
+}
+
+/** A run cut off while saving the day's niches leaves some out; settings changed since do not count. */
+async function createMissingNiches(dateKey: string, existing: ResearchCampaign[]) {
+  const day = existing.map((campaign) => isRoutineKey(campaign.idempotencyKey) ? toCheckpointRecord(campaign.criteria).routineDay : null).find(Boolean) as RoutineDay | undefined;
+  const created: ResearchCampaign[] = [];
+  for (const index of day?.targets.keys() ?? []) {
+    if (!existing.some((campaign) => campaign.idempotencyKey === routineKey(dateKey, index))) created.push(await createRoutineCampaign(dateKey, index, day!));
+  }
+  return created;
+}
+
+async function createRoutineCampaign(dateKey: string, index: number, day: RoutineDay) {
+  const idempotencyKey = routineKey(dateKey, index);
+  const target = day.targets[index];
   try {
     return await prisma.researchCampaign.create({
       data: {
@@ -131,12 +152,9 @@ async function createRoutineCampaign(dateKey: string, index: number, target: Ret
         city: target.city,
         maxCandidates: target.count,
         maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
-        criteria: { automatic: true, phoneOnly: false, digitalPresence: false, require, lockCity: target.lockCity, pinnedCity: false,
-          otherCities: cities.filter(({ city, state }) => `${city}, ${state}` !== target.region) },
-        checkpoint: plan ? { areas: plan.areas } : { areas: [], planPending: true },
-        release: plan?.release ?? null,
-        // Saved anyway: the screen shows what happened and the next hour tries again.
-        ...(plan ? {} : { status: 'FAILED' as const, error: 'A fonte de empresas não respondeu. O Darwin tentará de novo na próxima hora.' })
+        criteria: { automatic: true, phoneOnly: false, digitalPresence: false, require: day.require, lockCity: target.lockCity, pinnedCity: false,
+          otherCities: day.cities.filter(({ city, state }) => `${city}, ${state}` !== target.region), routineDay: day },
+        checkpoint: { areas: [], planPending: true }
       }
     });
   } catch (error) {
@@ -144,6 +162,34 @@ async function createRoutineCampaign(dateKey: string, index: number, target: Ret
     const current = await prisma.researchCampaign.findUnique({ where: { organizationId_idempotencyKey: { organizationId: await currentOrganizationId(), idempotencyKey } } });
     if (!current) throw error;
     return current;
+  }
+}
+
+/** A search left running on a day that is over is never taken up again, so it is closed. */
+async function closeUnfinishedDays(dateKey: string) {
+  const today = dailyKeyPrefix(dateKey);
+  const running = await prisma.researchCampaign.findMany({
+    where: { ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID, status: 'RUNNING', idempotencyKey: { startsWith: dailyKeyPrefix('') } }
+  });
+  for (const campaign of running) {
+    if (campaign.status !== 'RUNNING' || campaign.idempotencyKey.slice(0, today.length) >= today || !isStalled(campaign)) continue;
+    const candidateCount = await countVisibleCampaignCandidates(prisma, campaign.id);
+    const full = candidateCount >= campaign.maxCandidates;
+    const closed = await prisma.researchCampaign.updateMany({
+      where: { id: campaign.id, status: 'RUNNING', checkpointVersion: campaign.checkpointVersion },
+      data: {
+        status: full ? 'COMPLETED' : 'FAILED',
+        error: full ? null : 'O dia terminou antes de a pesquisa acabar, porque ela parou de avançar. O que já foi encontrado continua na lista.',
+        candidateCount,
+        dispatchLeaseUntil: null,
+        checkpointVersion: { increment: 1 }
+      }
+    });
+    if (closed.count && campaign.workflowRunId) {
+      await cancelProspectingRun(campaign.workflowRunId).catch((error) => {
+        console.error('[cron/autonomous-prospecting] Could not cancel the stopped run', { campaignId: campaign.id, error });
+      });
+    }
   }
 }
 
@@ -266,6 +312,25 @@ export async function advanceDailyCampaign(initial: ResearchCampaign): Promise<R
         data: { status: 'QUEUED', dispatchLeaseUntil: null, dispatchAttemptedAt: null }
       });
       if (!recovered.count) return Response.json({ campaignId: campaign.id, status: 'RUNNING', reused: true });
+      campaign = await prisma.researchCampaign.findUnique({ where: { id: campaign.id } });
+      if (!campaign) return Response.json({ error: 'Não foi possível recuperar a pesquisa diária.' }, { status: 500 });
+    }
+
+    if (campaign.status === 'QUEUED' && toCheckpointRecord(campaign.checkpoint).planPending === true) {
+      const { planPending, ...checkpoint } = toCheckpointRecord(campaign.checkpoint);
+      const plan = await planCampaignAreas({ niche: campaign.niche, region: campaign.region, city: campaign.city ?? undefined, maxAreas: INITIAL_AREAS }).catch((error) => {
+        console.error('[cron/autonomous-prospecting] No source is ready for this niche', { campaignId: campaign!.id, error });
+        return null;
+      });
+      const planned = await prisma.researchCampaign.updateMany({
+        where: { id: campaign.id, status: 'QUEUED', checkpointVersion: campaign.checkpointVersion },
+        // Saved anyway: the screen shows what happened and the next hour tries again.
+        data: plan
+          ? { checkpoint: { ...checkpoint, areas: plan.areas } as Prisma.InputJsonObject, release: plan.release, checkpointVersion: { increment: 1 } }
+          : { status: 'FAILED', error: SOURCE_NOT_READY, checkpointVersion: { increment: 1 } }
+      });
+      if (!planned.count) return Response.json({ campaignId: campaign.id, status: campaign.status, reused: true });
+      if (!plan) return Response.json({ campaignId: campaign.id, status: 'FAILED', reused: false });
       campaign = await prisma.researchCampaign.findUnique({ where: { id: campaign.id } });
       if (!campaign) return Response.json({ error: 'Não foi possível recuperar a pesquisa diária.' }, { status: 500 });
     }
