@@ -15,7 +15,7 @@ test('offers a confirmed return-to-research action that deletes the CRM record',
 test('keeps the company detail card vertically scrollable on mobile', () => {
   const source = readFileSync(resolve(process.cwd(), 'components/lead-detail-modal.tsx'), 'utf8');
 
-  expect(source).toContain('data-testid="lead-modal-scroll" className="atelier-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain');
+  expect(source).toContain('data-testid="lead-modal-scroll" className="thin-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain');
   expect(source).toContain("WebkitOverflowScrolling: 'touch'");
 });
 

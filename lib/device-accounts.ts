@@ -1,4 +1,5 @@
 import { auth, getCurrentUser } from './auth';
+import { inkOn } from './brand-colors';
 import { getCompanyBrand, type LogoTone } from './company-brand';
 import { openSavedAccount, savedAccounts, type SavedAccount } from './saved-accounts';
 import { runAsOrganization } from './tenant';
@@ -13,16 +14,12 @@ export async function pageAccount() {
   return (await auth())?.user?.id ?? '';
 }
 
-const luminance = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
-  .map((value) => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
-  .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-
 /** Each account is read inside its own company, never in that of whoever is asking. */
 async function describe(id: string, name: string, organizationId: string, current: boolean): Promise<DeviceAccount> {
   const brand = await runAsOrganization(organizationId, () => getCompanyBrand());
   return {
     id, current, ok: true, name, company: brand.companyName, color: brand.primary,
-    onColor: (luminance(brand.primary) + 0.05) / 0.05 >= 1.05 / (luminance(brand.primary) + 0.05) ? '#000000' : '#ffffff',
+    onColor: inkOn(brand.primary),
     logo: brand.logo ? { url: `data:${brand.logo.contentType};base64,${brand.logo.bytes.toString('base64')}`, tone: brand.logo.tone } : null
   };
 }

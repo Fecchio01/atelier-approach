@@ -20,7 +20,7 @@ function Arc({ center, radius, width, ratio, color }: { center: number; radius: 
       : ratio > 0 ? <circle {...shared} strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0.5, ratio * 100)} 100`} transform={turn} /> : null}
     {/* The shadow under its round end shows where the second lap stops. */}
     {lap > 0 ? <circle {...shared} strokeLinecap="round" pathLength="100" strokeDasharray={`${lap * 100} 100`} transform={turn}
-      style={{ stroke: color, filter: 'drop-shadow(0 0 3px rgb(0 0 0 / 0.55))' }} /> : null}
+      style={{ stroke: color, filter: 'drop-shadow(var(--ui-shadow-lap))' }} /> : null}
   </>;
 }
 

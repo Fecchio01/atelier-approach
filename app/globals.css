@@ -46,8 +46,7 @@
 }
 
 /* theme:dark */
-:root,
-[data-theme-legacy] {
+:root {
   color-scheme: dark;
   --ui-canvas: #000000;
   --ui-surface-1: #161618;
@@ -75,6 +74,11 @@
   --ui-scrim: rgba(0, 0, 0, 0.6);
   --ui-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4);
   --ui-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.3), 0 16px 48px rgba(0, 0, 0, 0.55);
+  --ui-shadow-lift: 0 14px 30px rgba(0, 0, 0, 0.2);
+  --ui-shadow-lap: 0 0 3px rgba(0, 0, 0, 0.55);
+  --ui-motion-duration: 220ms;
+  --ui-press-duration: 90ms;
+  --ui-motion-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ui-plate-dark-logo: #ffffff;
   --ui-plate-light-logo: transparent;
   --ui-logo-on-dark: block;
@@ -219,8 +223,7 @@
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root,
-  :root[data-theme],
-  [data-theme-legacy] {
+  :root[data-theme] {
     --ui-material: var(--ui-surface-1);
     --ui-material-thick: var(--ui-surface-1);
   }
@@ -234,32 +237,11 @@
 
 @media (prefers-contrast: more) {
   :root,
-  :root[data-theme],
-  [data-theme-legacy] {
+  :root[data-theme] {
     --ui-ink-3: var(--ui-ink-2);
     --ui-ink-4: var(--ui-ink-2);
     --ui-line: color-mix(in srgb, var(--ui-ink) 45%, transparent);
   }
-}
-
-/*
- * Old names, still used by screens not yet converted. They remain black ones, where this green is
- * both text and fill under a dark label: the readable variant serves both.
- */
-:root {
-  --atelier-black: #070a0d;
-  --atelier-green: var(--brand-text-dark);
-  --atelier-green-hover: color-mix(in srgb, var(--atelier-green) 85%, #ffffff);
-  --atelier-hover-line: color-mix(in srgb, var(--atelier-green) 28%, transparent);
-  --atelier-surface: #141417;
-  --atelier-surface-raised: #1d1d20;
-  --atelier-line: rgba(255, 255, 255, 0.09);
-  --atelier-motion-duration: 220ms;
-  --atelier-press-duration: 90ms;
-  --atelier-motion-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --atelier-floating-border: rgba(255, 255, 255, 0.12);
-  --atelier-floating-surface: rgba(22, 22, 24, 0.84);
-  --atelier-floating-solid-surface: var(--atelier-surface);
 }
 
 * {
@@ -276,10 +258,6 @@ body {
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-}
-
-@layer base {
-  [data-theme-legacy] { color: #fff; }
 }
 
 /* The secondary colour marks where you are in the menu. */
@@ -323,48 +301,25 @@ button, a[href], [role="button"], input, select, textarea, summary {
 
 button, a[href], [role="button"], summary {
   transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-  transition-duration: var(--atelier-motion-duration);
-  transition-timing-function: var(--atelier-motion-easing);
+  transition-duration: var(--ui-motion-duration);
+  transition-timing-function: var(--ui-motion-easing);
 }
 
 button:active, a[href]:active, [role="button"]:active, summary:active {
   transform: scale(0.97);
-  transition-duration: var(--atelier-press-duration);
+  transition-duration: var(--ui-press-duration);
 }
 
 input, select, textarea {
   transition-property: color, background-color, border-color, box-shadow;
-  transition-duration: var(--atelier-motion-duration);
-  transition-timing-function: var(--atelier-motion-easing);
-}
-
-.atelier-floating,
-[data-atelier-floating],
-dialog:not([data-ui]) {
-  border-color: var(--atelier-floating-border);
-  background-color: var(--atelier-floating-surface);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-[data-atelier-design="apple"] [data-theme-legacy] :is(section, article)[class*="rounded-xl"][class*="border"] {
-  border-radius: 1rem;
-  border-color: rgba(255, 255, 255, 0.095);
-  transition: border-color var(--atelier-motion-duration) var(--atelier-motion-easing),
-    box-shadow var(--atelier-motion-duration) var(--atelier-motion-easing),
-    transform var(--atelier-motion-duration) var(--atelier-motion-easing);
-}
-
-[data-atelier-material] {
-  border-color: var(--atelier-floating-border);
-  background-color: var(--atelier-floating-surface);
-  -webkit-backdrop-filter: blur(16px) saturate(145%);
-  backdrop-filter: blur(16px) saturate(145%);
+  transition-duration: var(--ui-motion-duration);
+  transition-timing-function: var(--ui-motion-easing);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --atelier-motion-duration: 120ms;
-    --atelier-press-duration: 80ms;
+    --ui-motion-duration: 120ms;
+    --ui-press-duration: 80ms;
   }
 
   *,
@@ -378,25 +333,6 @@ dialog:not([data-ui]) {
   button:active, a[href]:active, [role="button"]:active, summary:active { transform: none !important; }
   /* Without movement, the press is still answered at once. */
   button:active, a[href]:active, [role="button"]:active, summary:active { opacity: 0.7; }
-}
-
-@media (prefers-contrast: more) {
-  :root {
-    --atelier-floating-border: rgba(255, 255, 255, 0.38);
-    --atelier-floating-surface: var(--atelier-floating-solid-surface);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  :root { --atelier-floating-surface: var(--atelier-floating-solid-surface); }
-
-  .atelier-floating,
-  [data-atelier-floating],
-  [data-atelier-material],
-  dialog {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
 }
 
 /* Sheet (components/ui/sheet.tsx). CSS transitions, so closing mid-way turns back from where it is. */
@@ -440,19 +376,56 @@ dialog:not([data-ui]) {
 .goal-target-number::-webkit-outer-spin-button,
 .goal-target-number::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
-.atelier-scrollbar::-webkit-scrollbar { height: 9px; width: 9px; }
-.atelier-scrollbar::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(255,255,255,.14); }
-.atelier-scrollbar-accent { scrollbar-color: color-mix(in srgb, var(--atelier-green) 74%, #263420) rgba(255,255,255,.035); scrollbar-width: thin; }
-.atelier-scrollbar-accent::-webkit-scrollbar { height: 9px; width: 9px; }
-.atelier-scrollbar-accent::-webkit-scrollbar-track { border-radius: 999px; background: rgba(255,255,255,.035); }
-.atelier-scrollbar-accent::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--atelier-green) 72%, transparent); background-clip: padding-box; }
-.atelier-scrollbar-accent::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--atelier-green) 74%, #263420); background-clip: padding-box; }
-.atelier-scrollbar-accent::-webkit-scrollbar-thumb:hover { background: var(--atelier-green); background-clip: padding-box; }
-.atelier-scrollbar-hidden-x { scrollbar-width: none; }
-.atelier-scrollbar-hidden-x::-webkit-scrollbar { display: none; }
-.atelier-app-canvas { min-height: 100dvh; background: var(--ui-canvas); }
-.atelier-route-enter { animation: atelier-route-enter 240ms var(--atelier-motion-easing) both; }
-@keyframes atelier-route-enter { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .atelier-route-enter { animation: none; } }
+.thin-scrollbar::-webkit-scrollbar { height: 9px; width: 9px; }
+.thin-scrollbar::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--ui-ink) 22%, transparent); }
+.app-canvas { min-height: 100dvh; background: var(--ui-canvas); }
+.route-enter { animation: route-enter 240ms var(--ui-motion-easing) both; }
+@keyframes route-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .route-enter { animation: none; } }
+
+/* Search (components/search-palette.tsx). The fallback is for browsers whose ::backdrop inherits nothing. */
+.ui-search::backdrop { background: var(--ui-scrim, rgba(0, 0, 0, 0.6)); }
+
+/* Phone menu drawer (components/mobile-navigation.tsx). */
+.ui-drawer {
+  opacity: 0;
+  transition: opacity var(--ui-motion-duration) var(--ui-motion-easing),
+    display var(--ui-motion-duration) allow-discrete,
+    overlay var(--ui-motion-duration) allow-discrete;
+}
+.ui-drawer[open] { opacity: 1; }
+.ui-drawer::backdrop {
+  background: transparent;
+  transition: background-color var(--ui-motion-duration) var(--ui-motion-easing);
+}
+.ui-drawer[open]::backdrop { background: var(--ui-scrim, rgba(0, 0, 0, 0.6)); }
+.ui-drawer [data-mobile-navigation-panel] {
+  transform: translateX(-12px);
+  opacity: 0;
+  transition: transform var(--ui-motion-duration) var(--ui-motion-easing),
+    opacity var(--ui-motion-duration) var(--ui-motion-easing);
+}
+.ui-drawer[open] [data-mobile-navigation-panel] {
+  transform: translateX(0);
+  opacity: 1;
+}
+@starting-style {
+  .ui-drawer[open] { opacity: 0; }
+  .ui-drawer[open]::backdrop { background: transparent; }
+  .ui-drawer[open] [data-mobile-navigation-panel] {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-drawer [data-mobile-navigation-panel] {
+    transform: none;
+    transition: opacity var(--ui-motion-duration) ease;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-drawer[open]::backdrop { background: rgba(0, 0, 0, 0.85); }
+}
+
 .mobile-safe-area { padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
 @media (min-width: 640px) { .mobile-safe-area { padding: 2rem; } }

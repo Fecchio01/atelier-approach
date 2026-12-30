@@ -46,9 +46,8 @@ describe('AppShell brand navigation', () => {
     expect(markup).not.toContain('mix-blend-screen');
     // The logo sits on the page itself; only the chat dialog, outside <main>, dims what is behind it.
     expect(markup.match(/<main\b[\s\S]*<\/main>/)?.[0]).not.toMatch(/(?<![\w:-])bg-black(?![\w/-])/);
-    expect(markup).toContain('data-atelier-design="apple"');
     expect(markup).toContain('data-testid="app-content-canvas"');
-    expect(markup).toContain('atelier-app-canvas');
+    expect(markup).toContain('app-canvas');
     expect(markup.match(/Sua operação comercial/g)).toHaveLength(3);
     expect(markup).toContain('xl:w-[150px]');
     expect(markup).toContain('w-full');

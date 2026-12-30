@@ -490,7 +490,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           </div> : null}
           <button ref={closeRef} type="button" aria-label="Fechar detalhes" onClick={onClose} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"><XIcon size={20} weight="bold" aria-hidden="true" /></button>
         </header>
-        <div data-testid="lead-modal-scroll" className="atelier-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-6" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div data-testid="lead-modal-scroll" className="thin-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-6" style={{ WebkitOverflowScrolling: 'touch' }}>
           <div className="grid gap-3">
             {error && !confirmingReturn ? <p role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-body text-danger">{error}</p> : null}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

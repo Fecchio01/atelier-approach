@@ -20,14 +20,3 @@ export function themeViewport(theme: Theme) {
     colorScheme: 'light dark' as const
   };
 }
-
-/**
- * Screens already built on the semantic colours. Every other screen stays black
- * whatever the person chose. Add a route here once it is converted; delete this
- * list and `followsTheme` when the last one is. See docs/design.md.
- */
-const convertedScreens = ['/', '/painel', '/equipe', '/crm', '/configuracoes', '/metas', '/pesquisa', '/agentes', '/financeiro', '/relatorios'];
-
-export function followsTheme(pathname: string) {
-  return convertedScreens.some((screen) => pathname === screen || pathname.startsWith(`${screen}/`));
-}

@@ -22,7 +22,6 @@ import { AgentChat } from './agent-chat';
 import { ContactPrompt } from './contact-prompt';
 import { DarwinPresenceProvider } from './darwin-presence';
 import { ToastProvider } from './ui/toast';
-import { followsTheme } from '@/lib/theme';
 
 /**
  * Holds the screen while it streams in. Placed straight inside the element, content that is still
@@ -81,14 +80,12 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
     return () => window.removeEventListener('atelier:navigation-error', clearPending);
   }, []);
 
-    const converted = followsTheme(pathname);
-
   return <DarwinPresenceProvider><MotionConfig reducedMotion="user"><ToastProvider>
     {pendingNavigation && <div role="status" aria-label="Navegação em andamento" aria-live="polite" className="material-sheet fixed right-4 top-24 z-[60] inline-flex min-h-10 items-center gap-2 rounded-full border border-line px-3.5 text-caption font-medium text-ink-2 shadow-float md:right-6 md:top-5">
       <CircleNotchIcon size={15} className="animate-spin text-brand-ink motion-reduce:animate-none" aria-hidden="true" />
       Abrindo {pendingNavigation.label}…
     </div>}
-    <main data-atelier-design="apple" aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-ink md:grid md:grid-cols-[188px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)]">
+    <main aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-ink md:grid md:grid-cols-[188px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)]">
     <aside className="hidden min-h-[100dvh] flex-col border-r border-line bg-surface-1 px-3 py-5 md:sticky md:top-0 md:flex md:h-[100dvh] md:overflow-y-auto">
       <AppNavigationLink href="/" label="Hoje" onNavigationStart={rememberSearchPosition} aria-label="Arvello — hoje" className="flex min-h-[62px] items-center rounded-control px-2">
         {logo ? <CompanyLogo {...logo} className="w-[148px] xl:w-[150px]" /> : <BrandLogo className="w-[148px] xl:w-[150px]" priority />}
@@ -126,7 +123,7 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
         <form action={onSignOut}><button type="submit" className="mt-1 flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-caption text-ink-3 hover:bg-surface-2 hover:text-ink"><SignOutIcon size={17} aria-hidden="true" /> Sair da conta</button></form>
       </div>
     </aside>
-    <div data-testid="app-content-canvas" className="atelier-app-canvas flex min-w-0 flex-col">
+    <div data-testid="app-content-canvas" className="app-canvas flex min-w-0 flex-col">
       <MobileNavigation
         pathname={pathname}
         user={user}
@@ -135,8 +132,7 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
         brandLogo={logo ? <CompanyLogo {...logo} /> : <BrandLogo className="w-[150px]" priority />}
       />
       <ReportPeriodNavigationProvider>
-        {/* Screens not yet on the new colours stay black, whatever the theme. */}
-        <div key={pathname} data-theme-legacy={converted ? undefined : true} className={`atelier-route-enter min-w-0 flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 ${converted ? '' : 'bg-canvas'}`}><Screen>{children}</Screen></div>
+        <div key={pathname} className="route-enter min-w-0 flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0"><Screen>{children}</Screen></div>
       </ReportPeriodNavigationProvider>
     </div>
     </main>

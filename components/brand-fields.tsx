@@ -2,7 +2,7 @@
 
 import { useId, useState, type ChangeEvent, type CSSProperties } from 'react';
 
-import { brandPalette, defaultBrandColor, parseHexColor, previewSurfaces } from '@/lib/brand-colors';
+import { brandPalette, defaultBrandColor, parseHexColor, previewInks, previewSurfaces } from '@/lib/brand-colors';
 import type { LogoTone } from '@/lib/company-brand';
 import { logoTone } from '@/lib/logo-tone';
 import { Button, buttonClass, fieldClass } from './ui';
@@ -77,9 +77,9 @@ function BrandPreview({ draft, logoSrc, tone }: { draft: BrandDraft; logoSrc: st
     {modes.map(([mode, name]) => {
       const set = palette[mode];
       const [canvas, card, , active] = previewSurfaces[mode];
-      const [ink, muted] = mode === 'dark' ? ['#f5f5f7', '#b4b4ba'] : ['#1d1d1f', '#515156'];
-      const plate: CSSProperties = mode === 'dark' && tone === 'dark' ? { background: '#ffffff', padding: 4 }
-        : mode === 'light' && tone === 'light' ? { background: '#1d1d1f', padding: 4 } : {};
+      const { ink, muted, plate: plateColor } = previewInks[mode];
+      // A logo of one tone needs the plate only on the theme of that same tone.
+      const plate: CSSProperties = tone === mode ? { background: plateColor, padding: 4 } : {};
       return <figure key={mode} data-preview={mode} className="min-w-0 rounded-card border border-line p-3" style={{ background: canvas, color: ink }}>
         <figcaption className="text-caption" style={{ color: muted }}>{name}</figcaption>
         <div className="mt-2 flex h-9 items-center">

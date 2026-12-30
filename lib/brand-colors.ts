@@ -13,6 +13,17 @@ export const previewSurfaces: Record<Mode, string[]> = {
   light: ['#f5f5f7', '#ffffff', '#ededf0', '#e5e5ea']
 };
 
+/** --ui-ink and --ui-ink-3 of each theme, and the plate a one-tone logo gets, for the preview. */
+export const previewInks: Record<Mode, { ink: string; muted: string; plate: string }> = {
+  dark: { ink: '#f5f5f7', muted: '#b4b4ba', plate: '#ffffff' },
+  light: { ink: '#1d1d1f', muted: '#515156', plate: '#1d1d1f' }
+};
+
+/** Black or white, whichever reads on this colour: one of them always passes 4.5. */
+export function inkOn(fill: string) {
+  return contrast(fill, '#000000') >= contrast(fill, '#ffffff') ? '#000000' : '#ffffff';
+}
+
 /** Opacity of --ui-brand-soft, and how far a button must stand out from a card. */
 const tint = { dark: 0.14, light: 0.22 };
 const minimumFill = { dark: 2, light: 1.5 };
@@ -72,8 +83,7 @@ function paletteFor(mode: Mode, primary: string, secondary: string | null) {
   const surfaces = previewSurfaces[mode];
   const card = surfaces[1];
   const fill = adjust(primary, mode, (candidate) => contrast(candidate, card) >= minimumFill[mode]);
-  // Black or white, whichever reads: one of them always passes 4.5.
-  const onFill = contrast(fill, '#000000') >= contrast(fill, '#ffffff') ? '#000000' : '#ffffff';
+  const onFill = inkOn(fill);
   // The black theme tints with the brand text, the light one with the fill (see globals.css).
   const text = adjust(primary, mode, (candidate) => readsOn(candidate,
     surfaces.flatMap((surface) => [surface, mix(mode === 'dark' ? candidate : fill, surface, tint[mode])])));

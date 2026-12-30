@@ -114,7 +114,7 @@ export function MobileNavigation({
         if (!(event.target instanceof Element) || !event.target.closest('[data-mobile-navigation-panel]')) closeDrawer();
       }}
       data-ui="drawer"
-      className="fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none border-0 bg-transparent p-0 text-ink open:block"
+      className="ui-drawer fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none border-0 bg-transparent p-0 text-ink open:block"
     >
       <div className="flex h-full min-h-0">
         <aside data-mobile-navigation-panel className="material-sheet flex h-full w-[min(20rem,calc(100vw-3.5rem))] min-w-0 flex-col overflow-y-auto rounded-r-sheet px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] shadow-float">
@@ -170,46 +170,5 @@ export function MobileNavigation({
         <div className="min-w-0 flex-1" aria-hidden="true" />
       </div>
     </dialog>
-    <style>{`
-      #mobile-navigation-dialog {
-        opacity: 0;
-        transition: opacity var(--atelier-motion-duration) var(--atelier-motion-easing),
-          display var(--atelier-motion-duration) allow-discrete,
-          overlay var(--atelier-motion-duration) allow-discrete;
-      }
-      #mobile-navigation-dialog[open] { opacity: 1; }
-      #mobile-navigation-dialog::backdrop {
-        background: rgba(0, 0, 0, 0);
-        transition: background-color var(--atelier-motion-duration) var(--atelier-motion-easing);
-      }
-      #mobile-navigation-dialog[open]::backdrop { background: var(--ui-scrim, rgba(0, 0, 0, 0.6)); }
-      #mobile-navigation-dialog [data-mobile-navigation-panel] {
-        transform: translateX(-12px);
-        opacity: 0;
-        transition: transform var(--atelier-motion-duration) var(--atelier-motion-easing),
-          opacity var(--atelier-motion-duration) var(--atelier-motion-easing);
-      }
-      #mobile-navigation-dialog[open] [data-mobile-navigation-panel] {
-        transform: translateX(0);
-        opacity: 1;
-      }
-      @starting-style {
-        #mobile-navigation-dialog[open] { opacity: 0; }
-        #mobile-navigation-dialog[open]::backdrop { background: rgba(0, 0, 0, 0); }
-        #mobile-navigation-dialog[open] [data-mobile-navigation-panel] {
-          transform: translateX(-12px);
-          opacity: 0;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #mobile-navigation-dialog [data-mobile-navigation-panel] {
-          transform: none;
-          transition: opacity var(--atelier-motion-duration) ease;
-        }
-      }
-      @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-        #mobile-navigation-dialog[open]::backdrop { background: rgba(0, 0, 0, 0.85); }
-      }
-    `}</style>
   </>;
 }
