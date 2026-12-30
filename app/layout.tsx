@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { cookies } from 'next/headers';
-import { accountAttribute, accountGuardScript } from '@/lib/account-page';
+import { cookies, headers } from 'next/headers';
+import { accountAttribute, accountGuardScript, publicPageHeader } from '@/lib/account-page';
 import { pageAccount } from '@/lib/device-accounts';
 import { getRequestBrand } from '@/lib/request-brand';
 import { parseTheme, themeCookie, themeViewport } from '@/lib/theme';
@@ -37,7 +37,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Written by the server so the first paint is already in the chosen colours.
   const theme = await chosenTheme();
   const brand = await getRequestBrand();
-  const account = await pageAccount();
+  const account = (await headers()).has(publicPageHeader) ? '' : await pageAccount();
   return (
     <html lang="pt-BR" data-theme={theme} style={brand?.cssVariables} {...{ [accountAttribute]: account }}>
       <head>

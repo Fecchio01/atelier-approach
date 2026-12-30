@@ -5,6 +5,8 @@
 
 /** Sent by the page with every request: the account it was drawn for. */
 export const accountHeader = 'x-arvello-account';
+/** Set by the middleware on the page a customer opens: it is nobody's, whoever happens to be looking. */
+export const publicPageHeader = 'x-arvello-public-page';
 /** On the answer that refuses a page of another account. */
 export const accountChangedHeader = 'x-arvello-account-changed';
 export const accountAttribute = 'data-account';
@@ -53,12 +55,14 @@ export function installAccountGuard(window: Window & typeof globalThis, names: {
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const request = typeof input === 'object' && 'url' in input ? input : null;
     const url = new window.URL(request ? request.url : String(input), location.href);
-    if (!page || url.origin !== location.origin) return send(input, init);
+    if (url.origin !== location.origin) return send(input, init);
     // Never settles: the page is on its way out, and no screen should report a failure meanwhile.
     const never = new Promise<Response>(() => {});
     if (leaving || stale()) { leave(); return never; }
     const headers = new window.Headers(init?.headers ?? request?.headers);
-    headers.set(names.header, page);
+    // A page drawn for nobody says so: it too is left behind when somebody signs in. That is also what
+    // makes the sign-in form end in a new document, with the colours of the account.
+    headers.set(names.header, page || 'none');
     return send(input, { ...init, headers }).then((response) => {
       if (!response.headers.get(names.changed)) return response;
       leave();

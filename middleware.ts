@@ -1,7 +1,7 @@
 import NextAuth from 'next-auth';
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 
-import { accountChangedHeader, accountChangedMessage, accountHeader } from '@/lib/account-page';
+import { accountChangedHeader, accountChangedMessage, accountHeader, publicPageHeader } from '@/lib/account-page';
 import authConfig from '@/lib/auth-config';
 
 const { auth } = NextAuth(authConfig);
@@ -28,7 +28,10 @@ const guarded = auth((request) => {
   const proposal = publicProposal.exec(pathname);
   if (proposal) {
     const allowed = proposal[1] === '/aberta' ? request.method === 'POST' : request.method === 'GET' || request.method === 'HEAD';
-    const response = allowed ? NextResponse.next() : new NextResponse(null, { status: 405 });
+    // The page a customer reads must not say which account is looking, when it is someone of the team.
+    const headers = new Headers(request.headers);
+    headers.set(publicPageHeader, '1');
+    const response = allowed ? NextResponse.next({ request: { headers } }) : new NextResponse(null, { status: 405 });
     for (const [name, value] of Object.entries(publicProposalHeaders)) response.headers.set(name, value);
     return response;
   }

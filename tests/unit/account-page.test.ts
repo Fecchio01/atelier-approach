@@ -38,6 +38,12 @@ describe('the guard of an open page', () => {
     expect(sent.map(({ headers }) => headers.get('x-arvello-account'))).toEqual(['member-a', null]);
   });
 
+  test('says it belongs to nobody when it was drawn signed out, so signing in leaves it too', async () => {
+    const { window, sent } = tab('');
+    await window.fetch('/login', { method: 'POST' });
+    expect(sent[0].headers.get('x-arvello-account')).toBe('none');
+  });
+
   test('once another tab changes the account, sends nothing and leaves before a click lands', async () => {
     const shared = new Map<string, string>();
     const old = tab('member-a', shared);
