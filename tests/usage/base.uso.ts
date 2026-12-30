@@ -99,14 +99,6 @@ test('contraste maior troca o translúcido por fundo sólido', async ({ page, ca
   await capture('base-equipe-contraste', { strict: true });
 });
 
-test('tela ainda não convertida continua preta no claro', async ({ page, capture }) => {
-  await useTheme(page, 'light');
-  await open(page, '/financeiro');
-  expect(await paint(page, 'body')).toBe(canvas.light);
-  expect(await paint(page, '[data-testid="app-content-canvas"] > [data-theme-legacy]')).toBe(canvas.dark);
-  await capture('base-financeiro-antigo-claro');
-});
-
 test.describe('mudanças na equipe', () => {
   test.use({ persona: 'horizonte.dono' });
 

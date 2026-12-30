@@ -44,7 +44,7 @@ describe('expanded team goal progress', () => {
     const withoutTarget = renderToStaticMarkup(<TeamGoalProgress progress={progress(null)} hasApproaches />);
 
     expect(withTarget).toContain('Propostas enviadas');
-    expect(withTarget).toContain('3 <span class="text-white/40">/</span> 5');
+    expect(withTarget).toContain('3 <span class="text-ink-4">/</span> 5');
     expect(withoutTarget).toContain('Propostas enviadas');
     expect(withoutTarget).toContain('Sem meta');
   });

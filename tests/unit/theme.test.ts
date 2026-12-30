@@ -40,8 +40,9 @@ describe('theme choice', () => {
     expect(followsTheme('/configuracoes')).toBe(true);
     expect(followsTheme('/equipe/pessoa')).toBe(true);
     expect(followsTheme('/equipes')).toBe(false);
-    for (const screen of ['/', '/painel', '/metas', '/pesquisa', '/agentes']) expect(followsTheme(screen)).toBe(true);
-    for (const screen of ['/financeiro', '/relatorios']) expect(followsTheme(screen)).toBe(false);
+    for (const screen of ['/', '/painel', '/metas', '/pesquisa', '/agentes', '/financeiro', '/relatorios']) expect(followsTheme(screen)).toBe(true);
+    // An address with no screen of its own still keeps the black scope.
+    expect(followsTheme('/pagina-que-nao-existe')).toBe(false);
   });
 });
 

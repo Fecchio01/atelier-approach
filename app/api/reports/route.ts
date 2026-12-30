@@ -2,6 +2,7 @@ import { getCurrentUser } from '../../../lib/auth';
 import { closeCurrentDailyReport, getDailyReportForDate, reopenCurrentDailyReport } from '../../../lib/daily-reports';
 import { buildRecommendations, buildReport, type DailyReportSnapshot, type WeeklyMonthlyReport } from '../../../lib/reports';
 import { createReportPdf, type ReportPdfSection } from '../../../lib/report-pdf';
+import { loadLosses } from '../../../lib/loss-data';
 import { getMemberProfiles } from '../../../lib/member-profile';
 import { getTeamGoalProgress, getTeamGoalTargets, type GoalMetricKey } from '../../../lib/metrics';
 import { normalizeFunnelStage, stageLabels } from '../../../lib/funnel';
@@ -153,10 +154,11 @@ function createDailyPdfSections(snapshot: DailyReportSnapshot): ReportPdfSection
   ];
 }
 
-async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyMonthlyReport, from: Date) {
+async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyMonthlyReport, from: Date, to: Date) {
   const kind = period === 'week' ? 'WEEKLY' : 'MONTHLY';
   const goal = await prisma.goal.findFirst({ where: { ownerId: teamOwnerId, periodKind: kind, periodStart: from }, select: goalSelect });
   const profiles = await getMemberProfiles();
+  const losses = await loadLosses(from, to);
   const targets = getTeamGoalTargets(goal);
   const progress = getTeamGoalProgress(report.goalActuals, targets);
   const profilesById = new Map(profiles.map((profile) => [profile.id, profile.name]));
@@ -186,6 +188,9 @@ async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyM
       `MRR: ${moneyFormatter.format(report.revenue.mrr)}`,
       `Follow-ups: ${plural(report.followUps.pending, 'pendente', 'pendentes')}, ${plural(report.followUps.completed, 'concluído', 'concluídos')}, ${plural(report.followUps.cancelled, 'cancelado', 'cancelados')}, ${plural(report.followUps.overdue, 'vencido', 'vencidos')}`
     ] },
+    { title: 'Motivos de perda', lines: losses.total
+      ? losses.reasons.map((item) => `${item.label}: ${plural(item.count, 'empresa', 'empresas')} (${formatPercent(item.percent)})`)
+      : ['Nenhuma perda neste período.'] },
     { title: 'Por canal', lines: report.channels.map(channelLine) },
     { title: 'Funil atual', lines: report.funnel.map((item) =>
       `${stageLabels[normalizeFunnelStage(item.stage)]}: ${plural(item.leads, 'empresa', 'empresas')}`
@@ -233,7 +238,7 @@ async function exportPdf(searchParams: URLSearchParams) {
 
   const report = await buildReport({ from, to });
   const kind = period === 'week' ? 'WEEKLY' : 'MONTHLY';
-  const sections = await createPeriodPdfSections(period, report, from);
+  const sections = await createPeriodPdfSections(period, report, from, to);
   const kindLabel = period === 'week' ? 'semanal' : 'mensal';
   const rangeLabel = `${dateFormatter.format(from)} a ${dateFormatter.format(new Date(to.getTime() - 1))}`;
   const bytes = await createReportPdf({

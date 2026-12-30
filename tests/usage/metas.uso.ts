@@ -106,10 +106,12 @@ test('metas se atualiza sem recarregar depois de importar e de remover o lote', 
   await capture('metas-depois-de-importar');
 
   await goTo(page, isMobile, 'Relatórios');
-  page.once('dialog', (dialog) => void dialog.accept());
+  await batch.getByRole('button', { name: 'Remover lote' }).click();
+  await expect(page.getByRole('dialog', { name: 'Remover este lote?' })).toBeVisible();
+  await capture('relatorios-remover-lote', { strict: true });
   // Going back before the app has redrawn itself would race the refresh.
   const redrawn = page.waitForResponse((response) => response.request().headers().rsc === '1' && new URL(response.url()).pathname === '/relatorios', { timeout: 60_000 });
-  await batch.getByRole('button', { name: 'Remover lote' }).click();
+  await page.getByRole('button', { name: 'Confirmar remoção do lote' }).click();
   await redrawn;
   await expect(batch).toHaveCount(0);
 
