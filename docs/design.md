@@ -82,6 +82,7 @@ Em `components/ui/`.
 import { Button, buttonClass, Card, EmptyState, Field, Group, PageHeading, Row, Skeleton, Spinner } from '@/components/ui';
 import { Menu } from '@/components/ui/menu';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Switch } from '@/components/ui/switch';        // liga/desliga que vale na hora
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 

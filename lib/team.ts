@@ -42,6 +42,7 @@ export async function removeMember(actor: Actor, memberId: string) {
   // Whoever leaves may have kept the invite link, so it changes together.
   await prisma.$transaction([
     prisma.memberProfile.update({ where: { id: memberId }, data: { removedAt: new Date() } }),
+    prisma.pushSubscription.deleteMany({ where: { memberId } }),
     prisma.organization.update({ where: { id: organizationId }, data: { inviteToken: newInviteToken() } })
   ]);
 }

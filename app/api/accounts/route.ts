@@ -1,5 +1,7 @@
 import { getCurrentUser, signIn, signOut } from '@/lib/auth';
 import { deviceAccounts, pageAccount } from '@/lib/device-accounts';
+import { forgetDevice } from '@/lib/push/devices';
+import { targetPath } from '@/lib/push/open';
 import { forgetAccounts, maxSavedAccounts, openSavedAccount, rememberAccount, rememberCurrentSession, savedAccounts, sessionToken } from '@/lib/saved-accounts';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +42,9 @@ export async function POST(request: Request) {
   const signedOutOrIn = (path: string) => user ? path : path.replace('adicionar=1&', '');
 
   if (action === 'switch') {
-    if (target === current) return open('/');
+    // Where the notice that led here pointed: one of a few places of this site, never an address.
+    const next = targetPath(String(form.get('para') ?? ''), String(form.get('item') ?? ''));
+    if (target === current) return open(next);
     const account = saved.find(({ sub }) => sub === target);
     if (!account) return refused();
     await rememberCurrentSession();
@@ -48,7 +52,7 @@ export async function POST(request: Request) {
     await signIn('remembered', { account: target, redirect: false });
     // Another thirty days from the last use.
     await rememberAccount(account);
-    return open('/');
+    return open(next);
   }
 
   if (action === 'add') {
@@ -59,12 +63,18 @@ export async function POST(request: Request) {
   if (action === 'remove' && target !== current) {
     if (!saved.some(({ sub }) => sub === target)) return refused();
     await forgetAccounts(target);
+    // An account that leaves the device takes its notices with it.
+    await forgetDevice(target);
     return open(user ? '/' : '/login');
   }
 
-  if (action === 'signout' || action === 'remove') await forgetAccounts(current);
-  else if (action === 'signout-all') await forgetAccounts();
-  else return refused();
+  if (action === 'signout' || action === 'remove') {
+    await forgetAccounts(current);
+    await forgetDevice(current);
+  } else if (action === 'signout-all') {
+    await forgetAccounts();
+    await forgetDevice();
+  } else return refused();
   // Never on to another account by itself: the entry screen lists what is left, and the person chooses.
   if (current) await signOut({ redirect: false });
   return open('/login');

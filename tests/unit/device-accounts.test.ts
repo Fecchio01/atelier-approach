@@ -162,6 +162,15 @@ describe('the accounts route', () => {
     expect(state.signedIn).toEqual(['da-bruno']);
   });
 
+  test('after switching, goes where a notice pointed, and nowhere else', async () => {
+    await rememberAccount(saved('bruno'));
+    const open = async (fields: Record<string, string>) => (await post({ action: 'switch', account: 'da-bruno', from: 'da-ana', ...fields })).headers.get('location');
+    expect(await open({ para: 'empresa', item: 'empresa-1' })).toBe('/crm?lead=empresa-1');
+    expect(await open({ para: 'darwin' })).toBe('/agentes');
+    expect(await open({ para: 'https://evil.test', item: '//evil.test' })).toBe('/');
+    expect(await open({ para: 'empresa', item: '../../login' })).toBe('/');
+  });
+
   test.each([
     ['of another site', { origin: 'https://evil.test', 'sec-fetch-site': 'cross-site' }],
     ['of a sibling site', { origin: 'https://app.test', 'sec-fetch-site': 'same-site' }],
