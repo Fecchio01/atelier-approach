@@ -91,7 +91,7 @@ export function Menu({ label, items, icon, triggerClassName, disabled }: {
   }
 
   return <>
-    <button ref={trigger} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={toggle} className={triggerClassName ?? 'flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink md:size-9'}>
+    <button ref={trigger} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={toggle} className={triggerClassName ?? 'flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink desk:size-9'}>
       {icon ?? <DotsThreeIcon size={22} weight="bold" aria-hidden="true" />}
     </button>
     <AnimatePresence>
@@ -116,7 +116,7 @@ export function Menu({ label, items, icon, triggerClassName, disabled }: {
           aria-checked={item.checked}
           tabIndex={-1}
           onClick={() => { close(); item.onSelect(); }}
-          className={`flex min-h-tap w-full items-center justify-between gap-3 rounded-control px-3 text-left text-body hover:bg-surface-3 focus-visible:bg-surface-3 md:min-h-9 ${item.danger ? 'mt-1.5 text-danger' : 'text-ink'}`}
+          className={`flex min-h-tap w-full items-center justify-between gap-3 rounded-control px-3 text-left text-body hover:bg-surface-3 focus-visible:bg-surface-3 desk:min-h-9 ${item.danger ? 'mt-1.5 text-danger' : 'text-ink'}`}
         >
           {item.label}
           {item.checked ? <CheckIcon size={16} weight="bold" aria-hidden="true" className="text-brand-ink" /> : null}

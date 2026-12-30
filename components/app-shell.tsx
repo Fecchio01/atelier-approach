@@ -81,11 +81,11 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
   }, []);
 
   return <DarwinPresenceProvider><MotionConfig reducedMotion="user"><ToastProvider>
-    {pendingNavigation && <div role="status" aria-label="Navegação em andamento" aria-live="polite" className="material-sheet fixed right-4 top-24 z-[60] inline-flex min-h-10 items-center gap-2 rounded-full border border-line px-3.5 text-caption font-medium text-ink-2 shadow-float md:right-6 md:top-5">
+    {pendingNavigation && <div role="status" aria-label="Navegação em andamento" aria-live="polite" className="material-sheet fixed right-4 top-24 z-[60] inline-flex min-h-tap desk:min-h-10 items-center gap-2 rounded-full border border-line px-3.5 text-caption font-medium text-ink-2 shadow-float md:right-6 md:top-5">
       <CircleNotchIcon size={15} className="animate-spin text-brand-ink motion-reduce:animate-none" aria-hidden="true" />
       Abrindo {pendingNavigation.label}…
     </div>}
-    <main aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-ink md:grid md:grid-cols-[188px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)]">
+    <main aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-ink md:grid md:grid-cols-[11.75rem_minmax(0,1fr)] xl:grid-cols-[13.5rem_minmax(0,1fr)]">
     <aside className="hidden min-h-[100dvh] flex-col border-r border-line bg-surface-1 px-3 py-5 md:sticky md:top-0 md:flex md:h-[100dvh] md:overflow-y-auto">
       <AppNavigationLink href="/" label="Hoje" onNavigationStart={rememberSearchPosition} aria-label="Arvello — hoje" className="flex min-h-[62px] items-center rounded-control px-2">
         {logo ? <CompanyLogo {...logo} className="w-[148px] xl:w-[150px]" /> : <BrandLogo className="w-[148px] xl:w-[150px]" priority />}
@@ -103,7 +103,7 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
           {destinations.filter((route) => route.group === group).map((route) => {
             const active = isActive(pathname, route.href);
             const Icon = route.Icon;
-            return <AppNavigationLink key={route.href} href={route.href} label={route.label} onNavigationStart={rememberSearchPosition} scroll={route.href === '/pesquisa' ? false : undefined} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${active ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
+            return <AppNavigationLink key={route.href} href={route.href} label={route.label} onNavigationStart={rememberSearchPosition} scroll={route.href === '/pesquisa' ? false : undefined} aria-current={active ? 'page' : undefined} className={`flex min-h-tap desk:min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${active ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
               <Icon size={19} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
               <span>{route.label}</span>
             </AppNavigationLink>;
@@ -111,16 +111,16 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
         </div>)}
       </nav>
       <div className="mt-auto pt-5">
-        <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${pathname.startsWith('/configuracoes') ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
+        <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className={`flex min-h-tap desk:min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${pathname.startsWith('/configuracoes') ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
           <GearSixIcon size={19} weight={pathname.startsWith('/configuracoes') ? 'fill' : 'regular'} aria-hidden="true" />
           <span>Configurações</span>
         </AppNavigationLink>
         <button type="button" onClick={openAccounts} aria-haspopup="dialog" aria-label={`Contas: ${[user.name, user.company].filter(Boolean).join(', ')}`} className="mt-1 flex w-full items-center gap-2.5 rounded-control p-2 text-left hover:bg-surface-2">
           <ProfileAvatar name={user.name} src={user.image} className="size-9" />
-          <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold text-ink">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">{user.company || 'Contas'}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">{user.company || 'Contas'}</span></span>
           <CaretUpDownIcon size={16} aria-hidden="true" className="shrink-0 text-ink-4" />
         </button>
-        <form action={onSignOut}><button type="submit" className="mt-1 flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-caption text-ink-3 hover:bg-surface-2 hover:text-ink"><SignOutIcon size={17} aria-hidden="true" /> Sair da conta</button></form>
+        <form action={onSignOut}><button type="submit" className="mt-1 flex min-h-tap desk:min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-caption text-ink-3 hover:bg-surface-2 hover:text-ink"><SignOutIcon size={17} aria-hidden="true" /> Sair da conta</button></form>
       </div>
     </aside>
     <div data-testid="app-content-canvas" className="app-canvas flex min-w-0 flex-col">

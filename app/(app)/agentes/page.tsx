@@ -119,7 +119,7 @@ export default async function AgentsPage() {
       lastRun={campaigns[0]?.createdAt ?? null} activeCadences={activeCadences} waitingTasks={waitingTasks} manages={manages}
     />
     <details className="px-4 text-caption text-ink-3">
-      <summary className="flex min-h-tap cursor-pointer items-center font-semibold md:min-h-9">Como o Darwin trabalha</summary>
+      <summary className="flex min-h-tap cursor-pointer items-center font-semibold desk:min-h-9">Como o Darwin trabalha</summary>
       <p className="mt-1">Pesquisa em dados públicos todos os dias. Sugestões e rascunhos ficam para revisão: o funil e as mensagens só mudam quando alguém da equipe decide. Confira nome e endereço antes de adicionar uma empresa.</p>
       <p className="mt-2">Política {automationPolicy.version} · até {automationPolicy.maxRunsPerMemberPerDay} análises por pessoa ao dia.</p>
     </details>

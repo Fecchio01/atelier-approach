@@ -44,7 +44,7 @@ export function DashboardFollowUps({ followUps, empty, nameFor, overdue = false,
       {visibleFollowUps.map(renderFollowUp)}
       {remainingFollowUps.length > 0 && <li className="py-2">
         <details>
-          <summary className="flex min-h-tap cursor-pointer list-none items-center text-caption font-semibold text-brand-ink md:min-h-9">
+          <summary className="flex min-h-tap cursor-pointer list-none items-center text-caption font-semibold text-brand-ink desk:min-h-9">
             Ver mais {remainingFollowUps.length} {remainingFollowUps.length === 1 ? 'empresa' : 'empresas'}
           </summary>
           <ul className="mt-1 divide-y divide-line">{remainingFollowUps.map(renderFollowUp)}</ul>

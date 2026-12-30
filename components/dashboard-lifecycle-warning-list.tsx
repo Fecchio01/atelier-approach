@@ -37,7 +37,7 @@ export function DashboardLifecycleWarningList({ warnings }: { warnings: Dashboar
       aria-expanded={isExpanded}
       aria-controls="lifecycle-warning-additional-leads"
       onClick={() => setIsExpanded((expanded) => !expanded)}
-      className="inline-flex min-h-tap items-center gap-1 text-body font-semibold text-brand-ink md:min-h-9"
+      className="inline-flex min-h-tap items-center gap-1 text-body font-semibold text-brand-ink desk:min-h-9"
     >
       {isExpanded ? 'Ver menos' : 'Ver mais'}
     </button>}

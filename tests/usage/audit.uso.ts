@@ -52,6 +52,14 @@ test.describe('screen audit', () => {
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   });
 
+  test('audits only an open menu, which is meant to cover what is behind it', async ({ page }) => {
+    await page.setContent(html('<p style="color:#555">atrás</p><button>coberto</button><div role="menu" style="position:fixed;inset:0;background:#111"><button style="color:#555;background:#000">no menu</button></div>'));
+    const { contrast, covered } = await auditPage(page);
+    expect(contrast.join('\n')).toContain('no menu');
+    expect(contrast.join('\n')).not.toContain('atrás');
+    expect(covered).toEqual([]);
+  });
+
   test('audits only the open modal', async ({ page }) => {
     await page.setContent(html('<p style="color:#555">atrás</p><dialog><p style="color:#555;background:#000">na janela</p></dialog><script>document.querySelector("dialog").showModal()</script>'));
     const { contrast, covered } = await auditPage(page);

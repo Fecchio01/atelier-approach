@@ -299,7 +299,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="mt-2 text-caption text-ink-3">Concluídos no período <strong className="ml-1 text-body font-semibold tabular-nums text-ink">{view.metrics.goalActuals.followUpsCompleted}</strong></p>
             <FollowUpChart overdue={view.metrics.overdue.length} today={view.metrics.dueToday.length} completed={completedByDay} upcoming={upcomingByDay} />
             {view.metrics.overdue.length + view.metrics.dueToday.length + view.metrics.upcoming.length > 0 && <details className="mt-3 border-t border-line pt-1">
-              <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink md:min-h-9">Ver as empresas</summary>
+              <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-brand-ink desk:min-h-9">Ver as empresas</summary>
               <div className="mt-2 grid gap-4">
                 {[
                   { id: 'overdue', title: 'Em atraso', list: view.metrics.overdue, empty: 'Nenhum retorno vencido.', overdue: true },

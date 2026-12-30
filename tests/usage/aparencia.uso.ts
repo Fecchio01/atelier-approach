@@ -37,6 +37,7 @@ test.beforeAll(() => { db = database(); });
 test.afterAll(async () => {
   await db.organization.update({ where: { id: companies.aurora.id }, data: brands.padrao });
   await db.organization.update({ where: { id: companies.nova.id }, data: { ...brands.padrao, onboardedAt: null } });
+  await db.notificationPreference.deleteMany();
   await db.$disconnect();
 });
 
@@ -71,6 +72,8 @@ for (const look of chosen) {
     test.use({ persona: 'aurora.dono' });
     test.beforeEach(async ({ page }) => {
       await db.organization.update({ where: { id: companies.aurora.id }, data: brands[look.brand] });
+      // One switch on and two off, so both states of the notices are seen.
+      await db.notificationPreference.upsert({ where: { memberId: 'aurora-dono' }, update: { followUp: true }, create: { memberId: 'aurora-dono', organizationId: companies.aurora.id, followUp: true } });
       await useTheme(page, look.theme);
       // Nothing is searched from here.
       await page.route('**/api/agents/campaigns/resume-today', (route) => route.fulfill({ json: { resumed: false, reason: 'resumed_recently' } }));
@@ -88,8 +91,19 @@ for (const look of chosen) {
       await tapUntil(page.getByRole('button', { name: 'Mais ações do painel' }), page.getByRole('menu'));
       await shot('painel-menu');
 
+      await open(page, '/configuracoes');
+      const notices = page.getByRole('region', { name: 'Avisos no celular' });
+      await expect(notices.getByRole('switch')).toHaveCount(3);
+      await notices.scrollIntoViewIfNeeded();
+      await shot('config-avisos');
+
+      // A notice of an account this device cannot open.
+      await page.goto('/avisos/abrir?conta=alguem-de-fora&para=darwin');
+      await expect(page.getByRole('heading', { level: 1, name: 'Entre na conta do aviso' })).toBeVisible();
+      await shot('aviso-conta-fora');
+
       await open(page, '/financeiro');
-      await tapUntil(page.getByRole('button', { name: /^Exportar/ }).first(), page.getByRole('menu'));
+      await tapUntil(page.getByRole('button', { name: 'Mais ações do financeiro' }), page.getByRole('menu'));
       await shot('exportar-menu');
 
       await open(page, '/equipe');
@@ -115,7 +129,7 @@ for (const look of chosen) {
       if (isMobile) {
         await tapUntil(page.getByRole('button', { name: 'Mais opções' }), dialog(page, 'Mais opções de navegação'));
         await shot('gaveta');
-        await page.getByRole('button', { name: 'Contas' }).click();
+        await dialog(page, 'Mais opções de navegação').getByRole('button', { name: 'Contas' }).click();
       } else {
         await page.getByRole('button', { name: /^Contas: / }).click();
       }
@@ -254,36 +268,19 @@ for (const look of chosen) {
       await capture(`${look.name}/pesquisa-mapa`, { strict: true });
     });
 
-    test('carregando, erro e endereço inexistente', async ({ page, capture, errors, isMobile }) => {
+    test('carregando, erro e endereço inexistente', async ({ page, capture, errors }) => {
       test.slow();
       const shot = (name: string) => capture(`${look.name}/${name}`, { strict: true });
 
-      // Loading: the server's answer to a navigation is held while the placeholder is captured.
-      for (const [label, path, screen] of [['Financeiro', '/financeiro', 'carregando-financeiro'], ['Funil', '/crm', 'carregando-funil'], ['Relatórios', '/relatorios', 'carregando-relatorios'], ['Metas', '/metas', 'carregando']]) {
-        await open(page, '/equipe');
-        await page.waitForLoadState('networkidle');
-        let release = () => {};
-        const held = new Promise<void>((resolve) => { release = resolve; });
-        const wait = async (route: import('@playwright/test').Route) => {
-          const headers = route.request().headers();
-          if (headers.rsc && !headers['next-router-prefetch']) await held;
-          await route.continue().catch(() => {});
-        };
-        await page.route(`**${path}?*`, wait);
-        if (isMobile) {
-          const bar = page.getByRole('navigation', { name: 'Navegação principal mobile' }).getByRole('link', { name: label, exact: true });
-          if (await bar.isVisible()) await bar.click();
-          else {
-            await page.getByRole('button', { name: 'Mais opções' }).click();
-            await dialog(page, 'Mais opções de navegação').getByRole('link', { name: label, exact: true }).click();
-          }
-        } else {
-          await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('link', { name: label, exact: true }).click();
-        }
-        await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
-        await shot(screen);
-        release();
-        await page.unroute(`**${path}?*`, wait);
+      // Loading: a lock on a table of this throwaway database holds the data, and the placeholder stays.
+      for (const [table, path, screen] of [['SaleEvent', '/financeiro', 'carregando-financeiro'], ['Lead', '/crm', 'carregando-funil'], ['SaleEvent', '/relatorios', 'carregando-relatorios'], ['Goal', '/metas', 'carregando']]) {
+        await db.$transaction(async (locked) => {
+          await locked.$executeRawUnsafe(`LOCK TABLE "atelier"."${table}" IN ACCESS EXCLUSIVE MODE`);
+          await page.goto(path, { waitUntil: 'commit' });
+          await expect(page.getByRole('status', { name: /Carregando/ }).or(page.locator('section[aria-busy="true"]')).first()).toBeVisible();
+          await shot(screen);
+        }, { timeout: 60_000 });
+        await page.waitForLoadState('load');
       }
 
       // Errors: a table of this throwaway database goes missing for a moment.

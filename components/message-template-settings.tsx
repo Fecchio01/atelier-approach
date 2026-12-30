@@ -127,7 +127,7 @@ export function MessageTemplateSettings({ initial, niches, example }: {
             onChange={(event) => { caret.current = [event.target.selectionStart, event.target.selectionEnd]; setEditing({ ...editing, body: event.target.value }); }}
             onSelect={(event) => { caret.current = [event.currentTarget.selectionStart, event.currentTarget.selectionEnd]; }} />
           <div role="group" aria-label="Inserir no texto" className="flex flex-wrap gap-2">
-            {messageFields.map(({ key, label }) => <button key={key} type="button" aria-label={`Inserir ${label.toLowerCase()}`} onMouseDown={(event) => event.preventDefault()} onClick={() => insert(key)} className="min-h-tap rounded-full bg-surface-3 px-3 text-caption font-semibold text-ink hover:brightness-110 md:min-h-8">+ {label}</button>)}
+            {messageFields.map(({ key, label }) => <button key={key} type="button" aria-label={`Inserir ${label.toLowerCase()}`} onMouseDown={(event) => event.preventDefault()} onClick={() => insert(key)} className="min-h-tap rounded-full bg-surface-3 px-3 text-caption font-semibold text-ink hover:brightness-110 desk:min-h-8">+ {label}</button>)}
           </div>
         </div>
         <div aria-live="polite">

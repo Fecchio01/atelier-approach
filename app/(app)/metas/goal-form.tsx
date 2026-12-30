@@ -418,7 +418,7 @@ export function GoalForm({
           return <Card key={groupKey} className="px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-headline font-semibold text-ink">{label}</h3>
-              {canEdit && <button type="button" aria-label={`Excluir sessão ${label}`} title={`Excluir todos os indicadores personalizados de ${label}`} disabled={busy} onClick={() => void removeCustomGoalSession(groupKey, label)} className="inline-flex min-h-tap items-center gap-1.5 rounded-control px-2 text-caption font-semibold text-danger hover:bg-danger/10 disabled:opacity-45 md:min-h-9">
+              {canEdit && <button type="button" aria-label={`Excluir sessão ${label}`} title={`Excluir todos os indicadores personalizados de ${label}`} disabled={busy} onClick={() => void removeCustomGoalSession(groupKey, label)} className="inline-flex min-h-tap items-center gap-1.5 rounded-control px-2 text-caption font-semibold text-danger hover:bg-danger/10 disabled:opacity-45 desk:min-h-9">
                 <TrashIcon size={14} aria-hidden="true" />Excluir sessão
               </button>}
             </div>

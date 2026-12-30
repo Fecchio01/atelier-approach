@@ -42,7 +42,7 @@ export function Sheet({ open, onClose, title, description, children }: {
     <div className="ui-sheet-panel material-sheet max-h-[85dvh] w-full overflow-y-auto rounded-t-sheet px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 text-ink shadow-float md:w-[26rem] md:rounded-sheet md:pb-5">
       <div className="flex items-start justify-between gap-3">
         <h2 id={id} className="pt-2 text-headline font-semibold">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Fechar" className="-mr-1.5 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink md:size-9">
+        <button type="button" onClick={onClose} aria-label="Fechar" className="-mr-1.5 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink desk:size-9">
           <XIcon size={18} weight="bold" aria-hidden="true" />
         </button>
       </div>

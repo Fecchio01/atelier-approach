@@ -15,7 +15,8 @@ export function auditPage(page: Page, { minTarget = 24 }: { minTarget?: number }
 function inPage({ minTarget }: { minTarget: number }): Findings {
   const found = { contrast: new Set<string>(), touch: new Set<string>(), clipped: new Set<string>(), covered: new Set<string>(), small: new Set<string>() };
   const controls = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=link],[role=switch]';
-  const modals = [...document.querySelectorAll('dialog:modal')];
+  // An open menu counts like a window: it is meant to cover what is behind it, which is audited without it.
+  const modals = [...document.querySelectorAll('dialog:modal'), ...document.querySelectorAll('[role=menu]')];
   const root: Element = modals[modals.length - 1] ?? document.body;
 
   const ownText = (element: Element) => [...element.childNodes]

@@ -145,7 +145,7 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
       </div>
 
       <details className="text-body text-ink-2 [overflow-wrap:anywhere]">
-        <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-ink-3 md:min-h-9">Ver dados e prioridade</summary>
+        <summary className="flex min-h-tap cursor-pointer items-center text-caption font-semibold text-ink-3 desk:min-h-9">Ver dados e prioridade</summary>
         <dl className="grid gap-2 pb-2">
           {business.address ? <div><dt className="text-caption text-ink-3">Endereço</dt><dd>{business.address}</dd></div> : null}
           <div><dt className="text-caption text-ink-3">Telefone</dt><dd>{business.phone ? <>{publishedPhone ? <a {...contact} href={`tel:${publishedPhone}`} className={detailLink}>{business.phone}</a> : business.phone}</> : 'Não informado'}{business.phoneSource === 'site oficial verificado' ? <span className="ml-2 text-caption text-brand-ink">Publicado no site oficial verificado</span> : null}</dd></div>
@@ -159,7 +159,7 @@ export function LeadCard({ business, result, unit, onApproached, onDiscard }: Le
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
         {discardError ? <p role="alert" className="w-full text-caption text-danger">{discardError}</p> : null}
-        {onDiscard ? <button type="button" onClick={discardProspect} disabled={isDiscarding} className="min-h-tap justify-self-start rounded-control px-3 text-caption text-ink-3 hover:bg-surface-2 hover:text-danger disabled:opacity-60 md:min-h-9">{isDiscarding ? 'Descartando…' : 'Descartar empresa'}</button> : null}
+        {onDiscard ? <button type="button" onClick={discardProspect} disabled={isDiscarding} className="min-h-tap justify-self-start rounded-control px-3 text-caption text-ink-3 hover:bg-surface-2 hover:text-danger disabled:opacity-60 desk:min-h-9">{isDiscarding ? 'Descartando…' : 'Descartar empresa'}</button> : null}
         {savedCrmHref || (business.alreadyWorked && business.crmHref) ? (
           <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-control bg-brand-soft py-1 pl-3 pr-1"><p role={approachStatus ? 'status' : undefined} className="text-body font-medium text-ink">{approachStatus ?? 'Já trabalhada no funil'}</p><Button variant="quiet" onClick={() => router.push(savedCrmHref ?? business.crmHref!)}>Abrir no funil</Button></div>
         ) : isApproaching ? (

@@ -66,8 +66,17 @@ export const test = base.extend<{ persona: Persona | null; errors: string[]; cap
       mkdirSync(folder, { recursive: true });
       const shot = { scale: 'css' as const, animations: 'disabled' as const, style: 'nextjs-portal { display: none }' };
       await page.screenshot({ ...shot, path: path.join(folder, `${screen}.png`) });
-      const tall = await page.evaluate(() => !document.querySelector('dialog:modal') && document.documentElement.scrollHeight > innerHeight + 1);
-      if (tall) await page.screenshot({ ...shot, fullPage: true, path: path.join(folder, `${screen}-inteira.png`) });
+      const tall = await page.evaluate(() => !document.querySelector('dialog:modal, [role=menu]') && document.documentElement.scrollHeight > innerHeight + 1);
+      if (tall) {
+        await page.screenshot({ ...shot, fullPage: true, path: path.join(folder, `${screen}-inteira.png`) });
+        // The headless shell forgets it is a touch screen after a whole-page capture: tell it again.
+        if (testInfo.project.use.hasTouch) {
+          const session = await page.context().newCDPSession(page);
+          await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+          await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+          await session.detach();
+        }
+      }
 
       const findings = await auditPage(page, { minTarget: testInfo.project.use.hasTouch ? 44 : 24 });
       const record: ScreenRecord = { screen: name, device, path: new URL(page.url()).pathname, ...findings, errors: errors.splice(0) };

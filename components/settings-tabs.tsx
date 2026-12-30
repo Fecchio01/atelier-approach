@@ -51,7 +51,7 @@ export function SettingsTabs({ initialTab = 'account', accountPanel, securityPan
 
   return <div className="min-w-0">
     {/* A toolbar of categories, icon over name, so it never competes with the controls below. */}
-    <div role="tablist" aria-label="Categorias de configurações" className="grid grid-cols-4 gap-1 border-b border-line pb-2">
+    <div role="tablist" aria-label="Categorias de configurações" className="grid grid-cols-[repeat(auto-fit,minmax(4.25rem,1fr))] gap-1 border-b border-line pb-2">
       {tabs.map(({ id, label, Icon }, index) => {
         const selected = activeTab === id;
         return <button

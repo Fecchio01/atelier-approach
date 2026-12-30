@@ -97,7 +97,7 @@ export function AgentNextActions() {
     {loading ? <Card className="p-4"><Spinner label="Analisando o funil…" /></Card> : payload?.suggestions.length ? <>
       <ul className="divide-y divide-line rounded-card bg-surface-1">
         {payload.suggestions.slice(0, showAll ? payload.suggestions.length : 3).map((suggestion) => <li key={suggestion.leadId} className="px-4 py-3">
-          <Link href={`/crm?lead=${encodeURIComponent(suggestion.leadId)}`} className="flex min-h-tap max-w-full items-center text-headline font-semibold text-ink [overflow-wrap:anywhere] hover:text-brand-ink md:min-h-9">{suggestion.leadName}</Link>
+          <Link href={`/crm?lead=${encodeURIComponent(suggestion.leadId)}`} className="flex min-h-tap max-w-full items-center text-headline font-semibold text-ink [overflow-wrap:anywhere] hover:text-brand-ink desk:min-h-9">{suggestion.leadName}</Link>
           <p className="text-caption font-semibold text-ink-3">{suggestion.stage} · {suggestion.title}</p>
           <p className="text-body text-ink-2">{suggestion.reason}</p>
           <div className="mt-2 flex flex-wrap gap-2">

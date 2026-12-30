@@ -77,14 +77,14 @@ export function MessageComposer({ leadId, companyName, whatsapp, phone, closed }
   return <section aria-label="Mensagens prontas" className="grid min-w-0 gap-3 rounded-card bg-surface-1 py-3 pl-4 pr-3">
     <div className="flex items-center justify-between gap-2">
       <h3 className="text-headline font-semibold text-ink">Mensagens prontas</h3>
-      <button type="button" aria-label="Fechar mensagens prontas" onClick={() => setOpen(false)} className="-mr-1 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink md:size-9"><XIcon size={18} weight="bold" aria-hidden="true" /></button>
+      <button type="button" aria-label="Fechar mensagens prontas" onClick={() => setOpen(false)} className="-mr-1 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink desk:size-9"><XIcon size={18} weight="bold" aria-hidden="true" /></button>
     </div>
     {!loaded ? error ? <>
       <p role="alert" className="text-body text-danger">{error}</p>
       <Button onClick={() => void load()}>Tentar novamente</Button>
     </> : <Spinner label="Carregando mensagens…" /> : <>
       {loaded.templates.length ? <div role="group" aria-label="Escolha a mensagem" className="flex flex-wrap gap-2">
-        {loaded.templates.map(({ id, title }) => <button key={id} type="button" aria-pressed={id === chosen} disabled={busy} onClick={() => { setError(''); setChosen(id); }} className={`min-h-tap max-w-full rounded-full px-4 text-left text-body font-semibold [overflow-wrap:anywhere] md:min-h-9 ${id === chosen ? 'bg-brand-soft text-brand-ink' : 'bg-surface-2 text-ink-3 hover:text-ink'}`}>{title}</button>)}
+        {loaded.templates.map(({ id, title }) => <button key={id} type="button" aria-pressed={id === chosen} disabled={busy} onClick={() => { setError(''); setChosen(id); }} className={`min-h-tap max-w-full rounded-full px-4 text-left text-body font-semibold [overflow-wrap:anywhere] desk:min-h-9 ${id === chosen ? 'bg-brand-soft text-brand-ink' : 'bg-surface-2 text-ink-3 hover:text-ink'}`}>{title}</button>)}
       </div> : <p className="text-body text-ink-3">Não há mensagem para este nicho. O dono ou um gestor cria em Configurações &gt; Comercial. Você pode escrever a sua abaixo.</p>}
       <TextArea label="Mensagem" rows={6} value={text} readOnly={busy} onChange={(event) => setTyped({ ...typed, [chosen]: event.target.value })}
         hint="Nada é enviado sozinho: o WhatsApp abre com o texto para você conferir." />

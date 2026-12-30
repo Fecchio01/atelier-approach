@@ -32,7 +32,7 @@ export function DashboardActions({ initiallyClosed, reportHref, manages = false 
     <div role="status" aria-label="Fechamento do dia" className="order-last w-full text-caption text-ink-3 empty:sr-only">
       {submitting && !confirming ? 'Fechando o dia…' : closed ? <span className="inline-flex flex-wrap items-center gap-x-2">
         <CheckCircleIcon size={16} weight="fill" className="text-success" aria-hidden="true" />Dia fechado
-        <Link href={reportHref} className="inline-flex min-h-tap items-center font-semibold text-brand-ink md:min-h-9">Abrir relatório de hoje</Link>
+        <Link href={reportHref} className="inline-flex min-h-tap items-center font-semibold text-brand-ink desk:min-h-9">Abrir relatório de hoje</Link>
       </span> : null}
     </div>
     {error && !confirming ? <p role="alert" className="order-last w-full text-caption text-danger">{error}</p> : null}

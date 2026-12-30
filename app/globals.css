@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A wide screen with a mouse: only there may a control be smaller than a finger (44px). */
+@custom-variant desk (@media (min-width: 768px) and (pointer: fine));
+
 /*
  * Design base. Guide: docs/design.md.
  * Components use the Tailwind names declared in @theme below (bg-surface-1,
@@ -280,7 +283,8 @@ nav[aria-label="Navegação principal mobile"] a[aria-current="page"] {
 .company-logo[data-logo-tone="dark"] { background: var(--ui-plate-dark-logo); }
 .company-logo[data-logo-tone="light"] { background: var(--ui-plate-light-logo); }
 
-h1, h2, h3 { text-wrap: balance; }
+/* With the system text enlarged a single long word must break, not push the page sideways. */
+h1, h2, h3 { text-wrap: balance; overflow-wrap: anywhere; }
 p { text-wrap: pretty; }
 
 ::selection {

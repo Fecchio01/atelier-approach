@@ -153,7 +153,7 @@ export function MobileNavigation({
           <div className="mt-auto border-t border-line pt-3">
             <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={onNavigationStart} onClick={closeOnNavigate} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className="flex min-h-14 items-center gap-3 rounded-control px-2 py-2">
               <ProfileAvatar name={user.name} src={user.image} />
-              <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">Configurações · {user.email}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-body font-semibold [overflow-wrap:anywhere]">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">Configurações · {user.email}</span></span>
             </AppNavigationLink>
             <button type="button" aria-haspopup="dialog" onClick={() => { closeDrawer(); openAccounts(); }} className="mt-1 flex min-h-tap w-full items-center gap-3 rounded-control px-3 text-left text-body text-ink-3">
               <ArrowsLeftRightIcon size={18} aria-hidden="true" />

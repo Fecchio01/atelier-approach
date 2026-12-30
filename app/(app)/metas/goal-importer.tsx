@@ -213,26 +213,26 @@ export function GoalImporter({ onApply, disabled = false, onActivityChange }: {
               </label>
             </>}
           </div>
-          <button type="button" aria-label={`Remover sugestão ${index + 1}`} onClick={() => setRows((previous) => previous.filter((item) => item.id !== row.id))} className="inline-flex min-h-tap items-center justify-center gap-1.5 justify-self-start rounded-control px-2 text-caption font-semibold text-danger hover:bg-danger/10 sm:col-span-2 md:min-h-9">
+          <button type="button" aria-label={`Remover sugestão ${index + 1}`} onClick={() => setRows((previous) => previous.filter((item) => item.id !== row.id))} className="inline-flex min-h-tap items-center justify-center gap-1.5 justify-self-start rounded-control px-2 text-caption font-semibold text-danger hover:bg-danger/10 sm:col-span-2 desk:min-h-9">
             <TrashIcon size={14} aria-hidden="true" /> Remover sugestão
           </button>
         </article>)}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-        <button type="button" onClick={() => setRows((previous) => [...previous, { id: crypto.randomUUID(), name: '', target: '', current: '0', destination: 'custom', icon: 'target', group: 'other' }])} className="inline-flex min-h-tap items-center gap-1.5 rounded-control px-2 text-caption font-semibold text-brand-ink hover:bg-brand-soft md:min-h-9">
+        <button type="button" onClick={() => setRows((previous) => [...previous, { id: crypto.randomUUID(), name: '', target: '', current: '0', destination: 'custom', icon: 'target', group: 'other' }])} className="inline-flex min-h-tap items-center gap-1.5 rounded-control px-2 text-caption font-semibold text-brand-ink hover:bg-brand-soft desk:min-h-9">
           <PlusIcon size={14} aria-hidden="true" /> Adicionar outra sugestão
         </button>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy || applying} onClick={() => setReviewOpen(false)} className="inline-flex min-h-tap items-center gap-1.5 rounded-control bg-surface-3 px-3 text-body font-semibold text-ink disabled:opacity-50 md:min-h-9">
+          <button type="button" disabled={busy || applying} onClick={() => setReviewOpen(false)} className="inline-flex min-h-tap items-center gap-1.5 rounded-control bg-surface-3 px-3 text-body font-semibold text-ink disabled:opacity-50 desk:min-h-9">
             <XIcon size={14} aria-hidden="true" /> Fechar revisão
           </button>
-          <button type="button" disabled={busy || applying} onClick={() => void apply()} className="min-h-tap rounded-control bg-surface-3 px-4 text-body font-semibold text-ink disabled:cursor-wait disabled:opacity-60 md:min-h-9">{applying ? 'Aplicando e salvando…' : 'Aplicar e salvar metas'}</button>
+          <button type="button" disabled={busy || applying} onClick={() => void apply()} className="min-h-tap rounded-control bg-surface-3 px-4 text-body font-semibold text-ink disabled:cursor-wait disabled:opacity-60 desk:min-h-9">{applying ? 'Aplicando e salvando…' : 'Aplicar e salvar metas'}</button>
         </div>
       </div>
     </fieldset>}
     {rows.length > 0 && !reviewOpen && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
       <p className="text-caption text-ink-3">{rows.length} sugestões aguardando revisão; ainda não foram aplicadas.</p>
-      <button type="button" disabled={interactionDisabled} onClick={() => setReviewOpen(true)} className="min-h-tap rounded-control px-3 text-caption font-semibold text-brand-ink hover:bg-brand-soft disabled:opacity-50 md:min-h-9">Revisar sugestões</button>
+      <button type="button" disabled={interactionDisabled} onClick={() => setReviewOpen(true)} className="min-h-tap rounded-control px-3 text-caption font-semibold text-brand-ink hover:bg-brand-soft disabled:opacity-50 desk:min-h-9">Revisar sugestões</button>
     </div>}
     {notice && <p role="status" className="mt-3 text-caption text-ink-2">{notice}</p>}
     </>}
