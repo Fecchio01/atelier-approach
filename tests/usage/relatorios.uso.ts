@@ -216,3 +216,36 @@ test('importar resultados pelo menu do Painel e pela busca chega ao importador',
   await page.getByRole('option', { name: /Importar resultados/ }).click();
   await expect(page.getByRole('heading', { name: 'Importar resultados (PDF)' })).toBeInViewport();
 });
+
+test.describe('ciclo passado', () => {
+  test.use({ persona: null });
+
+  test('um ciclo passado diz se é semanal ou mensal', async ({ page, capture }, info) => {
+    const id = `rel-ciclo-${info.project.name}`;
+    const email = await company(id, 'um');
+    const db = new PrismaClient({ datasources: { db: { url: usageDatabaseUrl() } } });
+    const day = 86_400_000;
+    const midnight = new Date(`${new Date(Date.now() - 70 * day).toISOString().slice(0, 10)}T03:00:00.000Z`);
+    try {
+      for (const [periodKind, days] of [['WEEKLY', 7], ['MONTHLY', 30]] as const) {
+        const periodStart = midnight;
+        await db.goal.upsert({
+          where: { organizationId_ownerId_periodKind_periodStart: { organizationId: id, ownerId: '__team__', periodKind, periodStart } },
+          create: { organizationId: id, ownerId: '__team__', periodKind, periodStart, periodEnd: new Date(periodStart.getTime() + days * day) },
+          update: {}
+        });
+      }
+    } finally { await db.$disconnect(); }
+    await page.goto('/login');
+    await page.getByLabel('E-mail').fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+
+    for (const [period, name] of [['week', 'Ciclo semanal'], ['month', 'Ciclo mensal']]) {
+      await open(page, `/relatorios?period=${period}&start=${encodeURIComponent(midnight.toISOString())}`);
+      await expect(page.getByText(new RegExp(`${name} · período analisado`, 'i'))).toBeVisible();
+      await capture(`relatorios-${name.toLowerCase().replace(' ', '-')}`);
+    }
+  });
+});

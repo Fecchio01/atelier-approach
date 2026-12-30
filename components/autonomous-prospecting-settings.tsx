@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { CircleNotchIcon, PlusIcon, XIcon } from '@phosphor-icons/react';
-import { AUTONOMOUS_PROSPECTING_NICHE_SUGGESTIONS } from '@/lib/research/autonomous';
+import { AUTONOMOUS_PROSPECTING_NICHE_SUGGESTIONS, getNextRunLabel } from '@/lib/research/autonomous';
 import { DarwinAvatar } from './darwin-avatar';
 import { Button, Field, Group, Row, Select } from './ui';
 
@@ -132,16 +132,4 @@ export function AutonomousProspectingSettings({ initialEnabled, initialDailyLimi
 
 function normalizeNiche(niche: string) {
   return niche.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
-}
-
-function getNextRunLabel(time: string) {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
-  }).formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
-  const today = `${part('year')}-${part('month')}-${part('day')}`;
-  const next = new Date(`${today}T12:00:00-03:00`);
-  if (Number(part('hour')) >= Number(time.slice(0, 2))) next.setUTCDate(next.getUTCDate() + 1);
-  return `${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit' }).format(next)} às ${time}`;
 }

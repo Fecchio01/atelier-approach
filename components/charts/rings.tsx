@@ -25,7 +25,8 @@ function Arc({ center, radius, width, ratio, color }: { center: number; radius: 
 }
 
 export function Rings({ rings, size = 176, width = 16, gap = 3, className = '' }: {
-  rings: { ratio: number; color?: string }[];
+  /** `mark` is where the ring should be by now, as a share of the target. */
+  rings: { ratio: number; color?: string; mark?: number | null }[];
   size?: number;
   width?: number;
   gap?: number;
@@ -34,6 +35,9 @@ export function Rings({ rings, size = 176, width = 16, gap = 3, className = '' }
   const center = size / 2;
   return <svg aria-hidden="true" width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={`shrink-0 ${className}`}>
     {rings.map((ring, index) => <Arc key={index} center={center} radius={center - width / 2 - index * (width + gap)} width={width} ratio={ring.ratio} color={ring.color ?? ringColors[index]} />)}
+    {/* Drawn last so no arc covers it. */}
+    {rings.map((ring, index) => ring.mark == null ? null : <line key={index} data-pace={ring.mark} x1={center} x2={center}
+      y1={index * (width + gap)} y2={index * (width + gap) + width} strokeWidth="2" style={{ stroke: 'var(--ui-ink)' }} transform={`rotate(${ring.mark * 360} ${center} ${center})`} />)}
   </svg>;
 }
 

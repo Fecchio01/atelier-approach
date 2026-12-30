@@ -74,3 +74,18 @@ describe('goal rings on the Painel', () => {
     expect(html).toContain('Ver as outras 6 metas e indicadores');
   });
 });
+
+describe('where the team should be today', () => {
+  test('is marked on the ring, explained and said in words', () => {
+    const html = render({ approaches: 3 }, { approaches: 30 });
+
+    expect(html.match(/data-pace="/g)).toHaveLength(1);
+    expect(read(html)).toContain('O traço no anel marca o ritmo de hoje');
+    expect(read(html)).toContain('Ritmo de hoje: 15');
+  });
+
+  test('is not marked once the period is over, nor on a rate', () => {
+    expect(render({ approaches: 1 }, { approaches: 30 }, { elapsed: 1, daysLeft: 0 })).not.toContain('data-pace');
+    expect(render({ approaches: 1, conversionRate: 10 }, { conversionRate: 20 })).not.toContain('data-pace');
+  });
+});

@@ -122,3 +122,23 @@ test('metas se atualiza sem recarregar depois de importar e de remover o lote', 
   await capture('metas-depois-de-remover');
   expect(await samePage(), 'a página não pode ter sido recarregada').toBe(true);
 });
+
+test('um número mal escrito é recusado e a meta guardada continua', async ({ page, capture }) => {
+  await open(page, '/metas');
+  const weekly = page.getByRole('tabpanel', { name: 'Semanal' });
+  const field = weekly.getByRole('spinbutton', { name: 'Meta para reuniões' });
+  const saved = weekly.getByRole('status').filter({ hasText: /meta semanal da equipe salva/i });
+  await field.fill('7');
+  await weekly.getByRole('button', { name: 'Salvar metas' }).click();
+  await expect(saved).toBeVisible();
+
+  await field.fill('');
+  await field.pressSequentially('1e');
+  await weekly.getByRole('spinbutton', { name: 'Meta para interesses' }).fill('12');
+  await weekly.getByRole('button', { name: 'Salvar metas' }).click();
+
+  await expect(weekly.getByText('Escreva só números.')).toBeVisible();
+  await capture('metas-numero-invalido', { strict: true });
+  await open(page, '/metas');
+  await expect(field).toHaveValue('7');
+});
