@@ -23,10 +23,16 @@ const timeoutMs = 8_000;
 export const sendPush: PushSender = async ({ endpoint, p256dh, auth }, message, { ttl }) => {
   const settings = vapidSettings();
   if (!settings) return 'rejected';
+  const request = [{ endpoint, keys: { p256dh, auth } }, JSON.stringify(message), { vapidDetails: settings, TTL: ttl, timeout: timeoutMs, urgency: 'normal' as const }] as const;
   try {
-    await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(message), {
-      vapidDetails: settings, TTL: ttl, timeout: timeoutMs, urgency: 'normal'
-    });
+    // Signs and encrypts without sending: a wrong key on the server must not count as a notice given.
+    webpush.generateRequestDetails(...request);
+  } catch (error) {
+    console.error('[push] A notice could not be prepared', { reason: error instanceof Error ? error.name : 'unknown' });
+    return 'rejected';
+  }
+  try {
+    await webpush.sendNotification(...request);
     return 'sent';
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;

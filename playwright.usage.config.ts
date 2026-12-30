@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { loadEnvConfig } from '@next/env';
 import { defineConfig } from '@playwright/test';
+import webpush from 'web-push';
 
 import { baseURL, emailOutbox, outputDir, port, usageDatabaseUrl, usageRoot } from './tests/usage/support/env';
 
@@ -14,6 +15,10 @@ const blank = Object.fromEntries([
   'MESSAGING_PROVIDER_NAME', 'MESSAGING_WEBHOOK_SECRET', 'CRON_SECRET', 'VERCEL', 'VERCEL_OIDC_TOKEN',
   'AUTH_INTERNAL_EMAIL', 'AUTH_INTERNAL_PASSWORD', 'AUTH_INTERNAL_SECONDARY_EMAIL', 'AUTH_INTERNAL_SECONDARY_PASSWORD'
 ].map((name) => [name, '']));
+
+// Keys made for this run only: the notices are on, and the network guard keeps anything from leaving.
+// USAGE_NO_PUSH=1 runs the system as it is without them.
+const vapid = process.env.USAGE_NO_PUSH ? { publicKey: '', privateKey: '' } : webpush.generateVAPIDKeys();
 
 // USAGE_BUILD names a finished `next build` folder: lighter than the dev server, and it is what goes live.
 const built = process.env.USAGE_BUILD;
@@ -66,6 +71,9 @@ export default defineConfig({
       EMAIL_FROM: 'Arvello Approach <nao-responda@arvello.test>',
       APP_URL: baseURL,
       USAGE_EMAIL_OUTBOX: emailOutbox,
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      VAPID_SUBJECT: vapid.publicKey && 'mailto:testes@arvello.test',
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(guard)} --require ${JSON.stringify(outbox)}`.trim()
     }
   }

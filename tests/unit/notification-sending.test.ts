@@ -196,8 +196,8 @@ describe('resumo da manhã', () => {
 
     const { items } = await runAsOrganization('arvello', () => getTodayQueue(at('08:10')));
     expect(filterQueue(items, 'mine', 'nt-ana')).toHaveLength(2);
-    expect(to('nt-ana')).toEqual([{ endpoint: 'nt-ana', title: 'Resumo da manhã', body: 'Arvello: 2 empresas suas em Hoje. 1 da equipe sem responsável.', url: '/avisos/abrir?conta=nt-ana&para=hoje', tag: 'nt-ana:morning', ttl: expect.any(Number) }]);
-    expect(to('nt-bia')).toMatchObject([{ body: 'Arvello: 1 da equipe sem responsável.' }]);
+    expect(to('nt-ana')).toEqual([{ endpoint: 'nt-ana', title: 'Resumo da manhã', body: 'Arvello: 2 empresas suas em Hoje. 1 empresa da equipe sem responsável.', url: '/avisos/abrir?conta=nt-ana&para=hoje', tag: 'nt-ana:morning', ttl: expect.any(Number) }]);
+    expect(to('nt-bia')).toMatchObject([{ body: 'Arvello: 1 empresa da equipe sem responsável.' }]);
     // Nothing to say in the other company: no notice at all.
     expect(to('nt-outro')).toEqual([]);
   });

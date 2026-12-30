@@ -113,7 +113,7 @@ export function NotificationSettings({ publicKey }: { publicKey: string }) {
         {device === 'blocked' ? <Row>
           <p className="text-body text-ink-2">{isAppleTouch()
             ? 'Abra os Ajustes do aparelho, toque em Notificações, escolha Arvello Approach e ative Permitir Notificações. Depois volte aqui.'
-            : 'No navegador, toque no ícone ao lado do endereço (cadeado ou ajustes), abra Notificações, escolha Permitir e recarregue a página.'}</p>
+            : 'No navegador, abra o ícone ao lado do endereço (cadeado ou ajustes), entre em Notificações, escolha Permitir e recarregue a página.'}</p>
         </Row> : null}
         {device === 'install' ? <Row>
           <ol className="list-decimal space-y-1 pl-5 text-body text-ink-2">

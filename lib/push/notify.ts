@@ -101,7 +101,7 @@ async function notifyCompany(organizationId: string, now: Date, send: PushSender
       const nobodys = queue.filter((item) => item.reasons.every((reason) => !reason.ownerId)).length;
       const parts = [
         mine ? `${plural(mine, 'empresa sua', 'empresas suas')} em Hoje.` : '',
-        nobodys ? `${nobodys} da equipe sem responsável.` : ''
+        nobodys ? `${plural(nobodys, 'empresa', 'empresas')} da equipe sem responsável.` : ''
       ].filter(Boolean);
       if (parts.length) notices.push({ kind: 'morning', keys: [`morning:${today}`], title: 'Resumo da manhã', body: `${name}: ${parts.join(' ')}`, target: { para: 'hoje' } });
     }
