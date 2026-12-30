@@ -68,7 +68,7 @@ for (const [theme, index] of [['dark', 3], ['light', 5]] as const) {
 
     // The card of the funnel shows the value of the newest version.
     await window.getByRole('button', { name: 'Fechar detalhes' }).click();
-    await expect(page.getByRole('button', { name: `Abrir detalhes de ${name}`, exact: true })).toContainText('4.280');
+    await expect(page.getByRole('button', { name: `Abrir detalhes de ${name}`, exact: true })).toContainText('R$ 2.500 + R$ 1.780/mês');
   });
 }
 
