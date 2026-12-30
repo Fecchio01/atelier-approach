@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/lib/request-brand', () => ({ getRequestBrand: vi.fn(async () => null) }));
+vi.mock('@/lib/device-accounts', () => ({ pageAccount: vi.fn(async () => '') }));
 
 import { generateMetadata } from '../../app/layout';
 
