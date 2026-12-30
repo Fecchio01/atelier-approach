@@ -1,6 +1,7 @@
 import NextAuth from 'next-auth';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 
+import { accountChangedHeader, accountChangedMessage, accountHeader } from '@/lib/account-page';
 import authConfig from '@/lib/auth-config';
 
 const { auth } = NextAuth(authConfig);
@@ -18,7 +19,11 @@ const publicProposalHeaders = {
   'content-security-policy': "frame-ancestors 'none'"
 };
 
-export default auth((request) => {
+const unsafe = (method: string) => !['GET', 'HEAD', 'OPTIONS'].includes(method);
+/** Browsers name the site of what they send; scripts that carry their own cookie do not. */
+const fromBrowser = (headers: Headers) => headers.has('origin') || headers.has('sec-fetch-site');
+
+const guarded = auth((request) => {
   const { pathname } = request.nextUrl;
   const proposal = publicProposal.exec(pathname);
   if (proposal) {
@@ -40,8 +45,23 @@ export default auth((request) => {
   const isPublicPwaAsset = pathname === '/manifest.webmanifest'
     || pathname === '/manifest-v7.webmanifest'
     || pathname.startsWith('/icons/');
+  // The accounts of this device: reachable signed out, and the route checks every request itself.
+  const isDeviceAccounts = pathname === '/api/accounts';
+  const isPublic = pathname === '/login' || pathname === '/cadastro' || pathname.startsWith('/convite/') || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset;
 
-  if (pathname === '/login' || pathname === '/cadastro' || pathname.startsWith('/convite/') || isRequiredAuthEndpoint || isPublicCronEndpoint || isMessagingWebhook || isPublicBrandAsset || isPublicDarwinAsset || isPublicPwaAsset) {
+  // A page drawn for one account never reads or writes in another: all tabs share one cookie, so
+  // the page says whose it is and the server compares. A browser that does not say it sends nothing.
+  const account = request.auth?.user?.id;
+  if (account) {
+    const page = request.headers.get(accountHeader);
+    const refused = page !== null ? page !== account
+      : unsafe(request.method) && !isPublic && !isDeviceAccounts && fromBrowser(request.headers);
+    if (refused) {
+      return NextResponse.json({ error: accountChangedMessage }, { status: 409, headers: { [accountChangedHeader]: '1', 'cache-control': 'no-store' } });
+    }
+  }
+
+  if (isPublic || isDeviceAccounts) {
     return NextResponse.next();
   }
 
@@ -51,6 +71,28 @@ export default auth((request) => {
 
   return NextResponse.redirect(new URL('/login', request.url));
 });
+
+/*
+ * next-auth renews the session cookie on every answer. One that arrives late, asked for before the
+ * person switched accounts, would put the previous account back; and it would make an account nobody
+ * asked to remember last for a month. So only the opening of a whole page renews it.
+ */
+function renewOnlyOnNavigation(request: NextRequest & { auth?: { user?: { remember?: boolean } } | null }, response: Response) {
+  const navigation = request.method === 'GET' && request.headers.get('sec-fetch-dest') === 'document';
+  if (navigation && request.auth?.user?.remember !== false) return response;
+  const cookies = response.headers.getSetCookie();
+  response.headers.delete('set-cookie');
+  for (const cookie of cookies) {
+    if (!/^(__Secure-)?authjs\.session-token(\.\d+)?=/.test(cookie)) response.headers.append('set-cookie', cookie);
+  }
+  return response;
+}
+
+export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  const run = guarded as unknown as (request: NextRequest, event: NextFetchEvent) => Response | Promise<Response>;
+  const result = run(request, event);
+  return result instanceof Response ? renewOnlyOnNavigation(request, result) : result.then((response) => renewOnlyOnNavigation(request, response));
+}
 
 export const config = {
   matcher: ['/((?!_next/static|_next/image|favicon.ico|.well-known/workflow/).*)']
