@@ -35,8 +35,9 @@ async function company(id: string, filled: boolean) {
     const task = (leadId: string, title: string, days: number, assigneeId: string) =>
       db.crmTask.create({ data: { leadId, title, type: 'WHATSAPP', dueDate: at(days), assigneeId, createdById: me, updatedById: me } });
 
-    // Today in Brasília, a little ahead of now, so the meeting is still to come.
-    await lead('Clínica Bem Estar', { stage: 'MEETING', meetingAt: new Date(now + 20 * 60_000) });
+    // Today in Brasília, a little ahead of now, so the meeting is still to come, even late at night.
+    const lastMinute = Math.ceil((now - 3 * 36e5) / day) * day + 3 * 36e5 - 60_000;
+    await lead('Clínica Bem Estar', { stage: 'MEETING', meetingAt: new Date(Math.min(now + 20 * 60_000, lastMinute)) });
     const late = await lead('Restaurante e Cervejaria Recanto do Pescador da Praia Grande', { stage: 'PROPOSAL', stageEnteredAt: at(-4) });
     await task(late.id, 'Enviar as fotos do último box de vidro instalado', -3, me);
     const back = await lead('Padaria Estrela', { stage: 'FOLLOW_UP' });
