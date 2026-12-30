@@ -32,7 +32,7 @@ type View = 'list' | 'map';
 // The map, and Leaflet with it, is only downloaded when someone opens it.
 const ResearchMap = dynamic<ResearchMapProps<ScoredBusiness>>(
   () => import('@/components/research-map').then((module) => module.default<ScoredBusiness>, () => MapUnavailable),
-  { ssr: false, loading: () => <Skeleton className="h-[65dvh] max-h-[44rem] min-h-80 w-full !rounded-card" /> }
+  { ssr: false, loading: () => <Skeleton className="h-[62dvh] max-h-[44rem] min-h-80 w-full !rounded-card" /> }
 );
 
 function MapUnavailable({ onShowList }: ResearchMapProps<ScoredBusiness>) {

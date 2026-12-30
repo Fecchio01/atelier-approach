@@ -199,7 +199,7 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
       <Button variant="quiet" onClick={onShowList}>Ver na lista</Button>
     </div> : null}
 
-    {hasPoints ? <div ref={frame} className="research-map relative isolate h-[65dvh] max-h-[44rem] min-h-80 scroll-mb-24 scroll-mt-20 overflow-clip rounded-card bg-surface-2 md:scroll-mb-4">
+    {hasPoints ? <div ref={frame} className="research-map relative isolate h-[62dvh] max-h-[44rem] min-h-80 scroll-mb-24 scroll-mt-20 overflow-clip rounded-card bg-surface-2 md:scroll-mb-4">
       <div ref={container} role="region" aria-label="Mapa das empresas. Use as setas para mover e as teclas mais e menos para aproximar. A lista traz as mesmas empresas." className="absolute inset-0" />
 
       {tilesFailed ? <div role="status" className="material-sheet absolute left-14 right-2 top-2 z-[1001] flex flex-wrap items-center justify-between gap-x-2 rounded-card px-3 py-1.5 shadow-float md:right-auto md:max-w-sm">
@@ -217,8 +217,9 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
           transition={springs.ui}
-          // Above the attribution, which stays readable, and below the zoom buttons when there is room.
-          className="ui-quiet-focus absolute inset-x-2 bottom-16 z-[1002] flex max-h-[max(16rem,calc(100%-11rem))] flex-col overflow-clip rounded-card bg-surface-1 shadow-float md:bottom-10 md:left-auto md:top-2 md:max-h-none md:w-[24rem]"
+          // Above the attribution, which stays readable. On a phone it takes what it needs of the rest,
+          // so the card's actions are there without scrolling.
+          className="ui-quiet-focus absolute inset-x-2 bottom-12 z-[1002] flex max-h-[calc(100%-3.5rem)] flex-col overflow-clip rounded-card bg-surface-1 shadow-float md:bottom-auto md:left-auto md:top-2 md:max-h-[calc(100%-3rem)] md:w-[24rem]"
         >
           <div className="flex items-center gap-1 pl-4 pr-1 pt-1">
             {chosen && listed.length > 1 ? <button type="button" onClick={() => setSelection({ ids: selection!.ids, chosen: null })} aria-label="Voltar aos nomes" className="-ml-3 flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink md:size-9"><ArrowLeftIcon size={18} weight="bold" aria-hidden="true" /></button> : null}
