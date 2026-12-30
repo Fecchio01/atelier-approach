@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { table } from '@/lib/db-schema';
 import { ProspectFeedbackReason } from '@prisma/client';
 import { saveCandidateFeedback } from '@/lib/research/feedback';
 
@@ -20,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const { id } = await params;
   const result = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "atelier"."ProspectCandidate" WHERE "id" = ${id} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM ${table('ProspectCandidate')} WHERE "id" = ${id} AND "organizationId" = ${await currentOrganizationId()} FOR UPDATE`;
     const candidate = await tx.prospectCandidate.findUnique({
       where: { id },
       select: {

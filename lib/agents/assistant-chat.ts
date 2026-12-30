@@ -17,6 +17,7 @@ import { buildRecommendations, buildReport, getRecentReportRange } from '@/lib/r
 import { getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { createDarwinGoalSuggestion, type GoalSuggestionResult } from '@/lib/agents/goal-planner';
 import type { GoalMetricKey } from '@/lib/metrics';
+import { normalizeFunnelStage, stageLabels } from '@/lib/funnel';
 
 const MAX_OUTPUT_TOKENS = 600;
 const QUESTIONS_SPENT = 'Você chegou ao limite de 100 perguntas ao Darwin por hoje. Amanhã ele volta a responder com inteligência artificial.';
@@ -614,7 +615,7 @@ function buildLocalReply(message: string, input: {
   const lead = input.lead;
   if (lead) {
     const channels = [lead.hasWhatsapp ? 'WhatsApp cadastrado' : null, lead.hasInstagram ? 'Instagram cadastrado' : null, lead.hasWebsite ? 'site cadastrado' : null].filter(Boolean);
-    const stageLabel = leadStageLabel(lead.stage);
+    const stageLabel = stageLabels[normalizeFunnelStage(lead.stage)];
     if (/proxim|proximo|passo|faco|fazer|sugest/.test(lowerMessage)) {
       const nextStep: Record<string, string> = {
         NEW: 'Confira os dados e escolha um canal de primeiro contato.',
@@ -686,14 +687,6 @@ function researchStatusLabel(status: string) {
   return labels[status] ?? 'com status desconhecido';
 }
 
-function leadStageLabel(stage: string) {
-  const labels: Record<string, string> = {
-    NEW: 'Nova', CONTACTED: 'Abordado', IN_CONVERSATION: 'Em conversa', QUALIFIED: 'Qualificado',
-    PROPOSAL: 'Proposta enviada', MEETING: 'Reunião', INTEREST: 'Com interesse', FOLLOW_UP: 'Follow-up',
-    WON: 'Ganho', NO_RESPONSE: 'Sem resposta', DISCARDED: 'Descartado'
-  };
-  return labels[stage] ?? stage;
-}
 
 async function generateGeminiReply(
   message: string,

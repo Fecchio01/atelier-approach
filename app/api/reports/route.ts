@@ -133,6 +133,8 @@ function createDailyPdfSections(snapshot: DailyReportSnapshot): ReportPdfSection
       `Abordagens: ${summary.approaches}`,
       `Interesses: ${summary.interests}`,
       `Reuniões e retornos: ${summary.meetings}`,
+      // Days closed before this count existed do not carry it.
+      `Propostas enviadas: ${summary.proposalsSent ?? 0}`,
       `Vendas: ${summary.sales}`,
       `Receita vendida: ${moneyFormatter.format(summary.revenue)}`,
       `Mensalidade (MRR): ${moneyFormatter.format(summary.mrr)}`,

@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { CopyIcon, PaperPlaneTiltIcon, XIcon } from '@phosphor-icons/react';
 import { DarwinAvatar } from './darwin-avatar';
 import { Button, fieldClass, Spinner } from './ui';
+import { normalizeFunnelStage, stageLabels } from '@/lib/funnel';
 
 type ChatSources = {
   preparedAt: string;
@@ -227,14 +228,5 @@ function SourceNote({ sources }: { sources: ChatSources }) {
     : sources.researchStatus
       ? `pesquisa de ${date(`${sources.researchDate}T12:00:00-03:00`)} · ${sources.researchCandidates} empresas`
       : `sem pesquisa em ${date(`${sources.researchDate}T12:00:00-03:00`)} · prevista às ${sources.scheduledTime}`;
-  return <p className="mt-3 border-t border-line pt-2 text-caption text-ink-3">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${leadStageLabel(sources.lead.stage)}` : research} · {reportRange} · consultado às {time} · {sources.engine === 'GEMINI' ? 'Gemini (faixa gratuita)' : sources.localReason === 'ERROR' ? 'resposta local (IA indisponível agora)' : sources.localReason === 'DISABLED' ? 'resposta local (IA desativada)' : sources.localReason === 'QUOTA' ? 'resposta local (limite de hoje atingido)' : 'resposta do sistema'}</p>;
-}
-
-function leadStageLabel(stage: string) {
-  const labels: Record<string, string> = {
-    NEW: 'Nova', CONTACTED: 'Abordado', IN_CONVERSATION: 'Em conversa', QUALIFIED: 'Qualificado',
-    PROPOSAL: 'Proposta enviada', MEETING: 'Reunião', INTEREST: 'Com interesse', FOLLOW_UP: 'Follow-up',
-    WON: 'Ganho', NO_RESPONSE: 'Sem resposta', DISCARDED: 'Descartado'
-  };
-  return labels[stage] ?? stage;
+  return <p className="mt-3 border-t border-line pt-2 text-caption text-ink-3">Dados: {sources.lead ? `cadastro de ${sources.lead.name} · etapa ${stageLabels[normalizeFunnelStage(sources.lead.stage)]}` : research} · {reportRange} · consultado às {time} · {sources.engine === 'GEMINI' ? 'Gemini (faixa gratuita)' : sources.localReason === 'ERROR' ? 'resposta local (IA indisponível agora)' : sources.localReason === 'DISABLED' ? 'resposta local (IA desativada)' : sources.localReason === 'QUOTA' ? 'resposta local (limite de hoje atingido)' : 'resposta do sistema'}</p>;
 }
