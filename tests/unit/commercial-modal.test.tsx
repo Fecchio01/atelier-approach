@@ -6,7 +6,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 // Icon loading is unrelated to commercial behavior; keep the real modal and controls.
 vi.mock('@phosphor-icons/react', () => ({
-  ArrowSquareOutIcon: () => null, GlobeIcon: () => null, InstagramLogoIcon: () => null,
+  ArrowSquareOutIcon: () => null, FileTextIcon: () => null, GlobeIcon: () => null, InstagramLogoIcon: () => null,
   MapPinIcon: () => null, PhoneIcon: () => null, StorefrontIcon: () => null,
   TrashIcon: () => null, WhatsappLogoIcon: () => null, XIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, CircleNotchIcon: () => null
 }));
