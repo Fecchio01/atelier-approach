@@ -95,7 +95,7 @@ async function report({ period, start }: Extract<ExportRequest, { kind: 'report'
     [], ['Totais'],
     ['Indicador', 'Valor'],
     ['Receita vendida', money(data.revenue.sales)],
-    ['MRR', money(data.revenue.mrr)],
+    ['Mensalidade (MRR)', money(data.revenue.mrr)],
     ['Abordagens', data.conversion.approaches],
     ['Interesses', actuals.interests],
     ['Reuniões', actuals.meetings],

@@ -40,7 +40,7 @@ export function getDashboardPendingActions(leads: DashboardActionLead[], now: Da
   for (const lead of leads) {
     if (lead.postFollowUpAt) continue;
     const stage = normalizeFunnelStage(lead.stage);
-    const leadName = lead.name?.trim() || 'Lead sem nome';
+    const leadName = lead.name?.trim() || 'Empresa sem nome';
 
     if (stage === 'IN_CONVERSATION' || stage === 'QUALIFIED') {
       if (!Number.isFinite(lead.stageEnteredAt.valueOf())) continue;
@@ -65,7 +65,7 @@ export function getDashboardPendingActions(leads: DashboardActionLead[], now: Da
     if (!lead.meetingAt) {
       actions.push({
         leadId: lead.id, leadName, stage: stageLabels[stage], kind: 'MEETING_UNSCHEDULED',
-        title: 'Agendar reunião', detail: 'Este lead está na etapa Reunião sem data e hora registradas.', actionAt: null
+        title: 'Agendar reunião', detail: 'Esta empresa está na etapa Reunião sem data e hora registradas.', actionAt: null
       });
       continue;
     }

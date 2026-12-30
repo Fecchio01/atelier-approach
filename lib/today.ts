@@ -89,7 +89,7 @@ function stalledReason(lead: QueueLead, now: Date): Reason {
   const title = lead.stage === 'MEETING' ? 'Reunião sem data marcada'
     : lead.postFollowUpAt ? `Sem contato desde o retorno há ${idle}`
     : lead.stage === 'QUALIFIED' ? `Qualificada sem próximo passo há ${idle}`
-    : lead.stage === 'FOLLOW_UP' ? `Follow-up sem data há ${idle}`
+    : lead.stage === 'FOLLOW_UP' ? `Retorno sem data há ${idle}`
     : `Conversa parada há ${idle}`;
   return { ...base, kind: 'STALLED', tier: 5, title, summary: lead.stage === 'MEETING' ? 'reunião sem data' : 'conversa parada' };
 }

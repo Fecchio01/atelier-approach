@@ -76,7 +76,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   return <Row className="justify-between"><span className="text-body text-ink">{label}</span><span className="min-w-0 text-right text-body text-ink-3">{value}</span></Row>;
 }
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ password?: string; aba?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   const [params, services, followUpDelayDays, automationSettings] = await Promise.all([
@@ -85,7 +85,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     getFollowUpDelayDays(),
     prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } })
   ]);
-  const initialTab = getSettingsInitialTab(params.password);
+  const initialTab = getSettingsInitialTab(params.password, params.aba);
   const theme = parseTheme((await cookies()).get(themeCookie)?.value);
   const manages = canManage(user);
   const automation = {
@@ -102,7 +102,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return <div className="mx-auto max-w-2xl space-y-section p-page pt-6 md:pt-12">
     <div>
-      <Link href="/painel" className={buttonClass('quiet', '-ml-4 mb-2')}><ArrowLeftIcon size={16} aria-hidden="true" /> Voltar ao painel</Link>
+      <Link href="/painel" className={buttonClass('quiet', '-ml-4 mb-2')}><ArrowLeftIcon size={16} aria-hidden="true" /> Voltar ao Painel</Link>
       <PageHeading eyebrow="Sua conta" title="Configurações" description="Gerencie suas informações, segurança e preferências comerciais." />
     </div>
 
@@ -128,7 +128,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           example={{ empresa: 'Padaria Exemplo', nicho: 'padaria', cidade: company?.cities[0]?.city ?? 'Campinas', 'seu nome': user.name ?? '', 'sua empresa': company?.name ?? '' }}
         />}
         followUp={manages ? <FollowUpSettings followUpDelayDays={followUpDelayDays} /> : <Group title="Prazo de retorno" footer={onlyManagers}>
-          <Fact label="Follow-up sem data escolhida" value={`${followUpDelayDays} ${followUpDelayDays === 1 ? 'dia' : 'dias'}`} />
+          <Fact label="Retorno sem data escolhida" value={`${followUpDelayDays} ${followUpDelayDays === 1 ? 'dia' : 'dias'}`} />
         </Group>}
       />}
       automationPanel={!manages ? <Group title="Pesquisa diária de empresas" footer={onlyManagers}>

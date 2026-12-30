@@ -36,7 +36,7 @@ const goalSelect = {
 } as const;
 const metricLabels: Record<GoalMetricKey, string> = {
   approaches: 'Abordagens', interests: 'Interesses', meetings: 'Reuniões e retornos', proposalsSent: 'Propostas enviadas', sales: 'Vendas',
-  revenue: 'Receita vendida', mrr: 'MRR', followUpsCompleted: 'Follow-ups concluídos', conversionRate: 'Conversão'
+  revenue: 'Receita vendida', mrr: 'Mensalidade (MRR)', followUpsCompleted: 'Retornos concluídos', conversionRate: 'Conversão'
 };
 
 function localDateKey(value: Date) {
@@ -135,8 +135,8 @@ function createDailyPdfSections(snapshot: DailyReportSnapshot): ReportPdfSection
       `Reuniões e retornos: ${summary.meetings}`,
       `Vendas: ${summary.sales}`,
       `Receita vendida: ${moneyFormatter.format(summary.revenue)}`,
-      `MRR: ${moneyFormatter.format(summary.mrr)}`,
-      `Follow-ups concluídos: ${summary.followUpsCompleted}`,
+      `Mensalidade (MRR): ${moneyFormatter.format(summary.mrr)}`,
+      `Retornos concluídos: ${summary.followUpsCompleted}`,
       `Conversão: ${formatPercent(summary.conversionRate)}`
     ] },
     { title: 'Atividades por canal', lines: summary.channels.map(channelLine) },
@@ -185,8 +185,8 @@ async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyM
       `Ganhos: ${report.conversion.wins}`,
       `Conversão: ${report.conversion.approaches || report.conversion.rateSource === 'reported' ? report.conversion.reportedRate !== undefined ? `${numberFormatter.format(report.conversion.reportedRate)}%` : formatPercent(report.goalActuals.conversionRate) : 'sem abordagens'}`,
       `Receita vendida: ${moneyFormatter.format(report.revenue.sales)}`,
-      `MRR: ${moneyFormatter.format(report.revenue.mrr)}`,
-      `Follow-ups: ${plural(report.followUps.pending, 'pendente', 'pendentes')}, ${plural(report.followUps.completed, 'concluído', 'concluídos')}, ${plural(report.followUps.cancelled, 'cancelado', 'cancelados')}, ${plural(report.followUps.overdue, 'vencido', 'vencidos')}`
+      `Mensalidade (MRR): ${moneyFormatter.format(report.revenue.mrr)}`,
+      `Retornos: ${plural(report.followUps.pending, 'pendente', 'pendentes')}, ${plural(report.followUps.completed, 'concluído', 'concluídos')}, ${plural(report.followUps.cancelled, 'cancelado', 'cancelados')}, ${plural(report.followUps.overdue, 'vencido', 'vencidos')}`
     ] },
     { title: 'Motivos de perda', lines: losses.total
       ? losses.reasons.map((item) => `${item.label}: ${plural(item.count, 'empresa', 'empresas')} (${formatPercent(item.percent)})`)

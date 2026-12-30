@@ -71,7 +71,7 @@ export async function interpretDarwinCommand(
         'PLAN_RESEARCH (date, items com count): pesquisa só em uma data específica (hoje, amanhã, sexta). Sem data e sem "todo dia", use hoje.',
         'SET_CITIES (cities com city e state): cidades onde a pesquisa procura, em rodízio; cities vazio volta a todo o Brasil.',
         'SET_REQUIREMENTS (require): contatos que a empresa precisa ter; require vazio remove a exigência.',
-        'SET_FOLLOW_UP_DAYS (days): em quantos dias fazer o follow-up no CRM.',
+        'SET_FOLLOW_UP_DAYS (days): em quantos dias fazer o retorno no CRM.',
         'CANCEL_PLANNED (date opcional): cancelar pesquisas pedidas no chat. UNDO: desfazer a última mudança ("volta como era antes", "desfaz").',
         'SHOW_SETTINGS: o usuário quer saber como está configurado. É a única pergunta que gera ação.',
         'Para acrescentar, tirar ou alterar um item de uma lista, devolva a lista inteira já atualizada, partindo da configuração atual.',
@@ -202,7 +202,7 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
       replies.push(action.require.length ? `Só vou trazer empresas com ${action.require.map((item) => requirementLabels[item]).join(' e ')}.` : 'Removi as exigências de contato.');
     } else if (action.type === 'SET_FOLLOW_UP_DAYS' && action.days !== undefined) {
       next.followUpDelayDays = action.days;
-      replies.push(`O follow-up passa a ser em ${plural(action.days, 'dia', 'dias')}.`);
+      replies.push(`O retorno passa a ser em ${plural(action.days, 'dia', 'dias')}.`);
     } else if (action.type === 'PLAN_RESEARCH' && action.items?.length) {
       plans.push(action);
     } else if (action.type === 'CANCEL_PLANNED') {

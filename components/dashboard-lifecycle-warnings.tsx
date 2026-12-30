@@ -10,7 +10,7 @@ export function DashboardLifecycleWarnings({ warnings }: { warnings: DashboardLi
       <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning/15 text-headline font-semibold text-warning">!</span>
       <div className="min-w-0">
         <h2 id="lifecycle-warning-title" className="text-headline font-semibold text-ink">Atenção aos próximos descartes</h2>
-        <p className="mt-0.5 text-caption text-ink-3">Este aviso é informativo. Leads sem avanço são movidos automaticamente para a lixeira ao fim do prazo.</p>
+        <p className="mt-0.5 text-caption text-ink-3">Este aviso é informativo. Empresas sem avanço são movidas automaticamente para a lixeira ao fim do prazo.</p>
       </div>
     </div>
     <DashboardLifecycleWarningList warnings={warnings} />

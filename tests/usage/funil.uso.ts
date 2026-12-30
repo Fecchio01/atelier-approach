@@ -95,7 +95,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     await page.getByRole('tab', { name: 'Funil' }).click();
     await card(page, leadName('aurora', 6)).click();
-    await expect(page.getByRole('dialog').getByRole('navigation', { name: 'Seções do lead' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('navigation', { name: 'Seções da ficha' })).toBeVisible();
     await capture(`funil-ficha-${theme}`);
   });
 }

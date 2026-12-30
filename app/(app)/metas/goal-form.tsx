@@ -48,7 +48,7 @@ const metricGroups = [
     fields: [
       { key: 'meetings', goalKey: 'meetingsTarget', label: 'Reuniões', min: '1', step: '1' },
       { key: 'proposalsSent', goalKey: 'proposalsSentTarget', label: 'Propostas enviadas', min: '1', step: '1' },
-      { key: 'followUpsCompleted', goalKey: 'followUpsCompletedTarget', label: 'Follow-ups concluídos', min: '1', step: '1' },
+      { key: 'followUpsCompleted', goalKey: 'followUpsCompletedTarget', label: 'Retornos concluídos', min: '1', step: '1' },
       { key: 'sales', goalKey: 'salesTarget', label: 'Vendas fechadas', min: '1', step: '1' }
     ]
   },
@@ -58,7 +58,7 @@ const metricGroups = [
     description: 'Resultados que se transformam em crescimento.',
     fields: [
       { key: 'revenue', goalKey: 'revenueTarget', label: 'Receita de vendas', min: '0.01', step: '0.01' },
-      { key: 'mrr', goalKey: 'mrrTarget', label: 'MRR', min: '0.01', step: '0.01' },
+      { key: 'mrr', goalKey: 'mrrTarget', label: 'Mensalidade (MRR)', min: '0.01', step: '0.01' },
       { key: 'conversionRate', goalKey: 'conversionRateTarget', label: 'Taxa de conversão', min: '1', max: '100', step: '0.1' }
     ]
   }

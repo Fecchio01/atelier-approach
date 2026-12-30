@@ -17,10 +17,10 @@ const metrics: Array<{ key: GoalMetricKey; label: string; unit?: string }> = [
   { key: 'interests', label: 'Interesses' },
   { key: 'meetings', label: 'Reuniões e retornos' },
   { key: 'proposalsSent', label: 'Propostas enviadas' },
-  { key: 'followUpsCompleted', label: 'Follow-ups concluídos' },
+  { key: 'followUpsCompleted', label: 'Retornos concluídos' },
   { key: 'sales', label: 'Vendas fechadas' },
   { key: 'revenue', label: 'Receita de vendas', unit: 'R$' },
-  { key: 'mrr', label: 'MRR', unit: 'R$' },
+  { key: 'mrr', label: 'Mensalidade (MRR)', unit: 'R$' },
   { key: 'conversionRate', label: 'Taxa de conversão', unit: '%' }
 ];
 

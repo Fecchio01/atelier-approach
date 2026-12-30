@@ -118,7 +118,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
       <label className="text-caption text-ink-3">Site<input className={field} value={form.website} onChange={set('website')} /></label>
       <label className="text-caption text-ink-3 sm:col-span-2">Endereço<input className={field} value={form.address} onChange={set('address')} /></label>
       <label className="text-caption text-ink-3">Valor da venda (R$)<input inputMode="decimal" className={field} value={form.saleValue} onChange={set('saleValue')} placeholder="Opcional" /></label>
-      <label className="text-caption text-ink-3">Mensalidade / MRR (R$)<input inputMode="decimal" className={field} value={form.mrr} onChange={set('mrr')} placeholder="Opcional" /></label>
+      <label className="text-caption text-ink-3">Mensalidade (MRR) (R$)<input inputMode="decimal" className={field} value={form.mrr} onChange={set('mrr')} placeholder="Opcional" /></label>
       <label className="text-caption text-ink-3 sm:col-span-2">Cliente desde<input type="date" className={field} value={form.since} onChange={set('since')} /><span className="mt-1 block text-ink-4">Opcional. Uma data dentro da semana ou do ciclo atual conta como venda desse período.</span></label>
       <Button type="submit" variant="primary" disabled={busy} className="sm:col-span-2">{busy ? 'Salvando…' : 'Salvar cliente'}</Button>
     </form></div>

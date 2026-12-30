@@ -51,7 +51,7 @@ describe('profile settings layout', () => {
     expect(markup).not.toContain('Arquivar Implantação antiga');
     expect(markup).toContain('Novo serviço');
     expect(markup).toContain('Adicionar serviço');
-    expect(markup).toContain('Intervalo do follow-up (dias)');
+    expect(markup).toContain('Intervalo do retorno (dias)');
     expect(markup).toContain('Salvar intervalo');
     expect(markup).toContain('value="3"');
   });
@@ -75,8 +75,8 @@ describe('profile settings layout', () => {
     expect(markup).toContain('id="settings-tab-automation"');
     // No summary cards repeating what is right below.
     expect(markup).not.toContain('Resumo da conta');
-    expect(markup).toContain('Algumas telas ainda ficam pretas');
-    expect(markup).toContain('Voltar ao painel');
+    expect(markup).toContain('Vale neste aparelho.');
+    expect(markup).toContain('Voltar ao Painel');
     expect(markup).toContain('Nome exibido');
     expect(markup).toContain('role="img" aria-label="Ana Souza: foto de perfil"');
     expect(markup).toContain('aria-label="Editar foto de perfil"');

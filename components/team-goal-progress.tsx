@@ -8,8 +8,8 @@ const metrics = [
   ['proposalsSent', 'Propostas enviadas'],
   ['sales', 'Vendas fechadas'],
   ['revenue', 'Receita de vendas'],
-  ['mrr', 'MRR'],
-  ['followUpsCompleted', 'Follow-ups concluídos'],
+  ['mrr', 'Mensalidade (MRR)'],
+  ['followUpsCompleted', 'Retornos concluídos'],
   ['conversionRate', 'Taxa de conversão']
 ] as const;
 

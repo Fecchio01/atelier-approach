@@ -7,12 +7,12 @@ export function isValidFollowUpDelay(value: unknown): value is number {
 
 export function getFollowUpDueDate(now: Date, delayDays: number): Date {
   if (!Number.isFinite(now.valueOf()) || !isValidFollowUpDelay(delayDays)) {
-    throw new RangeError('A data e o intervalo do follow-up devem ser válidos.');
+    throw new RangeError('A data e o intervalo do retorno devem ser válidos.');
   }
 
   const dueDate = new Date(now.valueOf() + delayDays * millisecondsPerDay);
   if (!Number.isFinite(dueDate.valueOf())) {
-    throw new RangeError('A data calculada do follow-up está fora do intervalo válido.');
+    throw new RangeError('A data calculada do retorno está fora do intervalo válido.');
   }
   return dueDate;
 }

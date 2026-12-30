@@ -256,7 +256,7 @@ function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
   }> : {};
   const labels: Record<string, string> = {
     approaches: 'abordagens', interests: 'interesses', meetings: 'reuniões', proposalsSent: 'propostas enviadas',
-    sales: 'vendas', revenue: 'receita', mrr: 'MRR', followUpsCompleted: 'follow-ups concluídos', conversionRate: 'conversão'
+    sales: 'vendas', revenue: 'receita', mrr: 'mensalidade (MRR)', followUpsCompleted: 'retornos concluídos', conversionRate: 'conversão'
   };
   const estimatedRates: Partial<Record<GoalMetricKey, string>> = {
     interests: '20%', meetings: '10%', proposalsSent: '5%', sales: '2%', revenue: 'preço médio do catálogo',
@@ -609,7 +609,7 @@ function buildLocalReply(message: string, input: {
     if (/proxim|proximo|passo|faco|fazer|sugest/.test(lowerMessage)) {
       const nextStep: Record<string, string> = {
         NEW: 'Confira os dados e escolha um canal de primeiro contato.',
-        CONTACTED: 'Registre o retorno combinado ou programe um follow-up se ainda não respondeu.',
+        CONTACTED: 'Registre o retorno combinado ou programe um retorno se ainda não respondeu.',
         IN_CONVERSATION: 'Registre a necessidade que a empresa relatou e combine um próximo passo com data.',
         QUALIFIED: 'Confirme necessidade, decisor e prazo antes de preparar uma proposta.',
         PROPOSAL: 'Verifique se a proposta foi recebida e registre a data do próximo retorno.',
@@ -640,7 +640,7 @@ function buildLocalReply(message: string, input: {
   if (/meta|objetivo/.test(lowerMessage)) {
     const labels: Record<string, string> = {
       approaches: 'abordagens', interests: 'interesses', meetings: 'reuniões', proposalsSent: 'propostas',
-      sales: 'vendas', revenue: 'valor vendido', mrr: 'MRR', followUpsCompleted: 'follow-ups', conversionRate: 'conversão'
+      sales: 'vendas', revenue: 'valor vendido', mrr: 'mensalidade (MRR)', followUpsCompleted: 'retornos', conversionRate: 'conversão'
     };
     const format = (key: string) => {
       const target = input.goals?.[key]?.targets;

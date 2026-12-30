@@ -178,7 +178,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
       });
       const payload = (await response.json()) as { code?: string; error?: string; lead?: CrmLead; currentVersion?: number };
       if (response.status === 409 && ['STAGE_CONFLICT', 'LEAD_VERSION_CONFLICT'].includes(payload.code ?? '')) {
-        const message = 'Outra pessoa atualizou este lead. Confira a etapa atual antes de tentar novamente.';
+        const message = 'Outra pessoa atualizou esta empresa. Confira a etapa atual antes de tentar novamente.';
         setError(message);
         try {
           const freshResponse = await fetch(`/api/leads/${encodeURIComponent(id)}`, { cache: 'no-store' });
@@ -193,7 +193,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
         }
         return false;
       }
-      if (!response.ok) throw new Error(payload.error ?? 'Não foi possível atualizar o lead.');
+      if (!response.ok) throw new Error(payload.error ?? 'Não foi possível atualizar a empresa.');
       let updatedStage = payload.lead?.stage ? normalizeFunnelStage(payload.lead.stage) : undefined;
       if (payload.lead) {
         setLead((current) => current ? {
@@ -211,7 +211,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
       onUpdated(updatedStage);
       return true;
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Não foi possível atualizar o lead.');
+      setError(requestError instanceof Error ? requestError.message : 'Não foi possível atualizar a empresa.');
       return false;
     } finally {
       setSavingId(null);
@@ -274,7 +274,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     if (!active) return move('FOLLOW_UP');
     const dueAt = typedInstant(followUpAt[lead.id] ?? '');
     if (!dueAt) {
-      setError('Informe a data e hora do follow-up.');
+      setError('Informe a data e hora do retorno.');
       return;
     }
     await updateLead(lead.id, { followUpAction: 'RESCHEDULE', followUpId: active.id, followUpAt: dueAt });
@@ -285,7 +285,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
       const saleValue = toPlainMoney(saleValues[id] ?? '');
       const mrr = toPlainMoney(mrrValues[id] ?? '');
       try { priceInCents(saleValue); priceInCents(mrr); } catch {
-        setError('Informe valores válidos para venda e MRR, com até duas casas decimais.');
+        setError('Informe valores válidos para venda e mensalidade, com até duas casas decimais.');
         return;
       }
       await updateLead(id, { stage: 'WON', saleValue: Number(saleValue), mrr: Number(mrr) });
@@ -373,14 +373,14 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           {activeFollowUp ? <>
             <p className="text-body text-ink">Retorno atual: <time dateTime={activeFollowUp.dueDate}>{dateTimeLabel(activeFollowUp.dueDate)}</time></p>
             <label className={labelClass}>Nova data para reagendamento
-              <input aria-label="Data do follow-up" type="datetime-local" value={followUpAt[lead.id] ?? ''} onChange={(event) => setFollowUpAt({ ...followUpAt, [lead.id]: event.target.value })} className={inputClass} />
+              <input aria-label="Data do retorno" type="datetime-local" value={followUpAt[lead.id] ?? ''} onChange={(event) => setFollowUpAt({ ...followUpAt, [lead.id]: event.target.value })} className={inputClass} />
             </label>
-            <Button disabled={saving} onClick={() => void scheduleFollowUp(lead)}>Reagendar follow-up</Button>
+            <Button disabled={saving} onClick={() => void scheduleFollowUp(lead)}>Reagendar retorno</Button>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button disabled={saving} onClick={() => void updateFollowUp(lead.id, activeFollowUp.id, 'COMPLETE')}>Concluir follow-up</Button>
-              <Button variant="quiet" disabled={saving} onClick={() => void updateFollowUp(lead.id, activeFollowUp.id, 'CANCEL')}>Cancelar follow-up</Button>
+              <Button disabled={saving} onClick={() => void updateFollowUp(lead.id, activeFollowUp.id, 'COMPLETE')}>Concluir retorno</Button>
+              <Button variant="quiet" disabled={saving} onClick={() => void updateFollowUp(lead.id, activeFollowUp.id, 'CANCEL')}>Cancelar retorno</Button>
             </div>
-          </> : <Button disabled={saving} onClick={() => void scheduleFollowUp(lead)}>Agendar follow-up</Button>}
+          </> : <Button disabled={saving} onClick={() => void scheduleFollowUp(lead)}>Agendar retorno</Button>}
           <p className="text-caption text-ink-3">Ao entrar em Follow-up, o retorno é agendado automaticamente em {followUpDelayDays} {followUpDelayDays === 1 ? 'dia' : 'dias'}.</p>
         </div>
       </section> : null}
@@ -412,8 +412,8 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
         <label className={labelClass}>Valor da venda
           <input aria-label="Valor da venda" inputMode="decimal" type="text" value={saleValues[lead.id] ?? lead.saleValue ?? ''} onChange={(event) => { setFinancialsSaved(false); setSaleValues({ ...saleValues, [lead.id]: event.target.value }); }} className={inputClass} />
         </label>
-        <label className={labelClass}>MRR
-          <input aria-label="MRR" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? lead.mrr ?? ''} onChange={(event) => { setFinancialsSaved(false); setMrrValues({ ...mrrValues, [lead.id]: event.target.value }); }} className={inputClass} />
+        <label className={labelClass}>Mensalidade (MRR)
+          <input aria-label="Mensalidade (MRR)" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? lead.mrr ?? ''} onChange={(event) => { setFinancialsSaved(false); setMrrValues({ ...mrrValues, [lead.id]: event.target.value }); }} className={inputClass} />
         </label>
       </div>
       <Button variant="primary" disabled={saving} onClick={() => void saveFinancials(lead.id)}>{saving ? 'Salvando valores…' : 'Salvar valores da venda'}</Button>
@@ -448,7 +448,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
         <div aria-live="polite" aria-label="Resumo da venda" className="rounded-card bg-surface-1 px-4 py-3">
           <p className="text-caption text-ink-3">Total da venda</p>
           <p className="text-title font-semibold tabular-nums text-ink">{currency.format(summary.saleValue)}</p>
-          <p className="text-body text-ink-2">MRR: {currency.format(summary.mrr)}</p>
+          <p className="text-body text-ink-2">Mensalidade (MRR): {currency.format(summary.mrr)}</p>
         </div>
         {!selectedServiceIds.length ? <p className="px-4 text-caption text-warning">Os valores desta venda ficarão em zero.</p> : null}
         {invalidSalePrice ? <p role="alert" className="px-4 text-body text-danger">Use preços com até duas casas decimais.</p> : null}
@@ -458,8 +458,8 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           <label className={labelClass}>Valor da venda
             <input aria-label="Valor manual da venda" inputMode="decimal" type="text" value={saleValues[lead.id] ?? ''} onChange={(event) => setSaleValues({ ...saleValues, [lead.id]: event.target.value })} className={inputClass} />
           </label>
-          <label className={labelClass}>MRR
-            <input aria-label="MRR manual" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? ''} onChange={(event) => setMrrValues({ ...mrrValues, [lead.id]: event.target.value })} className={inputClass} />
+          <label className={labelClass}>Mensalidade (MRR)
+            <input aria-label="Mensalidade (MRR) manual" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? ''} onChange={(event) => setMrrValues({ ...mrrValues, [lead.id]: event.target.value })} className={inputClass} />
           </label>
         </div>
         {invalidManualValues ? <p role="alert" className="text-body text-danger">Informe valores válidos, com até duas casas decimais.</p> : null}
@@ -538,7 +538,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
               onSaved={() => void refreshAfterTaskSave()}
             /> : null}
           </div>
-          <nav aria-label="Seções do lead" className="sticky top-0 z-10 -mx-4 mb-4 mt-3 bg-canvas px-4 py-2 md:-mx-6 md:px-6">
+          <nav aria-label="Seções da ficha" className="sticky top-0 z-10 -mx-4 mb-4 mt-3 bg-canvas px-4 py-2 md:-mx-6 md:px-6">
             <div className="flex rounded-control bg-surface-2 p-0.5">
               {tabs.map(([tab, label]) => <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)} className={`min-h-tap flex-auto whitespace-nowrap rounded-[calc(var(--radius-control)-2px)] px-1 text-caption font-semibold sm:text-body ${activeTab === tab ? 'bg-surface-3 text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>{label}</button>)}
             </div>

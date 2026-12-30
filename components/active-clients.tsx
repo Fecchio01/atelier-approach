@@ -22,7 +22,7 @@ export function ActiveClients({ clients, expected = 0, onOpen, query, onQuery: s
   const shown = searchCrmLeads(clients, query).slice().sort((a, b) => (b.wonAt ?? '').localeCompare(a.wonAt ?? ''));
   const totals = [
     { label: 'Clientes ativos', value: String(clients.length) },
-    { label: 'MRR dos clientes', value: money(clients.reduce((sum, lead) => sum + Number(lead.mrr ?? 0), 0)) },
+    { label: 'Mensalidade (MRR) dos clientes', value: money(clients.reduce((sum, lead) => sum + Number(lead.mrr ?? 0), 0)) },
     { label: 'Total vendido', value: money(clients.reduce((sum, lead) => sum + Number(lead.saleValue ?? 0), 0)) }
   ];
 
@@ -45,7 +45,7 @@ export function ActiveClients({ clients, expected = 0, onOpen, query, onQuery: s
           <span className="break-words text-body font-semibold text-ink">{displayCompanyName(lead.name)}</span>
           <span className="flex flex-wrap gap-x-4 gap-y-1 text-caption tabular-nums text-ink-2">
             <span>Venda {money(Number(lead.saleValue ?? 0))}</span>
-            <span className="text-brand-ink">MRR {money(Number(lead.mrr ?? 0))}</span>
+            <span className="text-brand-ink">Mensalidade {money(Number(lead.mrr ?? 0))}</span>
           </span>
           <span className="text-caption text-ink-4">{lead.wonAt ? `Cliente desde ${date.format(new Date(lead.wonAt))}` : 'Data do fechamento não registrada'}</span>
         </button>

@@ -352,7 +352,7 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time,
           <div className="-ml-4 flex flex-wrap items-center">
             {explanation.canRetry ? <Button variant="quiet" onClick={() => void retry()} disabled={retrying}>{retrying ? 'Tentando…' : 'Tentar de novo'}</Button> : null}
             <Link href={`/pesquisa?nicho=${encodeURIComponent(campaign.niche)}`} className={buttonClass('quiet')}>Outra cidade</Link>
-            {manages ? <Link href="/configuracoes" className={buttonClass('quiet')}>Mudar nichos</Link> : null}
+            {manages ? <Link href="/configuracoes?aba=automacao" className={buttonClass('quiet')}>Mudar nichos</Link> : null}
           </div>
         </div>
       </li>;

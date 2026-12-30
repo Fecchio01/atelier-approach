@@ -15,7 +15,7 @@ const metricAliases: Record<GoalMetricKey, string[]> = {
   proposalsSent: ['propostas comerciais enviadas', 'proposta comercial enviada', 'propostas enviadas', 'proposta enviada'],
   sales: ['vendas fechadas', 'conversoes em vendas', 'conversao em vendas', 'vendas confirmadas', 'venda confirmada', 'negocios fechados', 'negocio fechado', 'vendas', 'venda'],
   revenue: ['receita de vendas', 'receita', 'faturamento'],
-  mrr: ['mrr', 'receita mensal recorrente'],
+  mrr: ['mrr', 'mensalidade (mrr)', 'mensalidade', 'receita mensal recorrente'],
   followUpsCompleted: ['follow ups concluidos', 'followup concluidos', 'retornos concluidos'],
   conversionRate: ['taxa de conversao', 'conversion rate']
 };

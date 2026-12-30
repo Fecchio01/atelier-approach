@@ -17,7 +17,7 @@ type TaskItem = CrmQueueItem & { kind: 'TASK'; taskType: NonNullable<CrmQueueIte
 type FollowUpItem = CrmQueueItem & { kind: 'FOLLOW_UP'; returnStage?: string | null };
 type MeetingItem = CrmQueueItem & { kind: 'MEETING' };
 type QueueItem = TaskItem | FollowUpItem | MeetingItem;
-const kindLabel = (item: QueueItem) => item.kind === 'TASK' ? typeLabels[item.taskType] : item.kind === 'MEETING' ? 'Reunião' : 'Follow-up';
+const kindLabel = (item: QueueItem) => item.kind === 'TASK' ? typeLabels[item.taskType] : item.kind === 'MEETING' ? 'Reunião' : 'Retorno';
 type PeriodOption = { value: CrmQueuePeriod; label: string };
 
 const periodOptions: PeriodOption[] = [
@@ -293,7 +293,7 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
       <div className="min-w-0">
         <h2 className="text-headline font-semibold tracking-tight text-ink">Ações do funil</h2>
-        <p className="mt-1 text-body text-ink-3">Tarefas da equipe e follow-ups em uma fila compartilhada.</p>
+        <p className="mt-1 text-body text-ink-3">Tarefas da equipe e retornos em uma fila compartilhada.</p>
       </div>
       <button type="button" onClick={() => { if (creating) { setCreating(false); setInitialDueDate(undefined); } else { setCreating(true); setEditingTask(null); setInitialDueDate(undefined); } }} className="inline-flex min-h-tap md:min-h-9 items-center justify-center gap-2 rounded-control bg-brand px-4 text-body font-semibold text-on-brand hover:brightness-105 active:scale-[0.98]">
         <PlusIcon size={16} aria-hidden="true" /> Nova ação
@@ -341,7 +341,7 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
         </label>
         <span className="text-caption text-ink-4">{selectedTasks.length} selecionada{selectedTasks.length === 1 ? '' : 's'} · máximo {maxBulkTasks} por operação</span>
       </div>
-      <p className="text-caption text-ink-4">Somente tarefas manuais entram em lote. Follow-ups automáticos continuam individuais.</p>
+      <p className="text-caption text-ink-4">Somente tarefas manuais entram em lote. Retornos automáticos continuam individuais.</p>
       {selectedTasks.length ? <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
         <button type="button" disabled={bulkBusy || busyId !== null || staleSelectedCount > 0} onClick={() => void performBulkAction('COMPLETE')} className="min-h-tap md:min-h-9 rounded-control bg-brand px-3 text-caption font-semibold text-on-brand hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45">{bulkBusy ? 'Aplicando…' : 'Concluir selecionadas'}</button>
         <button type="button" disabled={bulkBusy || busyId !== null || staleSelectedCount > 0} onClick={() => { setConfirmBulkCancel(true); setBulkError(null); setBulkNotice(null); }} className="min-h-tap md:min-h-9 rounded-control border border-danger/40 px-3 text-caption font-semibold text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-45">Cancelar selecionadas</button>
@@ -421,7 +421,7 @@ export function CrmActionQueue({ leads, members: initialMembers = [], currentMem
           {selectedDayItems.length ? <ul className="grid min-w-0 gap-2">{selectedDayItems.map((item) => <li key={`${item.kind}:${item.id}`}><CalendarEvent item={item} onOpenLead={onOpenLead} onEditTask={editTask} onMutateTask={(task, action) => void mutateTask(task, action)} busyId={busyId} /></li>)}</ul> : <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-body text-ink-3">Nenhuma ação para este dia.</p>}
         </div>
       </>}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-ink-3"><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" />Tarefas</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-info" />Follow-ups</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-warning" />Reuniões</span></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-ink-3"><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" />Tarefas</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-info" />Retornos</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-warning" />Reuniões</span></div>
     </section> : <div aria-live="polite" className="grid min-w-0 gap-2">
       {loading ? <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-body text-ink-3">Carregando ações da equipe…</p> : visibleItems.length ? <ul className="grid gap-2">
         {visibleItems.map((item) => <li key={`${item.kind}:${item.id}`} className="grid min-w-0 gap-3 rounded-card bg-surface-1 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4">

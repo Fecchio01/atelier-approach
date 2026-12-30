@@ -21,7 +21,7 @@ const aliases: Record<string, GoalMetricKey> = {
   'proposta': 'proposalsSent', 'propostas': 'proposalsSent', 'proposta enviada': 'proposalsSent', 'propostas enviadas': 'proposalsSent',
   'venda': 'sales', 'vendas': 'sales', 'vendas fechadas': 'sales', 'venda fechada': 'sales', 'negocios fechados': 'sales',
   'receita': 'revenue', 'receita de vendas': 'revenue', 'receita vendida': 'revenue', 'faturamento': 'revenue',
-  'mrr': 'mrr', 'receita recorrente mensal': 'mrr',
+  'mrr': 'mrr', 'mensalidade (mrr)': 'mrr', 'receita recorrente mensal': 'mrr',
   'follow up concluido': 'followUpsCompleted', 'follow ups concluidos': 'followUpsCompleted',
   'follow-ups concluidos': 'followUpsCompleted', 'followups concluidos': 'followUpsCompleted', 'retornos concluidos': 'followUpsCompleted',
   'taxa de conversao': 'conversionRate', 'conversao': 'conversionRate'

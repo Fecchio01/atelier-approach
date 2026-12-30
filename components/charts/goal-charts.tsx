@@ -7,7 +7,7 @@ import { RingKey, Rings } from './rings';
 
 export const goalMetricLabels: Record<GoalMetricKey, string> = {
   approaches: 'Abordagens', interests: 'Interesses', meetings: 'Reuniões', proposalsSent: 'Propostas enviadas',
-  sales: 'Vendas', revenue: 'Receita', mrr: 'MRR', followUpsCompleted: 'Follow-ups', conversionRate: 'Conversão'
+  sales: 'Vendas', revenue: 'Receita', mrr: 'Mensalidade (MRR)', followUpsCompleted: 'Retornos', conversionRate: 'Conversão'
 };
 
 // The first three with a goal take the large concentric rings.

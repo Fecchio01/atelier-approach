@@ -24,8 +24,8 @@ const metricOptions: Array<{ key: GoalMetricKey; label: string }> = [
   { key: 'approaches', label: 'Abordagens' }, { key: 'interests', label: 'Interesses / qualificados' },
   { key: 'meetings', label: 'Reuniões' }, { key: 'sales', label: 'Vendas fechadas' },
   { key: 'proposalsSent', label: 'Propostas enviadas' },
-  { key: 'revenue', label: 'Receita' }, { key: 'mrr', label: 'MRR' },
-  { key: 'followUpsCompleted', label: 'Follow-ups concluídos' }, { key: 'conversionRate', label: 'Taxa de conversão' }
+  { key: 'revenue', label: 'Receita' }, { key: 'mrr', label: 'Mensalidade (MRR)' },
+  { key: 'followUpsCompleted', label: 'Retornos concluídos' }, { key: 'conversionRate', label: 'Taxa de conversão' }
 ];
 
 const typedValue = (row: DraftRow) => isMoneyEntry(row.metricKey, row.unit) ? parseMoney(row.value) ?? Number.NaN : Number(row.value.replace(',', '.'));

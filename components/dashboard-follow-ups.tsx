@@ -17,7 +17,7 @@ export function DashboardFollowUps({ followUps, empty, nameFor, overdue = false,
   upcoming?: boolean;
 }) {
   const renderFollowUp = (followUp: MetricFollowUp) => {
-    const companyName = followUp.lead?.name ?? 'Lead sem nome';
+    const companyName = followUp.lead?.name ?? 'Empresa sem nome';
     const details = <>
       <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-control ${overdue ? 'bg-danger/10 text-danger' : 'bg-brand-soft text-brand-ink'}`}>
         {overdue ? <CalendarCheckIcon size={17} weight="regular" aria-hidden="true" /> : <CheckCircleIcon size={17} weight="regular" aria-hidden="true" />}

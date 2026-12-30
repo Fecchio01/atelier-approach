@@ -94,7 +94,7 @@ export function buildNextBestActions(
     } else if (stage === 'QUALIFIED' && idleDays >= 3) {
       candidate = { kind: 'QUALIFIED_NEXT_STEP', title: 'Definir próximo passo', reason: `A oportunidade está qualificada há ${idleDays} dias. Envie uma proposta ou combine uma reunião.`, suggestedPriority: 'NORMAL', rank: 2 };
     } else if (stage === 'FOLLOW_UP' && idleDays >= 3) {
-      candidate = { kind: 'FOLLOW_UP_RESTART', title: 'Revisar follow-up', reason: `A oportunidade está em Follow-up há ${idleDays} dias e não tem retorno pendente. Verifique o que fazer a seguir.`, suggestedPriority: 'NORMAL', rank: 3 };
+      candidate = { kind: 'FOLLOW_UP_RESTART', title: 'Revisar retorno', reason: `A oportunidade está em Follow-up há ${idleDays} dias e não tem retorno pendente. Verifique o que fazer a seguir.`, suggestedPriority: 'NORMAL', rank: 3 };
     }
 
     if (candidate) candidates.push({
