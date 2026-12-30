@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 
 import { springs } from '../motion-primitives';
 
-/** Two to four exclusive choices, all visible. Arrows move and choose, like radio buttons. */
+/** A few exclusive choices, all visible. Arrows move and choose, like radio buttons. */
 export function SegmentedControl<Value extends string>({ label, options, value, onChange }: {
   label: string;
   options: readonly { value: Value; label: string }[];
@@ -24,7 +24,10 @@ export function SegmentedControl<Value extends string>({ label, options, value, 
     buttons.current[next]?.focus();
   }
 
-  return <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-control bg-surface-2 p-0.5">
+  // Past four, one row no longer fits a phone: three to a row there, instead of overlapping.
+  const layout = options.length > 4 ? 'grid grid-cols-3 sm:grid-cols-none sm:auto-cols-fr sm:grid-flow-col' : 'grid auto-cols-fr grid-flow-col';
+
+  return <div role="radiogroup" aria-label={label} className={`${layout} rounded-control bg-surface-2 p-0.5`}>
     {options.map((option, index) => {
       const selected = option.value === value;
       return <button
