@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { ResearchScreen } from '@/components/research-screen';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { mapApiKey } from '@/lib/map-tiles';
 import { loadSellerDescription } from '@/lib/research/buyer-profile';
 import { suggestedNiches } from '@/lib/research/suggestions';
 
@@ -16,5 +17,6 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
     userId={user.id}
     suggestions={suggestedNiches(seller, settings?.prospectingNiches ?? [])}
     initialNiche={typeof nicho === 'string' ? nicho.slice(0, 80) : ''}
+    mapKey={mapApiKey()}
   />;
 }

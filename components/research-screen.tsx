@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -7,6 +8,8 @@ import { flushSync } from 'react-dom';
 import { LeadCard } from '@/components/lead-card';
 import { DEFAULT_SEARCH_FILTERS, SearchForm, type SearchFailure, type SearchFilters, type SearchResultBatch } from '@/components/search-form';
 import { Button, buttonClass, Card, EmptyState, Group, PageHeading, Skeleton } from '@/components/ui';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import type { ResearchMapProps } from '@/components/research-map';
 import { approachabilityRank, compareProspects, dataQualityScore, scoreBusiness } from '@/lib/lead-score';
 import type { ExternalBusiness } from '@/lib/osm';
 import { unitLabels, withoutRepeats } from '@/lib/unit-label';
@@ -22,7 +25,19 @@ type SearchSnapshot = {
   hasMore: boolean;
   filters: SearchFilters;
   page: number;
+  view: View;
 };
+type View = 'list' | 'map';
+
+// The map, and Leaflet with it, is only downloaded when someone opens it.
+const ResearchMap = dynamic<ResearchMapProps<ScoredBusiness>>(
+  () => import('@/components/research-map').then((module) => module.default<ScoredBusiness>, () => MapUnavailable),
+  { ssr: false, loading: () => <Skeleton className="h-[65dvh] max-h-[44rem] min-h-80 w-full !rounded-card" /> }
+);
+
+function MapUnavailable({ onShowList }: ResearchMapProps<ScoredBusiness>) {
+  return <Card><EmptyState title="Não foi possível abrir o mapa" description="Confira a internet. A lista continua funcionando." action={<Button onClick={onShowList}>Ver na lista</Button>} /></Card>;
+}
 
 let savedSearch: SearchSnapshot | null = null;
 const SEARCH_SCROLL_KEY = 'atelier-approach:search-scroll';
@@ -36,7 +51,10 @@ function scoreAndSort(businesses: ExternalBusiness[]) {
     .sort((first, second) => compareProspects(first, second) || dataQualityScore(second) - dataQualityScore(first) || approachabilityRank(first) - approachabilityRank(second) || first.name.localeCompare(second.name, 'pt-BR')));
 }
 
-export function ResearchScreen({ userId, suggestions, initialNiche = '' }: { userId: string; suggestions: string[]; initialNiche?: string }) {
+export function ResearchScreen({ userId, suggestions, initialNiche = '', mapKey = null }: { userId: string; suggestions: string[]; initialNiche?: string; mapKey?: string | null }) {
+  const [view, setView] = useState<View>('list');
+  const [openOnMap, setOpenOnMap] = useState<string | null>(null);
+  const viewSwitch = useRef<HTMLDivElement>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [failure, setFailure] = useState<SearchFailure | null>(null);
   const [recent, setRecent] = useState<RecentSearch[]>([]);
@@ -70,19 +88,23 @@ export function ResearchScreen({ userId, suggestions, initialNiche = '' }: { use
       setHasMore(savedSearch.hasMore);
       setFilters(savedSearch.filters);
       setPage(savedSearch.page);
+      setView(savedSearch.view);
     }
     setIsRestored(true);
   }, []);
 
   useEffect(() => {
     if (!isRestored) return;
-    savedSearch = { owner: userId, businesses, hasSearched, searchId, hasMore, filters, page };
-  }, [isRestored, userId, businesses, hasSearched, searchId, hasMore, filters, page]);
+    savedSearch = { owner: userId, businesses, hasSearched, searchId, hasMore, filters, page, view };
+  }, [isRestored, userId, businesses, hasSearched, searchId, hasMore, filters, page, view]);
 
   const pageCount = Math.max(1, Math.ceil(businesses.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageItems = businesses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const unread = pageItems.filter((business) => business.source === 'Foursquare' && business.website && !readSites.has(business.osmId));
+  const showMap = mapKey !== null && view === 'map';
+  // What is in front of the person: the page of the list, or the card open on the map.
+  const onScreen = showMap ? businesses.filter((business) => business.osmId === openOnMap) : pageItems;
+  const unread = onScreen.filter((business) => business.source === 'Foursquare' && business.website && !readSites.has(business.osmId));
   const units = useMemo(() => unitLabels(businesses), [businesses]);
   const unreadKey = unread.map((business) => business.osmId).join(',');
 
@@ -110,6 +132,12 @@ export function ResearchScreen({ userId, suggestions, initialNiche = '' }: { use
       .catch(() => { /* the page still shows what the base published */ });
     // unreadKey stands for the page's unread companies.
   }, [unreadKey]);
+
+  function showView(next: View) {
+    setView(next);
+    // The map takes most of the screen: bring it up with the choice that opened it.
+    if (next === 'map') requestAnimationFrame(() => viewSwitch.current?.scrollIntoView({ block: 'start' }));
+  }
 
   /** Approached companies leave the list on a page change, so the next ones move up. */
   function goToPage(target: number) {
@@ -252,6 +280,8 @@ export function ResearchScreen({ userId, suggestions, initialNiche = '' }: { use
     }
   }
 
+  const card = (business: ScoredBusiness) => <LeadCard key={business.osmId} business={business} result={business} unit={units.get(business.osmId)} onApproached={handleApproached} onDiscard={handleDiscard} />;
+
   const newProspectCount = businesses.filter((business) => !business.alreadyWorked).length;
 
   const nothingFound = hasSearched && businesses.length === 0 && !hasMore;
@@ -289,20 +319,27 @@ export function ResearchScreen({ userId, suggestions, initialNiche = '' }: { use
       {businesses.length ? (
         <div>
           <div ref={resultsTop} />
-          <p className="mb-3 px-1 text-body text-ink-3">{newProspectCount.toLocaleString('pt-BR')} empresa{newProspectCount === 1 ? '' : 's'} nova{newProspectCount === 1 ? '' : 's'}, em ordem de prioridade.{pageCount > 1 ? ` Página ${currentPage} de ${pageCount}.` : ''}</p>
-          {/* items-start: opening one card does not stretch the others. */}
-          <div className="grid items-start gap-3 md:grid-cols-2">
-            {pageItems.map((business) => (
-              <LeadCard key={business.osmId} business={business} result={business} unit={units.get(business.osmId)} onApproached={handleApproached} onDiscard={handleDiscard} />
-            ))}
-          </div>
-          {pageCount > 1 ? (
-            <nav aria-label="Páginas de resultados" className="mt-4 flex flex-wrap items-center justify-center gap-3">
-              <Button disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)}>Anterior</Button>
-              <span className="text-body text-ink-3">Página {currentPage} de {pageCount}</span>
-              <Button disabled={currentPage === pageCount} onClick={() => goToPage(currentPage + 1)}>Próxima</Button>
-            </nav>
+          {mapKey ? (
+            <div ref={viewSwitch} className="mb-3 max-w-xs scroll-mt-20">
+              <SegmentedControl label="Ver resultados como" value={view} onChange={showView} options={[{ value: 'list', label: 'Lista' }, { value: 'map', label: 'Mapa' }]} />
+            </div>
           ) : null}
+          <p className="mb-3 px-1 text-body text-ink-3">{newProspectCount.toLocaleString('pt-BR')} empresa{newProspectCount === 1 ? '' : 's'} nova{newProspectCount === 1 ? '' : 's'}, em ordem de prioridade.{!showMap && pageCount > 1 ? ` Página ${currentPage} de ${pageCount}.` : ''}</p>
+          {showMap ? (
+            <ResearchMap apiKey={mapKey} businesses={businesses} units={units} renderCard={card} onOpen={setOpenOnMap} onShowList={() => showView('list')} />
+          ) : (
+            <>
+              {/* items-start: opening one card does not stretch the others. */}
+              <div className="grid items-start gap-3 md:grid-cols-2">{pageItems.map(card)}</div>
+              {pageCount > 1 ? (
+                <nav aria-label="Páginas de resultados" className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  <Button disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)}>Anterior</Button>
+                  <span className="text-body text-ink-3">Página {currentPage} de {pageCount}</span>
+                  <Button disabled={currentPage === pageCount} onClick={() => goToPage(currentPage + 1)}>Próxima</Button>
+                </nav>
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
       {continuationError ? <p role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-body text-danger">{continuationError}</p> : null}
