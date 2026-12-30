@@ -103,12 +103,17 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-control bg-surface-2 ${className}`} />;
 }
 
-export function PageHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description: string; action?: ReactNode }) {
+export function PageHeading({ eyebrow, title, description, action, menu }: {
+  eyebrow?: string; title: string; description: string; action?: ReactNode;
+  /** A single "•••": on a phone it shares the line of the title, on larger screens it closes the heading at the right. */
+  menu?: ReactNode;
+}) {
   return <header data-testid="page-heading" className="flex flex-col gap-4 pb-2 sm:flex-row sm:items-end sm:justify-between">
-    <div className="max-w-3xl">
-      {eyebrow ? <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)]">{eyebrow}</p> : null}
+    <div className={menu ? 'grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center sm:max-w-none sm:flex-1' : 'max-w-3xl'}>
+      {eyebrow ? <p className="col-span-2 text-caption font-semibold text-[color:var(--ui-eyebrow)]">{eyebrow}</p> : null}
       <h1 className="mt-1 text-largetitle font-bold text-ink">{title}</h1>
-      <p className="mt-2 text-body text-ink-3">{description}</p>
+      {menu ? <div className="sm:col-start-2 sm:row-start-3 sm:self-end">{menu}</div> : null}
+      <p className="col-span-2 mt-2 text-body text-ink-3 sm:col-span-1">{description}</p>
     </div>
     {action ? <div className="min-w-0 shrink-0">{action}</div> : null}
   </header>;
