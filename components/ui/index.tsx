@@ -113,7 +113,7 @@ export function PageHeading({ eyebrow, title, description, action, menu }: {
       {eyebrow ? <p className="col-span-2 text-caption font-semibold text-[color:var(--ui-eyebrow)]">{eyebrow}</p> : null}
       <h1 className="mt-1 text-largetitle font-bold text-ink">{title}</h1>
       {menu ? <div className="sm:col-start-2 sm:row-start-3 sm:self-end">{menu}</div> : null}
-      <p className="col-span-2 mt-2 text-body text-ink-3 sm:col-span-1">{description}</p>
+      <p className="col-span-2 mt-2 text-body text-ink-3 sm:col-span-1 sm:col-start-1">{description}</p>
     </div>
     {action ? <div className="min-w-0 shrink-0">{action}</div> : null}
   </header>;
