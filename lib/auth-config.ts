@@ -24,6 +24,7 @@ const authConfig = {
         // Sessions opened before companies were separated all belong to the primary one.
         session.user.organizationId = typeof token.org === 'string' ? token.org : 'arvello';
         session.user.remember = token.keep !== false;
+        session.user.pw = typeof token.pw === 'string' ? token.pw : undefined;
       }
       return session;
     }
