@@ -3,10 +3,14 @@ import { CredentialsSignin } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { ChartLineUpIcon, MagnifyingGlassIcon, SquaresFourIcon } from '@phosphor-icons/react/dist/ssr';
 
-import { signIn } from '@/lib/auth';
+import { AccountForm, AccountRow } from '@/components/account-row';
+import { AuthFrame } from '@/components/auth-frame';
 import { BrandLogo } from '@/components/brand-logo';
 import { LoginSubmitButton } from '@/components/login-submit-button';
-import { Field } from '@/components/ui';
+import { RememberChoice } from '@/components/remember-choice';
+import { buttonClass, Field } from '@/components/ui';
+import { deviceAccounts, pageAccount } from '@/lib/device-accounts';
+import { enterAccount, hasRoomFor } from '@/lib/sign-in';
 
 const steps = [
   { icon: MagnifyingGlassIcon, title: 'Encontre', description: 'Pesquise empresas por região e nicho.' },
@@ -14,26 +18,57 @@ const steps = [
   { icon: ChartLineUpIcon, title: 'Evolua', description: 'Veja metas e resultados em um só lugar.' }
 ];
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; password?: string }> }) {
+const errors: Record<string, string> = {
+  credentials: 'E-mail ou senha não conferem. Tente novamente.',
+  blocked: 'Muitas tentativas de entrada. Aguarde 15 minutos e tente de novo.',
+  expired: 'Essa conta precisa de uma nova entrada. Digite o e-mail e a senha dela.',
+  full: 'Este aparelho já lembra 5 contas. Remova uma, ou desmarque “Lembrar esta conta”.'
+};
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; password?: string; adicionar?: string }> }) {
   const params = await searchParams;
+  const [accounts, from] = await Promise.all([deviceAccounts(), pageAccount()]);
+  const signedIn = accounts.some((account) => account.current && account.ok);
+  const adding = signedIn && params.adicionar === '1';
+  const again = adding ? '/login?adicionar=1&' : '/login?';
 
   async function authenticate(formData: FormData) {
     'use server';
 
-    formData.set('redirectTo', '/');
+    const email = String(formData.get('email') ?? '');
+    const keep = formData.has('remember');
+    if (keep && !await hasRoomFor(email)) redirect(`${again}error=full`);
     try {
-      await signIn('credentials', formData);
+      await enterAccount(email, String(formData.get('password') ?? ''), keep);
     } catch (error) {
       if (error instanceof CredentialsSignin) {
-        redirect(`/login?error=${error.code === 'blocked' ? 'blocked' : 'credentials'}`);
+        redirect(`${again}error=${error.code === 'blocked' ? 'blocked' : 'credentials'}`);
       }
       throw error;
     }
+    redirect('/');
   }
 
-  const error = params.error === 'credentials' ? 'E-mail ou senha não conferem. Tente novamente.'
-    : params.error === 'blocked' ? 'Muitas tentativas de entrada. Aguarde 15 minutos e tente de novo.'
-    : null;
+  const error = params.error ? errors[params.error] : null;
+  const form = <>
+    {error && <p role="alert" className="mt-5 rounded-control bg-danger/10 px-4 py-3 text-body text-danger">{error}</p>}
+    {params.password === 'updated' && <p role="status" className="mt-5 rounded-control bg-brand-soft px-4 py-3 text-body text-brand-ink">Senha atualizada. Entre com a nova senha.</p>}
+
+    <form action={authenticate} className="mt-6 space-y-4">
+      <Field label="E-mail" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com" required />
+      {/* The password recovery link sits below this field. */}
+      <Field label="Senha" name="password" type="password" autoComplete="current-password" placeholder="Sua senha" required />
+      <RememberChoice />
+      <LoginSubmitButton />
+    </form>
+  </>;
+  const signup = <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1 text-body text-ink-3">Ainda não tem conta? <Link className="inline-flex min-h-tap items-center px-1 font-semibold text-brand-ink" href={adding ? '/cadastro?adicionar=1' : '/cadastro'}>Criar minha empresa</Link></p>;
+
+  if (adding) return <AuthFrame eyebrow="Outra empresa neste aparelho" title="Adicionar conta" description="Entre com o e-mail e a senha da outra conta. Você alterna entre elas pelo menu.">
+    {form}
+    <Link href="/" prefetch={false} className={buttonClass('quiet', 'mt-2 w-full')}>Cancelar</Link>
+    {signup}
+  </AuthFrame>;
 
   return <main data-default-brand className="grid min-h-dvh bg-canvas text-ink lg:grid-cols-2">
     <section className="flex flex-col px-5 pt-6 sm:px-10 lg:bg-surface-1 lg:p-16">
@@ -63,16 +98,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <h2 id="login-title" className="mt-1 text-title font-bold lg:text-largetitle">Entrar na plataforma</h2>
           <p className="mt-2 text-body text-ink-3">Use seu e-mail e sua senha para continuar de onde parou.</p>
 
-          {error && <p role="alert" className="mt-5 rounded-control bg-danger/10 px-4 py-3 text-body text-danger">{error}</p>}
-          {params.password === 'updated' && <p role="status" className="mt-5 rounded-control bg-brand-soft px-4 py-3 text-body text-brand-ink">Senha atualizada. Entre com a nova senha.</p>}
-
-          <form action={authenticate} className="mt-6 space-y-4">
-            <Field label="E-mail" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com" required />
-            {/* The password recovery link sits below this field. */}
-            <Field label="Senha" name="password" type="password" autoComplete="current-password" placeholder="Sua senha" required />
-            <LoginSubmitButton />
-          </form>
-          <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1 text-body text-ink-3">Ainda não tem conta? <Link className="inline-flex min-h-tap items-center px-1 font-semibold text-brand-ink" href="/cadastro">Criar minha empresa</Link></p>
+          {!signedIn && accounts.length > 0 && <section aria-labelledby="saved-title" className="mt-5">
+            <h3 id="saved-title" className="text-caption font-semibold text-ink-3">Contas neste aparelho</h3>
+            <ul className="mt-2 rounded-card bg-surface-2 p-1">
+              {accounts.map((account) => <AccountRow key={account.id} account={{ ...account, current: false }} from={from} />)}
+            </ul>
+            {accounts.length > 1 && <AccountForm action="signout-all" from={from}>
+              <button type="submit" className={buttonClass('quiet', '-ml-4 mt-1')}>Sair de todas</button>
+            </AccountForm>}
+          </section>}
+          {form}
+          {signup}
           <p className="mt-2 border-t border-line pt-4 text-caption text-ink-3">Seu perfil e a troca de senha ficam disponíveis dentro da plataforma.</p>
         </div>
       </div>

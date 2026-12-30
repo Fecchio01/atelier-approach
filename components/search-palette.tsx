@@ -2,10 +2,12 @@
 
 import { startTransition, useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowLeftIcon, BuildingOfficeIcon, CheckSquareIcon, FileArrowUpIcon, FileCsvIcon, FileTextIcon, MagnifyingGlassIcon, SignOutIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, ArrowsLeftRightIcon, BuildingOfficeIcon, CheckSquareIcon, FileArrowUpIcon, FileCsvIcon, FileTextIcon, MagnifyingGlassIcon, PlusIcon, SignOutIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react';
 
 import { actionsFor, isSearchShortcut, matchesCommand, type Action } from '@/lib/command-search';
 import { requestExport } from '@/lib/export-request';
+import { postAccountAction } from './account-actions';
+import { loadDeviceAccounts, type DeviceAccounts } from './account-switcher';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
 import { DarwinAvatar } from './darwin-avatar';
 import { DarwinButton } from './darwin-button';
@@ -44,6 +46,7 @@ export function SearchPalette({ user, navigate, onSignOut }: {
   const [active, setActive] = useState(0);
   const [members, setMembers] = useState<CrmTaskFormMember[] | null>(null);
   const [membersFailed, setMembersFailed] = useState(false);
+  const [device, setDevice] = useState<DeviceAccounts | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -119,6 +122,14 @@ export function SearchPalette({ user, navigate, onSignOut }: {
     };
   }, [open, step.name, text]);
 
+  // Read on each opening: which accounts still open is only known by asking.
+  useEffect(() => {
+    if (!open) return setDevice(null);
+    let current = true;
+    loadDeviceAccounts().then((found) => { if (current) setDevice(found); }, () => {});
+    return () => { current = false; };
+  }, [open]);
+
   // Every step but the form is driven from the field, so it keeps the focus.
   useEffect(() => {
     if (open) input.current?.focus();
@@ -174,17 +185,28 @@ export function SearchPalette({ user, navigate, onSignOut }: {
     // The spreadsheets wait to be asked for: the list that opens stays short.
     .filter((action) => text ? matchesCommand(text, action) : !action.spreadsheet)
     .map((action) => ({ key: action.id, group: 'Ações', label: action.label, Icon: actionIcons[action.id], run: () => runAction(action) }));
+  const accountOptions: Option[] = !device ? [] : [
+    ...device.accounts.flatMap((account) => account.current || !account.ok ? [] : [{
+      key: `account-${account.id}`, group: 'Contas', label: `Trocar para ${account.company}`, detail: account.name, Icon: ArrowsLeftRightIcon as Icon,
+      keywords: `conta empresa ${account.name}`, run: () => { close(); postAccountAction('switch', user.id ?? '', account.id); }
+    }]),
+    ...device.accounts.length >= device.max ? [] : [{
+      key: 'account-add', group: 'Contas', label: 'Adicionar conta', Icon: PlusIcon as Icon,
+      keywords: 'trocar outra empresa entrar', run: () => { close(); postAccountAction('add', user.id ?? ''); }
+    }]
+  ].filter((option) => !text || matchesCommand(text, option));
   const screenOptions: Option[] = destinations
     .filter((item) => !text || matchesCommand(text, item))
     .map((item) => ({ key: item.href, group: 'Telas', label: item.label, Icon: item.Icon as Icon, run: () => { close(); navigate(item.href, item.label); } }));
 
   let options: Option[] = companyOptions;
   if (step.name === 'search') {
+    const commands = [...actionOptions, ...accountOptions];
     // What was typed is in the name of an action but of no screen ("tarefa"): the action leads.
     const named = (list: Option[]) => list.some((option) => matchesCommand(text, option));
-    options = !text ? [...actionOptions, ...screenOptions]
-      : named(actionOptions) && !named(screenOptions) ? [...actionOptions, ...screenOptions, ...companyOptions]
-        : [...screenOptions, ...actionOptions, ...companyOptions];
+    options = !text ? [...commands, ...screenOptions]
+      : named(commands) && !named(screenOptions) ? [...commands, ...screenOptions, ...companyOptions]
+        : [...screenOptions, ...commands, ...companyOptions];
     // While the companies are still coming, Enter must not fall through to Darwin.
     if (text.length >= 2 && !(found.loading && !options.length)) {
       options = [...options, { key: 'ask', group: 'Darwin', label: 'Perguntar ao Darwin', detail: `“${text}”`, Icon: DarwinAvatar as Icon, run: () => askDarwin(text) }];
@@ -215,7 +237,7 @@ export function SearchPalette({ user, navigate, onSignOut }: {
       : found.loading && !found.companies.length ? 'Buscando…'
         : step.name === 'pick-company'
           ? text.length < 2 ? 'Digite o nome ou o telefone da empresa.' : found.companies.length ? '' : 'Nenhuma empresa encontrada.'
-          : text.length >= 2 && !companyOptions.length && !screenOptions.length && !actionOptions.length ? 'Nada encontrado.' : '';
+          : text.length >= 2 && !companyOptions.length && !screenOptions.length && !actionOptions.length && !accountOptions.length ? 'Nada encontrado.' : '';
 
   return <dialog
     ref={dialog}

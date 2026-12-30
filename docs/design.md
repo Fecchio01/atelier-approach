@@ -125,6 +125,15 @@ Uma área nova entra em `components/destinations.ts`, a única lista lida pelo m
 gaveta do celular e pela busca. Um nome só por área. A barra do celular leva três (`bar: true`), mais Buscar e Mais.
 Ação nova da busca entra em `lib/command-search.ts`, com `managersOnly` quando o servidor recusa vendedor.
 
+## Contas no aparelho
+
+Cada página leva no `<html>` a conta para a qual foi desenhada, e tudo o que ela envia por `fetch`
+diz qual é (`lib/account-page.ts`). O `middleware.ts` recusa o que vier de outra conta. Por isso:
+
+- Envie por `fetch` ou server action. Um `<form method="post">` puro, ou `sendBeacon`, é recusado.
+- Quem troca de conta abre um documento novo (formulário para `/api/accounts`), nunca só atualiza a tela.
+- Dado de empresa guardado no navegador leva o id da pessoa na chave.
+
 ## Não fazer
 
 - Brilho verde ou degradê decorativo no fundo.
