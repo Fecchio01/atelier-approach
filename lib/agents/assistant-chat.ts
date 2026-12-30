@@ -633,7 +633,7 @@ function buildLocalReply(message: string, input: {
     : '';
   if (/pesquis|rodou|execu[cç][aã]o/.test(lowerMessage)) {
     const candidates = input.research?.candidates.length
-      ? ` Algumas delas: ${input.research.candidates.slice(0, 4).map((candidate) => `${candidate.name}${candidate.identityReviewNeeded ? ' (identidade pendente de revisão)' : ''}`).join('; ')}.`
+      ? ` Algumas delas: ${input.research.candidates.slice(0, 4).map((candidate) => `${candidate.name}${candidate.identityReviewNeeded ? ' (cadastro a conferir)' : ''}`).join('; ')}.`
       : '';
     return `${state}${candidates} ${input.research?.status === 'FAILED' ? 'A execução precisa ser verificada; não vou tratar a falha como pesquisa concluída.' : ''}`.trim();
   }

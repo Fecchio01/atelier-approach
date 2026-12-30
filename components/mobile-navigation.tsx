@@ -13,8 +13,9 @@ import { openSearch } from './search-trigger';
 const primaryMobileRoutes = destinations.filter((route) => route.bar);
 const secondaryMobileRoutes = destinations.filter((route) => !route.bar && route.group !== 'account');
 
+// Like the iPhone's tab bar, the labels do not grow with enlarged text: five words must share one row.
 const tabClass = (active: boolean) =>
-  `flex min-h-tap flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 text-caption leading-tight focus-visible:outline-offset-[-2px] ${active ? 'bg-surface-3 font-semibold text-brand-ink' : 'text-ink-3'}`;
+  `flex min-h-tap flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 text-[length:clamp(13px,3.4vw,0.8125rem)] leading-tight focus-visible:outline-offset-[-2px] ${active ? 'bg-surface-3 font-semibold text-brand-ink' : 'text-ink-3'}`;
 
 export function MobileNavigation({
   pathname,

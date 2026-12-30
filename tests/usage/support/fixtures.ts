@@ -70,11 +70,11 @@ export const test = base.extend<{ persona: Persona | null; errors: string[]; cap
       if (tall) {
         await page.screenshot({ ...shot, fullPage: true, path: path.join(folder, `${screen}-inteira.png`) });
         // The headless shell forgets it is a touch screen after a whole-page capture: tell it again.
+        // The session stays open on purpose: detaching it would undo what it says.
         if (testInfo.project.use.hasTouch) {
           const session = await page.context().newCDPSession(page);
           await session.send('Emulation.setTouchEmulationEnabled', { enabled: false });
           await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-          await session.detach();
         }
       }
 

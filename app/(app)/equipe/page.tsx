@@ -41,9 +41,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     {removedMembers.length > 0 && <RemovedList members={removedMembers.map(person)} canRestoreOwners={user.role === 'OWNER'} />}
 
     <Group title="O que cada função pode fazer">
-      {(Object.keys(roleLabels) as Role[]).map((role) => <Row key={role} className="items-baseline">
+      {(Object.keys(roleLabels) as Role[]).map((role) => <Row key={role} className="flex-wrap items-baseline">
         <span className="w-20 shrink-0 text-body font-semibold text-ink">{roleLabels[role]}</span>
-        <span className="min-w-0 flex-1 text-body text-ink-3">{roleDescriptions[role]}</span>
+        <span className="min-w-0 flex-1 basis-40 text-body text-ink-3 [overflow-wrap:anywhere]">{roleDescriptions[role]}</span>
       </Row>)}
     </Group>
   </div>;

@@ -107,9 +107,9 @@ export function AgentNextActions() {
         </li>)}
       </ul>
       {payload.suggestions.length > 3 ? <Button variant="quiet" className="mt-1" onClick={() => setShowAll((current) => !current)} aria-expanded={showAll}>{showAll ? 'Ver menos' : `Ver mais ações (${payload.suggestions.length - 3})`}</Button> : null}
-    </> : <Card className="p-4"><p className="text-body text-ink-3">Nenhuma oportunidade precisa de ação agora. A fila se atualiza com as mudanças do funil.</p></Card>}
+    </> : <Card className="p-4"><p className="text-body text-ink-3">Nenhuma empresa precisa de ação agora. A fila se atualiza com as mudanças do funil.</p></Card>}
     {summary ? <p aria-label="Resumo de hoje" className="px-4 pt-2 text-caption text-ink-3">
-      Pesquisa: {(researchStatus[summary.research.status] ?? summary.research.status).toLocaleLowerCase('pt-BR')}, {plural(summary.research.candidates, 'empresa', 'empresas')} · identidade pendente: {summary.identityPending} · retornos vencidos: {summary.overdueFollowUps} · sugestões: {summary.actionableSuggestions}
+      Pesquisa: {(researchStatus[summary.research.status] ?? summary.research.status).toLocaleLowerCase('pt-BR')}, {plural(summary.research.candidates, 'empresa', 'empresas')} · empresas a conferir: {summary.identityPending} · retornos vencidos: {summary.overdueFollowUps} · sugestões: {summary.actionableSuggestions}
     </p> : null}
   </section>;
 }

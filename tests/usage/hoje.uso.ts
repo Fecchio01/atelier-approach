@@ -173,7 +173,7 @@ test('o Painel tem endereço próprio e os links antigos chegam nele', async ({ 
   await enter(page, await company(`hoje-links-${info.project.name}`, false));
   await page.goto('/?period=month');
   await expect(page).toHaveURL(/\/painel\?period=month$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Visão operacional' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Painel', exact: true })).toBeVisible();
 
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Navegação principal mobile' }).getByRole('link', { name: 'Hoje' }).click();

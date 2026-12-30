@@ -249,7 +249,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <header className="space-y-4">
       <div>
         <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)] [overflow-wrap:anywhere]">{companyName}</p>
-        <h1 className="mt-1 text-largetitle font-bold text-ink">Visão operacional</h1>
+        <h1 className="mt-1 text-largetitle font-bold text-ink">Painel</h1>
         {!isNew && byPeriod((view) => <p className="mt-1 text-body text-ink-3">Indicadores do funil para {view.periodLabel.toLowerCase()}{view.imports.batchCount > 0 ? ` · inclui ${view.imports.batchCount} lote${view.imports.batchCount === 1 ? '' : 's'} importado${view.imports.batchCount === 1 ? '' : 's'} (sem atribuição individual)` : ''}.</p>)}
       </div>
       <div className="flex flex-wrap items-center gap-2">
