@@ -40,7 +40,7 @@ describe('theme choice', () => {
     expect(followsTheme('/configuracoes')).toBe(true);
     expect(followsTheme('/equipe/pessoa')).toBe(true);
     expect(followsTheme('/equipes')).toBe(false);
-    for (const screen of ['/', '/metas', '/pesquisa', '/agentes']) expect(followsTheme(screen)).toBe(true);
+    for (const screen of ['/', '/painel', '/metas', '/pesquisa', '/agentes']) expect(followsTheme(screen)).toBe(true);
     for (const screen of ['/financeiro', '/relatorios']) expect(followsTheme(screen)).toBe(false);
   });
 });

@@ -17,7 +17,7 @@ for (const theme of ['dark', 'light'] as const) {
 
       test(`painel, relatórios e financeiro (${role}, ${theme})`, async ({ page, capture }) => {
         await useTheme(page, theme);
-        await open(page, '/');
+        await open(page, '/painel');
         await capture(`painel-${role}-${theme}`, { strict: true });
         await fits(page);
         await page.getByRole('button', { name: 'Mais ações do painel' }).click();
@@ -36,7 +36,7 @@ for (const theme of ['dark', 'light'] as const) {
 }
 
 test('fechar e reabrir o dia pelo menu', async ({ page, capture }) => {
-  await open(page, '/');
+  await open(page, '/painel');
   const menu = page.getByRole('button', { name: 'Mais ações do painel' });
   await menu.click();
   await page.getByRole('menuitem', { name: 'Fechar o dia' }).click();
@@ -99,7 +99,7 @@ test.describe('empresa sem nada', () => {
       const email = await company(`vazia-${info.project.name}`, 'Vazia Recém Chegada', false);
       await useTheme(page, theme);
       await enter(page, email);
-      await open(page, '/');
+      await open(page, '/painel');
       await expect(page.getByText('Comece pela primeira empresa')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Ritmo de prospecção' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Funil atual' })).toHaveCount(0);
@@ -118,7 +118,7 @@ test.describe('valores na casa dos milhões', () => {
       const email = await company(`milhoes-${info.project.name}`, 'Construtora Albuquerque e Vasconcelos Empreendimentos', true);
       await useTheme(page, theme);
       await enter(page, email);
-      await open(page, '/');
+      await open(page, '/painel');
       await expect(page.getByText(/R\$\s49\.382\.712/).first()).toBeVisible();
       await capture(`painel-milhoes-${theme}`, { strict: true });
       await fits(page);
@@ -130,6 +130,6 @@ test.describe('valores na casa dos milhões', () => {
 });
 
 test('o painel cabe na largura da tela', async ({ page }) => {
-  await open(page, '/');
+  await open(page, '/painel');
   await fits(page);
 });

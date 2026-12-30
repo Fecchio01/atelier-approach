@@ -84,7 +84,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return <div className="mx-auto max-w-2xl space-y-section p-page pt-6 md:pt-12">
     <div>
-      <Link href="/" className={buttonClass('quiet', '-ml-4 mb-2')}><ArrowLeftIcon size={16} aria-hidden="true" /> Voltar ao painel</Link>
+      <Link href="/painel" className={buttonClass('quiet', '-ml-4 mb-2')}><ArrowLeftIcon size={16} aria-hidden="true" /> Voltar ao painel</Link>
       <PageHeading eyebrow="Sua conta" title="Configurações" description="Gerencie suas informações, segurança e preferências comerciais." />
     </div>
 
