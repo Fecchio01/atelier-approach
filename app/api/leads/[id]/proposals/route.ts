@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { limits } from '@/lib/proposals/input';
+import { linkOfRecord } from '@/lib/proposals/link';
 import { createProposalVersion, previewProposal, ProposalError } from '@/lib/proposals/service';
+import { currentOrganizationId } from '@/lib/tenant';
 
 // Strict on purpose: totals are never read from the request.
 const schema = z.object({
@@ -19,8 +21,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!await getCurrentUser()) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
   const { id } = await params;
   // The brand snapshot holds the logo itself: the list does not need it.
-  const versions = await prisma.proposalVersion.findMany({ where: { proposal: { leadId: id } }, omit: { brand: true }, include: { lineItems: { orderBy: { id: 'asc' } } }, orderBy: [{ proposal: { currentVersion: 'desc' } }, { version: 'desc' }] });
-  return Response.json({ versions }, { headers: { 'cache-control': 'private, no-store' } });
+  const rows = await prisma.proposalVersion.findMany({ where: { proposal: { leadId: id } }, omit: { brand: true }, include: { lineItems: { orderBy: { id: 'asc' } }, links: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 } }, orderBy: [{ proposal: { currentVersion: 'desc' } }, { version: 'desc' }] });
+  // Only the newest address of each version, and only what the screen shows of it.
+  const versions = rows.map(({ links, ...version }) => ({ ...version, link: links?.[0] ? linkOfRecord(links[0]) : null }));
+  const company = await prisma.organization.findUnique({ where: { id: await currentOrganizationId() }, select: { name: true, whatsapp: true } });
+  return Response.json({ versions, companyName: company?.name ?? '', hasWhatsapp: Boolean(company?.whatsapp) }, { headers: { 'cache-control': 'private, no-store' } });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

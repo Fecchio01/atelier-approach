@@ -393,9 +393,31 @@ model ProposalVersion {
   createdAt    DateTime              @default(now())
   proposal     Proposal              @relation(fields: [proposalId], references: [id], onDelete: Cascade)
   lineItems    ProposalLineItem[]
+  links        ProposalLink[]
 
   @@unique([proposalId, version])
   @@index([status, createdAt])
+}
+
+/// The public address of one version. The code itself is never stored in the clear.
+model ProposalLink {
+  organizationId String          @default("arvello")
+  id             String          @id @default(cuid())
+  versionId      String
+  /// SHA-256 of the code: what the public address is looked up by.
+  codeHash       String          @unique
+  /// The code encrypted with a key that is not in the database, so the team can copy it again.
+  sealedCode     String
+  createdById    String
+  createdAt      DateTime        @default(now())
+  expiresAt      DateTime
+  disabledAt     DateTime?
+  firstOpenedAt  DateTime?
+  lastOpenedAt   DateTime?
+  openCount      Int             @default(0)
+  version        ProposalVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId, createdAt])
 }
 
 model ProposalLineItem {
@@ -868,6 +890,8 @@ model Organization {
   logo            String?   @db.Text
   /// "dark", "light" or "mixed": which page colour would swallow the logo.
   logoTone        String?
+  /// Where customers reach the company from a proposal. Optional.
+  whatsapp        String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }

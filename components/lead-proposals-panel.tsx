@@ -8,6 +8,8 @@ import type { CommercialServiceOption } from '@/lib/commercial-ui';
 import { parseCrmTaskLocalDateTime } from '@/lib/crm-task-datetime';
 import type { ProposalDocument } from '@/lib/proposals/document';
 import { day, limits, money, statusLabels, toCents, totalsOf } from '@/lib/proposals/input';
+import type { ProposalLinkView } from '@/lib/proposals/link';
+import { ProposalLinkControls, type ProposalContact } from './proposal-link-controls';
 import { ProposalSheet } from './proposal-sheet';
 import { Button, buttonClass, EmptyState, Field, fieldClass, Spinner, TextArea } from './ui';
 
@@ -15,6 +17,7 @@ type Line = { id: string; serviceId: string | null; serviceName: string; price: 
 type Version = {
   id: string; version: number; status: string; saleValue: string; mrr: string; notes: string | null; validUntil: string | null;
   deliveryTime: string | null; createdAt: string; lineItems: Line[];
+  link?: ProposalLinkView | null;
 };
 type Choice = { quantity: string; price: string };
 type Draft = { choices: Record<string, Choice>; deliveryTime: string; validUntil: string; notes: string; missing: string[] };
@@ -32,8 +35,10 @@ function lineTotal(choice: Choice) {
   return unit === null || !Number.isInteger(quantity) || quantity < 1 || quantity > limits.quantity ? null : unit * quantity;
 }
 
-export function LeadProposalsPanel({ leadId, services, closed = false, startRequested = false, onStarted }: {
+export function LeadProposalsPanel({ leadId, services, contact, closed = false, startRequested = false, onStarted }: {
   leadId: string;
+  /** Who a link is sent to. */
+  contact?: { name: string; whatsapp: string | null };
   services: CommercialServiceOption[];
   /** Won or discarded: old versions stay, new ones are refused by the server. */
   closed?: boolean;
@@ -49,6 +54,7 @@ export function LeadProposalsPanel({ leadId, services, closed = false, startRequ
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [seller, setSeller] = useState({ companyName: '', hasWhatsapp: true });
   const top = useRef<HTMLElement>(null);
   const base = `/api/leads/${encodeURIComponent(leadId)}/proposals`;
 
@@ -56,7 +62,9 @@ export function LeadProposalsPanel({ leadId, services, closed = false, startRequ
     try {
       const response = await fetch(base, { cache: 'no-store' });
       if (!response.ok) throw new Error();
-      setVersions((await response.json() as { versions: Version[] }).versions);
+      const data = await response.json() as { versions: Version[]; companyName?: string; hasWhatsapp?: boolean };
+      setSeller({ companyName: data.companyName ?? '', hasWhatsapp: data.hasWhatsapp ?? true });
+      setVersions(data.versions);
     } catch { setError('Não foi possível carregar as propostas.'); }
   }, [base]);
   useEffect(() => { void load(); }, [load]);
@@ -152,10 +160,13 @@ export function LeadProposalsPanel({ leadId, services, closed = false, startRequ
     router.refresh();
   }
 
+  const receiver: ProposalContact = { leadId, name: contact?.name ?? '', whatsapp: contact?.whatsapp ?? null, closed };
+  const isReady = (version: Version) => version.status === 'APPROVED' || version.status === 'SENT';
+
   async function approve(version: Version) {
     setNotice('');
     if (!await post(`${base}/${encodeURIComponent(version.id)}/approve`)) return;
-    setNotice(`Versão ${version.version} pronta. Baixe o PDF e envie ao cliente.`);
+    setNotice(`Versão ${version.version} pronta. Crie o link ou baixe o PDF para enviar ao cliente.`);
     await load();
   }
 
@@ -249,6 +260,8 @@ export function LeadProposalsPanel({ leadId, services, closed = false, startRequ
               {closed ? null : <Button variant="quiet" onClick={() => edit(version)}><PencilSimpleIcon size={18} aria-hidden="true" /> Editar</Button>}
               {version.status === 'DRAFT' && !closed ? <Button variant={index === 0 ? 'primary' : 'quiet'} disabled={busy} onClick={() => void approve(version)}><CheckIcon size={18} aria-hidden="true" /> Marcar como pronta</Button> : null}
             </div>
+            {isReady(version) || version.link ? <ProposalLinkControls url={`${base}/${encodeURIComponent(version.id)}/link`} link={version.link ?? null} ready={isReady(version)} primary={index === 0}
+              companyName={seller.companyName} hasWhatsapp={seller.hasWhatsapp} contact={receiver} onChanged={load} /> : null}
           </li>;
         })}</ul>}
   </section>;
