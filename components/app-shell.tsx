@@ -4,7 +4,9 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
-import { CircleNotchIcon, MagnifyingGlassIcon, SignOutIcon } from '@phosphor-icons/react';
+import { CaretUpDownIcon, CircleNotchIcon, GearSixIcon, MagnifyingGlassIcon, SignOutIcon } from '@phosphor-icons/react';
+import { openAccounts } from './account-actions';
+import { AccountSwitcher } from './account-switcher';
 import { AppNavigationLink } from './app-navigation-link';
 import { MobileNavigation } from './mobile-navigation';
 import { destinations, isActive } from './destinations';
@@ -29,7 +31,7 @@ function Screen({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-export function AppShell({ children, user, logo, onSignOut }: { children: React.ReactNode; logo?: ShellLogo | null; user: { id?: string; role?: string | null; name: string; email: string; image?: string | null }; onSignOut: () => Promise<void> }) {
+export function AppShell({ children, user, logo, onSignOut }: { children: React.ReactNode; logo?: ShellLogo | null; user: { id?: string; role?: string | null; name: string; email: string; image?: string | null; company?: string }; onSignOut: () => Promise<void> }) {
   const pathname = usePathname();
   const [pendingNavigation, setPendingNavigation] = useState<{ href: string; label: string } | null>(null);
   const pendingNavigationRef = useRef<string | null>(null);
@@ -111,10 +113,15 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
         </div>)}
       </nav>
       <div className="mt-auto pt-5">
-        <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className={`flex items-center gap-2.5 rounded-control p-2 ${pathname.startsWith('/configuracoes') ? 'bg-surface-3' : 'hover:bg-surface-2'}`}>
-          <ProfileAvatar name={user.name} src={user.image} className="size-9" />
-          <span className="min-w-0"><span className="block truncate text-body font-semibold text-ink">{user.name}</span><span className="block truncate text-caption text-ink-3">Configurações</span></span>
+        <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${pathname.startsWith('/configuracoes') ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
+          <GearSixIcon size={19} weight={pathname.startsWith('/configuracoes') ? 'fill' : 'regular'} aria-hidden="true" />
+          <span>Configurações</span>
         </AppNavigationLink>
+        <button type="button" onClick={openAccounts} aria-haspopup="dialog" aria-label={`Contas: ${[user.name, user.company].filter(Boolean).join(', ')}`} className="mt-1 flex w-full items-center gap-2.5 rounded-control p-2 text-left hover:bg-surface-2">
+          <ProfileAvatar name={user.name} src={user.image} className="size-9" />
+          <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold text-ink">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">{user.company || 'Contas'}</span></span>
+          <CaretUpDownIcon size={16} aria-hidden="true" className="shrink-0 text-ink-4" />
+        </button>
         <form action={onSignOut}><button type="submit" className="mt-1 flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-caption text-ink-3 hover:bg-surface-2 hover:text-ink"><SignOutIcon size={17} aria-hidden="true" /> Sair da conta</button></form>
       </div>
     </aside>
@@ -133,6 +140,7 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
     </div>
     </main>
     <SearchPalette user={user} navigate={navigate} onSignOut={onSignOut} />
+    <AccountSwitcher from={user.id ?? ''} onNavigationStart={rememberSearchPosition} />
     <AgentChat />
     <ContactPrompt account={user.email} />
   </ToastProvider></MotionConfig></DarwinPresenceProvider>;

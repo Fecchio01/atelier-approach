@@ -5,6 +5,7 @@ import { cache } from 'react';
 import authConfig from './auth-config';
 import { signInMember } from './login';
 import { ensureMemberProfile } from './member-profile';
+import { openSavedAccount, passwordStampOf, savedAccounts } from './saved-accounts';
 import { prisma } from './db';
 
 /** Reaches the sign-in page as `error.code`. */
@@ -18,7 +19,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     Credentials({
       credentials: {
         email: { label: 'E-mail', type: 'email' },
-        password: { label: 'Senha', type: 'password' }
+        password: { label: 'Senha', type: 'password' },
+        /** '0' when the person asked this device not to remember the account. */
+        keep: {}
       },
       async authorize(credentials, request) {
         if (typeof credentials?.email !== 'string' || typeof credentials.password !== 'string') {
@@ -27,7 +30,21 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
 
         const result = await signInMember(credentials.email, credentials.password, request.headers);
         if (result.status === 'blocked') throw new TooManyAttempts();
-        return result.status === 'ok' ? result.member : null;
+        if (result.status !== 'ok') return null;
+        const { member } = result;
+        return { ...member, pw: await passwordStampOf(member.id, member.organizationId), keep: credentials.keep !== '0' };
+      }
+    }),
+    // An account this device remembers: nothing but the choice comes from the request, and the
+    // account is read from the encrypted cookie and checked again.
+    Credentials({
+      id: 'remembered',
+      credentials: { account: {} },
+      async authorize(credentials) {
+        const account = (await savedAccounts()).find(({ sub }) => sub === credentials?.account);
+        const member = account && await openSavedAccount(account);
+        if (!account || !member) return null;
+        return { id: member.id, name: member.name, email: member.email, organizationId: account.org, pw: account.pw };
       }
     })
   ]

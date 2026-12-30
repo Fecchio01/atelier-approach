@@ -75,7 +75,8 @@ describe('AppShell brand navigation', () => {
     const desktopSidebar = markup.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/)?.[0];
     const desktopNavigation = desktopSidebar?.match(/<nav aria-label="Navegação principal"[^>]*>[\s\S]*?<\/nav>/)?.[0];
 
-    expect(mobileHeader).toContain('aria-label="Configurações"');
+    // The photo opens the accounts, where Configurações also is.
+    expect(mobileHeader).toContain('aria-label="Contas: Carlos Almeida"');
     expect(mobileHeader).toContain('aria-label="Abrir conversa com Darwin. Pronto para ajudar"');
     expect(markup).toContain('aria-label="Navegação principal mobile"');
     expect(markup).toContain('aria-label="Mais opções"');

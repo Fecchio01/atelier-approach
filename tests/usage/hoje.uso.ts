@@ -59,6 +59,8 @@ async function enter(page: Page, email: string) {
   await page.getByLabel('Senha', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+  // Signing in opens a new document: while it streams in, React keeps a hidden copy of it.
+  await expect(page.locator('body > div[hidden][id^="S:"]')).toHaveCount(0);
 }
 
 const row = (page: Page, name: string) => page.getByRole('article', { name });
