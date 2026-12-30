@@ -67,4 +67,6 @@ export async function storePassword(tx: Prisma.TransactionClient, member: { id: 
   });
   await tx.memberProfile.update({ where: { id: member.id }, data: { passwordStamp: credentialStamp(passwordHash) } });
   await tx.passwordReset.deleteMany({ where: { memberId: member.id } });
+  // No device goes on receiving notices opened with the old password.
+  await tx.pushSubscription.deleteMany({ where: { memberId: member.id } });
 }
