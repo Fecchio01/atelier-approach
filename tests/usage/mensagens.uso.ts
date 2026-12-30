@@ -82,7 +82,7 @@ test.describe('vendedor', () => {
     let works = false;
     await page.route('**/api/leads/*/messages/suggest', (route) => works
       ? route.fulfill({ json: { text: 'Oi! Posso te mostrar uma ideia rápida?' } })
-      : route.fulfill({ status: 502, json: { error: 'O Darwin não conseguiu sugerir agora. Seu texto continua como estava.' } }));
+      : route.fulfill({ status: 429, json: { error: 'O Darwin não conseguiu sugerir agora. Seu texto continua como estava.' } }));
 
     for (const theme of ['dark', 'light'] as const) {
       works = false;
@@ -117,7 +117,7 @@ test.describe('dono', () => {
     await page.getByRole('button', { name: 'Nova mensagem' }).click();
     const editor = page.getByRole('dialog', { name: 'Nova mensagem' });
     await editor.getByLabel('Nome da mensagem').fill(title);
-    await editor.getByLabel('Nicho').fill('Barbearias');
+    await editor.getByRole('combobox', { name: 'Nicho' }).fill('Barbearias');
     await editor.getByRole('textbox', { name: 'Texto' }).fill('Oi,');
     await editor.getByRole('button', { name: 'Inserir nome da empresa' }).click();
     await editor.getByRole('button', { name: 'Inserir cidade' }).click();
@@ -131,7 +131,11 @@ test.describe('dono', () => {
     const record = await openRecord(page, barber);
     await record.getByRole('button', { name: 'Mensagens prontas' }).click();
     const messages = record.getByRole('region', { name: 'Mensagens prontas' });
-    await expect(messages.getByRole('button', { name: title })).toHaveAttribute('aria-pressed', 'true');
+    // The niche's messages come first (the other device's scenario leaves one too).
+    const chosen = messages.getByRole('group', { name: 'Escolha a mensagem' }).getByRole('button').first();
+    await expect(chosen).toHaveText(/^Para barbearias/);
+    await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+    await messages.getByRole('button', { name: title }).click();
     // The seed's addresses end in the city, which is one of the company's own.
     await expect(messages.getByRole('textbox', { name: 'Mensagem' })).toHaveValue(`Oi, ${barber} Campinas`);
   });

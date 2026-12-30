@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { cityFromAddress, fillMessage, nicheForMessage, sameNiche, templatesForNiche } from '../../lib/messages/fill';
+import { starterTemplates } from '../../lib/messages/starters';
 
 const all = { empresa: 'Padaria Santa Rosa', nicho: 'padaria', cidade: 'Niterói', 'seu nome': 'Ana', 'sua empresa': 'Aurora Clima' };
 const without = (...keys: (keyof typeof all)[]) => ({ ...all, ...Object.fromEntries(keys.map((key) => [key, ''])) });
@@ -18,6 +19,7 @@ describe('preencher a mensagem', () => {
     ['Aqui é {seu nome}, da {sua empresa}.', ['seu nome'], 'Aqui é da Aurora Clima.'],
     ['Aqui é {seu nome}, da {sua empresa}.', ['sua empresa'], 'Aqui é Ana.'],
     ['Olá! Aqui é {seu nome}, da {sua empresa}. Tudo bem?', ['seu nome', 'sua empresa'], 'Olá! Tudo bem?'],
+    ['com empresas do ramo de {nicho} em {cidade}.', ['nicho'], 'com empresas em Niterói.'],
     ['Olá, {empresa}!', ['empresa'], 'Olá!'],
     ['{empresa}, tudo bem?', ['empresa'], 'Tudo bem?'],
     ['Uma ideia para a {empresa}.', ['empresa'], 'Uma ideia.'],
@@ -43,6 +45,19 @@ describe('preencher a mensagem', () => {
 
   test('um campo só com espaços conta como ausente', () => {
     expect(fillMessage('Trabalho em {cidade}.', { ...all, cidade: ' \n ' })).toBe('Trabalho.');
+  });
+});
+
+describe('modelos iniciais', () => {
+  const keys = Object.keys(all) as (keyof typeof all)[];
+  const combinations = keys.reduce<(keyof typeof all)[][]>((sets, key) => [...sets, ...sets.map((set) => [...set, key])], [[]]);
+
+  test.each(starterTemplates.map(({ title, body }) => [title, body]))('%s não deixa sobra com qualquer dado faltando', (_title, body) => {
+    for (const missing of combinations) {
+      const text = fillMessage(body, without(...missing));
+      expect(text, missing.join()).not.toMatch(/[{}]| {2}| [,.?!:]|[,:] ?[.?!]|[.?!] ?[,.]|^[,.:;]|\b(de|da|do|em|sobre)[.?!,]/);
+      expect(text, missing.join()).not.toMatch(/\bda\?|sobre\?|Aqui é[.,]/);
+    }
   });
 });
 

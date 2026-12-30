@@ -98,7 +98,7 @@ export function MessageTemplateSettings({ initial, niches, example }: {
         <div className="min-w-0 flex-1">
           <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{template.title}</p>
           <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{where(template.niche)}</p>
-          <p className="mt-1 line-clamp-2 text-caption text-ink-3 [overflow-wrap:anywhere]">{fillMessage(template.body, example)}</p>
+          <p className="mt-1 text-caption text-ink-3 [overflow-wrap:anywhere]">{fillMessage(template.body, example)}</p>
         </div>
         <Menu label={`Opções de ${template.title}`} items={[
           { label: 'Editar', onSelect: () => edit(template) },

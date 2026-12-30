@@ -10,7 +10,7 @@ export const starterTemplates = [
   },
   {
     key: 'quick-question', title: 'Pergunta rápida', niche: '',
-    body: 'Oi, tudo bem? Aqui é {seu nome}, da {sua empresa}. Estou entrando em contato com empresas de {nicho} em {cidade}. Posso te fazer uma pergunta rápida sobre {empresa}?'
+    body: 'Oi, tudo bem? Aqui é {seu nome}, da {sua empresa}. Estou entrando em contato com empresas do ramo de {nicho} em {cidade}. Posso te fazer uma pergunta rápida sobre {empresa}?'
   },
   {
     key: 'follow-up', title: 'Retorno sem resposta', niche: '',

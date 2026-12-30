@@ -27,7 +27,7 @@ export function fillMessage(text: string, values: MessageValues) {
 }
 
 // Words that only introduce the field after them.
-const leadIn = /(?:^|(?<![\p{L}\p{N}]))(?:aqui é|aqui quem fala é|meu nome é|sou|falo|na cidade de|da cidade de|cidade de|na região de|região de|no ramo de|ramo de|na área de|área de|no segmento de|segmento de|perto de|da empresa|a empresa|de|da|do|das|dos|em|na|no|nas|nos|com|para|pra|pela|pelo|pelas|pelos|a|o|as|os)$/iu;
+const leadIn = /(?:^|(?<![\p{L}\p{N}]))(?:aqui é|aqui quem fala é|meu nome é|sou|falo|na cidade de|da cidade de|cidade de|na região de|região de|no ramo de|ramo de|na área de|área de|no segmento de|segmento de|perto de|da empresa|a empresa|sobre|de|da|do|das|dos|em|na|no|nas|nos|com|para|pra|pela|pelo|pelas|pelos|a|o|as|os)$/iu;
 const introduces = /(?<![\p{L}\p{N}])(?:aqui é|aqui quem fala é|meu nome é|sou|falo)(?: o| a)?$/iu;
 const sentenceEnd = /(?:^|[.!?…])$/u;
 const punctuation = /^[,;:.!?…)\]]/u;

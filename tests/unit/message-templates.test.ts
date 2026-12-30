@@ -58,7 +58,7 @@ describe('mensagens da empresa', () => {
   test('começa com os modelos iniciais sem gravar nada no banco', async () => {
     const found = await read(one);
     expect(found.templates!.map(({ title }) => title)).toEqual(['Primeiro contato', 'Pergunta rápida', 'Retorno sem resposta']);
-    expect(found.templates![1].text).toBe('Oi, tudo bem? Aqui é Ana Souza, da Aurora Clima. Estou entrando em contato com empresas de bares em Niterói. Posso te fazer uma pergunta rápida sobre Bar do Zé Aurora Clima?');
+    expect(found.templates![1].text).toBe('Oi, tudo bem? Aqui é Ana Souza, da Aurora Clima. Estou entrando em contato com empresas do ramo de bares em Niterói. Posso te fazer uma pergunta rápida sobre Bar do Zé Aurora Clima?');
     expect(await unscopedPrisma.messageTemplate.count({ where: { organizationId: { in: ids } } })).toBe(0);
   });
 
