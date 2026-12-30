@@ -124,6 +124,8 @@ export function GoalForm({
   const [importerBusy, setImporterBusy] = useState(false);
   const [importerRevision, setImporterRevision] = useState(0);
   const [goalNotice, setGoalNotice] = useState<GoalActionState | null>(null);
+  // The answer to "Salvar metas" replaces whatever an indicator said on the way.
+  useEffect(() => { if (state.status !== 'idle') setGoalNotice(null); }, [state]);
   const [monthlyStartDayDraft, setMonthlyStartDayDraft] = useState(String(monthlyStartDay));
   const legacyRedundantGoals = Boolean(goal && removeRedundantCustomGoals(goal.customGoals).length < goal.customGoals.length);
   const cleanupStarted = useRef(false);
@@ -430,8 +432,9 @@ export function GoalForm({
         <p role="status" aria-live="polite" className={`min-w-0 flex-1 text-caption ${message.status === 'error' ? 'text-danger' : message.status === 'saved' ? 'text-success' : 'text-ink-3'}`}>
           {message.message || 'Os resultados deste ciclo também aparecem no painel e nos relatórios.'}
         </p>
-        <Button type="submit" variant="primary" disabled={busy}>
-          {importPending ? 'Salvando alterações…' : busy ? 'Salvando metas…' : 'Salvar metas'}
+        {/* Leaving an indicator field saves it on the press itself; that must not swallow the press. */}
+        <Button type="submit" variant="primary" disabled={pending || importPending || importerBusy}>
+          {importPending ? 'Salvando alterações…' : pending || importerBusy ? 'Salvando metas…' : 'Salvar metas'}
         </Button>
       </div> : null}
     </section>

@@ -274,7 +274,8 @@ nav[aria-label="Mais opções"] a[aria-current="page"] {
   background-size: 3px 1.25rem;
 }
 nav[aria-label="Navegação principal mobile"] a[aria-current="page"] {
-  background-position: center bottom 3px;
+  /* Two values: the three-value form came out of the build invalid. */
+  background-position: 50% calc(100% - 3px);
   background-size: 1.25rem 3px;
 }
 

@@ -274,8 +274,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
     {!isNew && <Card className="@container p-4 md:p-5">
       {byPeriod((view) => <dl className="grid grid-cols-6 gap-x-4 gap-y-4">
-        <Result large className="col-span-6 @md:col-span-3" label="Receita vendida" value={formatMoney(Math.round(view.metrics.sales))} detail={`${view.metrics.won} negócio${view.metrics.won === 1 ? '' : 's'} ganho${view.metrics.won === 1 ? '' : 's'}`} />
-        <Result large className="col-span-6 @md:col-span-3" label="Mensalidade (MRR)" value={formatMoney(Math.round(view.metrics.mrr))} detail="Receita recorrente" />
+        <Result large className="col-span-6 @md:col-span-3" label="Receita vendida" value={formatMoney(view.metrics.sales)} detail={`${view.metrics.won} negócio${view.metrics.won === 1 ? '' : 's'} ganho${view.metrics.won === 1 ? '' : 's'}`} />
+        <Result large className="col-span-6 @md:col-span-3" label="Mensalidade (MRR)" value={formatMoney(view.metrics.mrr)} detail="Receita recorrente" />
         <Result className="col-span-2 border-t border-line pt-3" label="Abordagens" value={view.metrics.approaches} />
         <Result className="col-span-2 border-t border-line pt-3" label="Interesses" value={view.metrics.interests} />
         <Result className="col-span-2 border-t border-line pt-3" label="Reuniões" value={view.metrics.meetings} />
@@ -331,7 +331,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <tbody className="block @2xl:table-row-group">
               {view.teamRows.map(([ownerId, result]) => <tr className="grid grid-cols-3 gap-x-3 gap-y-2 border-t border-line py-3 first:border-t-0 @2xl:table-row @2xl:py-0 @2xl:first:border-t" key={ownerId}>
                 <th scope="row" className="col-span-3 text-body font-semibold text-ink [overflow-wrap:anywhere] @2xl:py-3 @2xl:pr-3">{nameFor(ownerId)}</th>
-                {[result.approaches, result.interests, result.meetings, result.won, formatMoney(Math.round(result.sales))].map((value, index) => <td key={memberColumns[index]} className={`min-w-0 text-body tabular-nums text-ink-2 [overflow-wrap:anywhere] @2xl:px-2 @2xl:py-3 @2xl:text-right ${index === 4 ? 'col-span-2 @2xl:whitespace-nowrap' : ''}`}>
+                {[result.approaches, result.interests, result.meetings, result.won, formatMoney(result.sales)].map((value, index) => <td key={memberColumns[index]} className={`min-w-0 text-body tabular-nums text-ink-2 [overflow-wrap:anywhere] @2xl:px-2 @2xl:py-3 @2xl:text-right ${index === 4 ? 'col-span-2 @2xl:whitespace-nowrap' : ''}`}>
                   <span className="block text-caption text-ink-3 @2xl:hidden">{memberColumns[index]}</span>{value}
                 </td>)}
               </tr>)}
@@ -347,7 +347,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Result label="Interesses" value={view.mine.interests} />
             <Result label="Reuniões" value={view.mine.meetings} />
             <Result label="Vendas" value={view.mine.won} />
-            <Result className="col-span-2 @lg:col-span-4 @2xl:col-span-1" label="Receita vendida" value={formatMoney(Math.round(view.mine.sales))} />
+            <Result className="col-span-2 @lg:col-span-4 @2xl:col-span-1" label="Receita vendida" value={formatMoney(view.mine.sales)} />
           </dl>)}
         </div>
       </Panel>

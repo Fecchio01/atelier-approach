@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   processCrmLifecycleForPageRequest: vi.fn(),
   closeDailyReportForDate: vi.fn(async () => ({ created: true })),
-  createDarwinGoalSuggestions: vi.fn(async () => ({ weekly: false, monthly: true }))
+  createDarwinGoalSuggestions: vi.fn(async () => ({ weekly: false, monthly: true })),
+  // The route's own list of companies: the ones left in the test database must not change the answer.
+  companies: ['arvello']
+}));
+
+vi.mock('@/lib/organizations', () => ({
+  forEachOrganization: (work: (id: string) => Promise<Response>) => Promise.all(mocks.companies.map(work))
 }));
 
 vi.mock('@/lib/daily-reports', () => ({ closeDailyReportForDate: mocks.closeDailyReportForDate }));
@@ -28,6 +34,16 @@ describe('GET /api/cron/crm-lifecycle', () => {
   beforeEach(() => {
     vi.stubEnv('CRON_SECRET', SECRET);
     mocks.processCrmLifecycleForPageRequest.mockReset().mockResolvedValue(counts);
+    mocks.companies = ['arvello'];
+  });
+
+  test('answers for each company when there is more than one', async () => {
+    mocks.companies = ['arvello', 'outra'];
+
+    const response = await GET(request(`Bearer ${SECRET}`));
+
+    expect((await response.json()).companies).toHaveLength(2);
+    expect(mocks.processCrmLifecycleForPageRequest).toHaveBeenCalledTimes(2);
   });
 
   test('processes lifecycle once for the exact configured bearer token and returns only counts', async () => {

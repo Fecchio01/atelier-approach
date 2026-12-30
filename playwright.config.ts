@@ -14,6 +14,8 @@ if (!testDatabaseUrl || new URL(testDatabaseUrl).searchParams.get('schema') !== 
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // Only the check against the live search stays here; everything else is in tests/usage.
+  testMatch: 'live-overture-search.spec.ts',
   globalSetup: './tests/setup-test-database.ts',
   workers: 1,
   use: {
@@ -33,11 +35,5 @@ export default defineConfig({
       AUTH_INTERNAL_SECONDARY_PASSWORD: e2eCredentials.secondary.password
     }
   },
-  projects: [
-    {
-      name: 'chromium',
-      testIgnore: 'ios-funnel-scroll.spec.ts',
-      use: { browserName: 'chromium' }
-    }
-  ]
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }]
 });

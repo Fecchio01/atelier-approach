@@ -42,7 +42,8 @@ export function AppShell({ children, user, logo, onSignOut }: { children: React.
     if (href.split('?')[0] === '/configuracoes') window.dispatchEvent(new Event('atelier:open-settings'));
     if (pendingNavigationRef.current === href) return false;
     pendingNavigationRef.current = href;
-    if (href.split('?')[0] === '/pesquisa') window.dispatchEvent(new Event('atelier:save-search-scroll'));
+    // Leaving the research, or tapping it again: it opens where the person was.
+    if (window.location.pathname === '/pesquisa') window.dispatchEvent(new Event('atelier:save-search-scroll'));
     setPendingNavigation({ href, label });
     return true;
   };

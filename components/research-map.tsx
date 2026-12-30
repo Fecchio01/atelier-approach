@@ -207,6 +207,9 @@ export default function ResearchMap<Item extends ExternalBusiness>({ apiKey, bus
         <button type="button" onClick={() => { tiles.current?.redraw(); }} className={buttonClass('quiet', '-ml-4')}>Tentar de novo</button>
       </div> : null}
 
+      {/* On a phone the card covers part of the map: dimming it reads as a sheet on top, not as two things colliding. */}
+      {open ? <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-12 top-0 z-[1001] bg-scrim md:hidden" /> : null}
+
       <AnimatePresence>
         {open ? <motion.div
           ref={panel}

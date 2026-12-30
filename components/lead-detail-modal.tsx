@@ -491,7 +491,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           <button ref={closeRef} type="button" aria-label="Fechar detalhes" onClick={onClose} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"><XIcon size={20} weight="bold" aria-hidden="true" /></button>
         </header>
         <div data-testid="lead-modal-scroll" className="thin-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-6" style={{ WebkitOverflowScrolling: 'touch' }}>
-          <div className="grid gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             {error && !confirmingReturn ? <p role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-body text-danger">{error}</p> : null}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <label className="flex min-w-0 items-center gap-2 text-caption font-medium text-ink-3">Etapa
@@ -513,7 +513,7 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
                 <Button variant="primary" onClick={() => void saveStageChange(lead.id)}>{stage === 'WON' ? 'Reabrir negócio' : 'Mover para Reunião'}</Button>
               </div>
             </div> : null}
-            {contacts.length ? <nav aria-label="Contato" className="grid auto-cols-fr grid-flow-col gap-2">
+            {contacts.length ? <nav aria-label="Contato" className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
               {contacts.map(({ kind, label, title, href, Icon }, index) => <a key={kind} href={href} aria-label={title} target={kind === 'phone' ? undefined : '_blank'} rel="noreferrer" {...(kind === 'phone' || kind === 'whatsapp' ? contactProps(name, { leadId: lead.id }) : {})} className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-control text-caption font-semibold ${index === 0 ? 'bg-brand text-on-brand hover:bg-brand-hover' : 'bg-surface-1 text-brand-ink hover:bg-surface-2'}`}>
                 <Icon size={22} aria-hidden="true" />{label}
               </a>)}
