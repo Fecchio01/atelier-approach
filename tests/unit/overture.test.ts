@@ -221,6 +221,17 @@ describe('Overture automotive places', () => {
     expect(businesses[0].address).toBe('Rua das Flores, 10, Rio de Janeiro, RJ, Brasil');
   });
 
+  test('shows the state as RJ when the base publishes BR-RJ', () => {
+    const address = (street: string, locality: string, region: string) => normalizeOverturePlaces([{
+      id: 'address-2', name: 'Oficina Central', category: 'automotive_repair', address: street, locality, region, country: 'BR'
+    }])[0].address;
+
+    expect(address('Rua das Flores, 10', 'Rio de Janeiro', 'BR-RJ')).toBe('Rua das Flores, 10, Rio de Janeiro, RJ, Brasil');
+    // The letters of the state inside another word do not count as the state.
+    expect(address('Avenida Central, 10', 'Maceió', 'BR-AL')).toBe('Avenida Central, 10, Maceió, AL, Brasil');
+    expect(address('Rua A, 10 - Centro, Maceió - AL', 'Maceió', 'BR-AL')).toBe('Rua A, 10 - Centro, Maceió - AL, Brasil');
+  });
+
   test('keeps the full provider taxonomy so the API can revalidate the selected niche', () => {
     const businesses = normalizeOverturePlaces([
       { id: 'taxonomy-1', name: 'Studio João', category: 'hair_care', category_hierarchy: 'services barber shop' }

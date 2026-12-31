@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 import type { ExternalBusiness } from '@/lib/osm';
 import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import type { analyzeProspect } from '@/lib/research/autonomous';
-import { normalizePublishedPhone } from '@/lib/contact-links';
+import { addressKey, normalizeCandidateName, ownPhone, withoutRepeatedPlaces } from '@/lib/research/place-identity';
 import { matchesOvertureSearch } from '@/lib/overture';
 import { readSearchTerms } from '@/lib/research/niche-terms';
 
@@ -97,7 +97,7 @@ export async function filterAvailableCampaignBusinesses(
   const handledPhones = new Set(handled.map(({ phone }) => ownPhone(phone)).filter((phone) => phone !== null));
   const handledPlaces = new Set(handled.map(placeKey).filter((place) => place !== null));
 
-  return businesses.filter((business) => {
+  return withoutRepeatedPlaces(businesses.filter((business) => {
     const source = business.source ?? 'Overture';
     const businessKey = key(source, business.osmId);
     const normalizedName = normalizeCandidateName(business.name);
@@ -112,7 +112,7 @@ export async function filterAvailableCampaignBusinesses(
     if (!existing) return true;
     return AVAILABLE_CANDIDATE_STATUSES.includes(existing.status as typeof AVAILABLE_CANDIDATE_STATUSES[number])
       && !existing.discardedAt && !existing.leadId;
-  });
+  }));
 }
 
 function candidatesRepresentSamePlace(
@@ -130,19 +130,6 @@ function candidatesRepresentSamePlace(
   return sameCoordinates || sameAddress || sameDomain || samePhone;
 }
 
-/** A number that belongs to one place; 0800 and the like are shared by a whole chain. */
-function ownPhone(value: string | null | undefined) {
-  const phone = normalizePublishedPhone(value);
-  return phone?.startsWith('+') ? phone : null;
-}
-
-/** Street and number, the part every source writes: "R. das Flores, 100 - Centro" is "rua das flores 100". */
-function addressKey(value: string | null | undefined) {
-  const address = normalizeCandidateName(value ?? '').replace(/^r /, 'rua ').replace(/^av /, 'avenida ');
-  if (!address) return null;
-  return address.match(/^\D+?\d+/)?.[0] ?? address;
-}
-
 function placeKey({ name, address }: { name?: string | null; address?: string | null }) {
   const street = addressKey(address);
   return name && street ? `${normalizeCandidateName(name)}|${street}` : null;
@@ -153,12 +140,9 @@ function websiteDomain(value: string) {
   catch { return ''; }
 }
 
-const EXTRACTOR_VERSION = 'research-provider-enrichment-v1';
+export { normalizeCandidateName };
 
-export function normalizeCandidateName(value: string) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR')
-    .replace(/[^a-z0-9]+/g, ' ').trim();
-}
+const EXTRACTOR_VERSION = 'research-provider-enrichment-v1';
 
 export function candidateFingerprint(business: Pick<ExternalBusiness, 'name' | 'address' | 'latitude' | 'longitude'>) {
   const name = normalizeCandidateName(business.name);

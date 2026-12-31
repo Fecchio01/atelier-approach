@@ -23,11 +23,12 @@ Tudo o que foi feito no Arvello Approach entre 29 e 30/12/2026. Comece por aqui.
 
 ## O que falta
 
-**Achado na pesquisa real de barbearias no Rio de Janeiro, ainda sem conserto:**
-1. A busca por cidade traz empresas das cidades vizinhas (7 de Niterói e 2 de Duque de Caxias em 60).
-2. A mesma empresa pode aparecer duas vezes quando o endereço está escrito de dois jeitos.
-3. O endereço mostra "BR-RJ, Brasil" em vez de "RJ".
-4. A busca levou 35 segundos.
+**Corrigido depois da pesquisa real de barbearias no Rio de Janeiro:**
+1. A busca por cidade usa o contorno real da cidade e deixa as vizinhas de fora. Quando o mapa não tem o contorno (Brasília, por exemplo), continua valendo a área em volta.
+2. A mesma empresa aparece uma vez só, mesmo com o endereço escrito de dois jeitos.
+3. O endereço mostra "RJ". Empresas salvas antes continuam com o texto antigo.
+4. A busca de 60 empresas caiu de cerca de 35 para 13 a 15 segundos, medida num computador; falta medir na Vercel.
+5. Pesquisar o estado do Rio de Janeiro ou de São Paulo sem escolher cidade cobre o estado inteiro, não só a capital. A lista começa pela capital e chega ao interior em "carregar mais". Empresas com a sigla de outro estado no endereço ficam de fora.
 
 **Outros limites conhecidos:**
 - Concluir tarefa ou retorno não tem Desfazer.

@@ -4,6 +4,7 @@ import { safeFetch } from './safe-fetch';
 const CACHE_TTL_MS = 10 * 60_000;
 const MAX_RESPONSE_BYTES = 1_000_000;
 const CONTACT_PAGE_TIMEOUT_MS = 2_500;
+const WEBSITES_AT_ONCE = 20;
 const EMPTY_FIELDS: EnrichedContactFields = {
   website: null,
   name: null,
@@ -117,8 +118,8 @@ export async function enrichOvertureBusinesses(businesses: ExternalBusiness[]): 
   const candidates = businesses.map((business, index) => ({ business, index }))
     .filter(({ business }) => business.source === 'Overture' && business.website);
   const enriched = new Map<number, EnrichedContactFields>();
-  for (let offset = 0; offset < candidates.length; offset += 10) {
-    const chunk = candidates.slice(offset, offset + 10);
+  for (let offset = 0; offset < candidates.length; offset += WEBSITES_AT_ONCE) {
+    const chunk = candidates.slice(offset, offset + WEBSITES_AT_ONCE);
     const results = await Promise.all(chunk.map(({ business }) => enrichFromOfficialWebsite(business.website!, business)));
     chunk.forEach(({ index }, resultIndex) => enriched.set(index, results[resultIndex]));
   }

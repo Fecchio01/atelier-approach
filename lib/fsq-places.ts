@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 
 import type { ExternalBusiness, SearchBounds } from './osm';
 import { buildDuckDbInstanceConfig } from './overture';
+import { insideCity } from './research/city-outline';
 import { normalizeSearchTerm } from './research/niche-terms';
 
 // Foursquare Open Source Places, read straight from its catalog: no charge and no quota per search.
@@ -208,9 +209,11 @@ const toPlaces = (rows: Array<Record<string, unknown>>) => rows.map(normalizeFsq
 
 export async function searchFsqByName(input: { name: string; bounds: SearchBounds | null; state: string }, timeoutMs: number) {
   const rows = await runFsqQuery(buildFsqNameQuery(input), timeoutMs);
-  return toPlaces(rows.filter((row) => fitsNameKind(input.name, row.category)));
+  return toPlaces(rows.filter((row) => fitsNameKind(input.name, row.category)))
+    .filter((business) => insideCity(business, input.bounds?.outline));
 }
 
 export async function searchFsqByNiche(input: { niche: string; terms?: string[]; bounds: SearchBounds; state: string; limit?: number }, timeoutMs: number) {
-  return toPlaces(await runFsqQuery(buildFsqNicheQuery(input), timeoutMs));
+  return toPlaces(await runFsqQuery(buildFsqNicheQuery(input), timeoutMs))
+    .filter((business) => insideCity(business, input.bounds.outline));
 }

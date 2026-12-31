@@ -8,6 +8,7 @@ import { searchOvertureArea as searchProspectArea } from '@/lib/overture-query';
 import { isFsqEnabled, fsqRule, searchFsqByNiche } from '@/lib/fsq-places';
 import { addSiteContacts } from '@/lib/site-contacts';
 import { createOsmSearchService } from '@/lib/osm';
+import { insideCity, insideState } from '@/lib/research/city-outline';
 import { compareProspects, isBigChain } from '@/lib/lead-score';
 import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import { FSQ_SEARCH_VERSION } from '@/lib/research/preferences';
@@ -190,8 +191,13 @@ async function processCampaignArea(campaignId: string): Promise<{ completed: boo
   const area = checkpoint.areas[0];
   try {
     const result = await searchProspectArea(area, { niche: campaign.niche, release: campaign.release ?? undefined, terms });
+    // The areas are rectangles that also cover the neighbours; the country-wide round has no place to keep to.
+    const outline = campaign.city && !checkpoint.nationalFallbackUsed
+      ? (await createOsmSearchService().resolveSearchBounds(campaign.region, campaign.city, false).catch(() => null))?.outline : null;
+    const stateRegion = campaign.city || checkpoint.nationalFallbackUsed ? null : campaign.region;
+    const inPlace = result.businesses.filter((business) => insideCity(business, outline) && insideState(business, stateRegion));
     const remaining = Math.max(0, campaign.maxCandidates - availableCount);
-    const nicheMatchedBusinesses = forThisSeller(qualifiedBusinesses(result.businesses, campaign.niche, terms), await loadSellerDescription());
+    const nicheMatchedBusinesses = forThisSeller(qualifiedBusinesses(inPlace, campaign.niche, terms), await loadSellerDescription());
     const eligibleBusinesses = await filterAvailableCampaignBusinesses(prisma, campaign.id, nicheMatchedBusinesses);
     const enriched = await enrichProspectBatch(eligibleBusinesses.slice(0, remaining));
     const filtered = enriched.filter((business) => meetsRequirements(business, readRequirements(campaign.criteria))

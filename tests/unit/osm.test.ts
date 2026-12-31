@@ -35,8 +35,11 @@ describe('searchBusinesses', () => {
     const bounds = await service.resolveSearchBounds('Rio de Janeiro, RJ');
 
     expect(bounds).toEqual({ west: -44.5, south: -22.9, east: -43.8, north: -22.1 });
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('featuretype=state');
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('Rio+de+Janeiro%2C+Brasil');
+    // A free-text search answers "Rio de Janeiro" and "São Paulo" with the capital, even when asked for a state.
+    const asked = new URL(String(fetchMock.mock.calls[0]?.[0])).searchParams;
+    expect(asked.get('state')).toBe('Rio de Janeiro');
+    expect(asked.get('country')).toBe('Brasil');
+    expect(asked.has('q')).toBe(false);
   });
 
   test('uses the supported full-country area without geocoding for a Brazil-wide Overture query', async () => {

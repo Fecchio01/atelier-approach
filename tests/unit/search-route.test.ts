@@ -106,6 +106,52 @@ describe('GET /api/search', () => {
     expect(mocks.continueSearch).not.toHaveBeenCalled();
   });
 
+  test('leaves out the neighbouring cities and the second record of a company, also on the next page', async () => {
+    const square = [[-44.2, -22.6], [-44, -22.6], [-44, -22.4], [-44.2, -22.4], [-44.2, -22.6]];
+    mocks.resolveSearchBounds.mockResolvedValue({ ...DEFAULT_BOUNDS, outline: { city: 'Volta Redonda', polygons: [[square]] } });
+    mocks.planOvertureSearchAreas.mockReturnValue([FIRST_AREA, SECOND_AREA]);
+    const inCity = Array.from({ length: 5 }, (_, index) => business(`in-${index}`, `Oficina ${index}`));
+    mocks.searchOvertureArea
+      .mockResolvedValueOnce({ businesses: [
+        business('neighbour', 'Oficina Vizinha', { longitude: -43.9, address: 'Rua A, 1, Pinheiral, RJ' }),
+        business('short', 'Oficina Lobo', { address: 'Av. Lobo Júnior, 1374, Volta Redonda, RJ', latitude: -22.5 }),
+        business('long', 'Oficina Lobo', { address: 'Avenida Lobo Júnior, 1374, Volta Redonda, RJ', latitude: -22.503 }),
+        ...inCity
+      ], hitLimit: false })
+      .mockResolvedValueOnce({ businesses: [
+        business('neighbour-2', 'Outra Vizinha', { longitude: -44.3 }),
+        business('long-2', 'Oficina Lobo', { address: 'Avenida Lobo Júnior, 1374', latitude: -22.504 }),
+        business('new', 'Oficina Nova')
+      ], hitLimit: false });
+
+    const first = await (await GET(request('niche=oficina&region=Rio%20de%20Janeiro%2C%20RJ&city=Volta%20Redonda'))).json();
+    expect(first.businesses.map(({ osmId }: { osmId: string }) => osmId).sort())
+      .toEqual(['overture/in-0', 'overture/in-1', 'overture/in-2', 'overture/in-3', 'overture/in-4', 'overture/short']);
+
+    const next = await (await GET(request(`searchId=${first.searchId}`))).json();
+    expect(next.businesses.map(({ osmId }: { osmId: string }) => osmId)).toEqual(['overture/new']);
+  });
+
+  test('a search over a whole state leaves out the companies of the neighbouring states, also on the next page', async () => {
+    mocks.planOvertureSearchAreas.mockReturnValue([FIRST_AREA, SECOND_AREA]);
+    mocks.searchOvertureArea
+      .mockResolvedValueOnce({ businesses: [
+        business('mg', 'Oficina Mineira', { address: 'Rua A, 1, Juiz de Fora, MG, Brasil' }),
+        ...Array.from({ length: 5 }, (_, index) => business(`rj-${index}`, `Oficina ${index}`, { address: `Rua B, ${index}, Itaperuna, RJ, Brasil` }))
+      ], hitLimit: false })
+      .mockResolvedValueOnce({ businesses: [
+        business('sp', 'Oficina Paulista', { address: 'Rua C, 1, Bananal, SP, Brasil' }),
+        business('rj-next', 'Oficina Nova', { address: 'Rua D, 1, Resende, RJ, Brasil' })
+      ], hitLimit: false });
+
+    const first = await (await GET(request('niche=oficina&region=Rio%20de%20Janeiro%2C%20RJ'))).json();
+    expect(first.businesses).toHaveLength(5);
+    expect(first.businesses.map(({ osmId }: { osmId: string }) => osmId)).not.toContain('overture/mg');
+
+    const next = await (await GET(request(`searchId=${first.searchId}`))).json();
+    expect(next.businesses.map(({ osmId }: { osmId: string }) => osmId)).toEqual(['overture/rj-next']);
+  });
+
   test('keeps the prospect and its Instagram when no phone number can be verified', async () => {
     mocks.searchOvertureArea.mockResolvedValue({
       businesses: [business('unverified', 'Oficina sem telefone validado', {
