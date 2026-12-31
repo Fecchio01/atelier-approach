@@ -6,9 +6,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 // Icon loading is unrelated to commercial behavior; keep the real modal and controls.
 vi.mock('@phosphor-icons/react', () => ({
-  ArrowSquareOutIcon: () => null, GlobeIcon: () => null, InstagramLogoIcon: () => null,
+  ArrowSquareOutIcon: () => null, FileTextIcon: () => null, GlobeIcon: () => null, InstagramLogoIcon: () => null,
   MapPinIcon: () => null, PhoneIcon: () => null, StorefrontIcon: () => null,
-  TrashIcon: () => null, WhatsappLogoIcon: () => null
+  TrashIcon: () => null, WhatsappLogoIcon: () => null, XIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, CircleNotchIcon: () => null, ChatTextIcon: () => null
 }));
 
 import { LeadDetailModal } from '../../components/lead-detail-modal';
@@ -59,13 +59,13 @@ describe('commercial lead controls', () => {
     expect(html).not.toContain('>Próxima ação</button>');
     expect(html).not.toContain('Canal da atividade');
     expect(html).not.toContain('type="datetime-local"');
-    expect(html).not.toContain('Agendar follow-up');
+    expect(html).not.toContain('Agendar retorno');
   });
 
   it('allows manually scheduling a follow-up from active funnel stages after contact', () => {
     const html = render({ stage: 'IN_CONVERSATION' });
 
-    expect(html).toContain('Agendar follow-up');
+    expect(html).toContain('Agendar retorno');
   });
 
   it('offers a date and time for the meeting stage and shows the saved São Paulo time', () => {
@@ -79,9 +79,9 @@ describe('commercial lead controls', () => {
     const html = render({ stage: 'FOLLOW_UP', followUps: [{ id: 'follow-up', state: 'PENDING', dueDate: '2026-10-08T14:30:00.000Z' }] });
     expect(html).toContain('3 dias');
     expect(html).toContain('2026-10-08T14:30:00.000Z');
-    expect(html).toContain('Reagendar follow-up');
-    expect(html).toContain('Concluir follow-up');
-    expect(html).toContain('Cancelar follow-up');
+    expect(html).toContain('Reagendar retorno');
+    expect(html).toContain('Concluir retorno');
+    expect(html).toContain('Cancelar retorno');
   });
 
   it('shows financial corrections for an already won lead in contact', () => {
@@ -90,6 +90,26 @@ describe('commercial lead controls', () => {
     expect(html).not.toContain('699,90');
     expect(html).not.toContain('199,90');
     expect(html).not.toContain('>Fechar negócio</button>');
+  });
+
+  it('shows stage, contacts and next action above the sections', () => {
+    const html = render({ whatsapp: '+55 11 99999-8888', nextAction: { label: 'Enviar material', at: '2027-01-12T15:00:00.000Z', ownerId: null } });
+    const sections = html.indexOf('aria-label="Seções da ficha"');
+    for (const top of ['aria-label="Mover para etapa"', 'href="https://wa.me/', 'Enviar material', '12/01 às 12h']) {
+      expect(html.indexOf(top)).toBeGreaterThan(-1);
+      expect(html.indexOf(top)).toBeLessThan(sections);
+    }
+  });
+
+  it('keeps erasing the history inside a menu that only owners and managers get', () => {
+    expect(render()).toContain('aria-label="Mais opções"');
+    expect(render()).not.toContain('Devolver para pesquisa');
+    vi.stubGlobal('React', React);
+    const seller = renderToStaticMarkup(React.createElement(LeadDetailModal, {
+      lead, canDelete: false, services: [], followUpDelayDays: 3, onClose: () => {}, onUpdated: () => {}, onDeleted: () => {}
+    }));
+    expect(seller).not.toContain('Mais opções');
+    expect(seller).toContain('Descartar empresa');
   });
 
   it('labels the company category as its niche and translates Overture category codes', () => {

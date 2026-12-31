@@ -34,12 +34,12 @@ export function isPostFollowUpCooldownActive(postFollowUpAt: Date | null, now: D
 export function getFollowUpDueAt(stageEnteredAt: Date, delayDays: number): Date {
   const enteredAtMs = stageEnteredAt.valueOf();
   if (!Number.isFinite(enteredAtMs) || !Number.isInteger(delayDays) || delayDays <= 0) {
-    throw new RangeError('A data de entrada e o intervalo do follow-up devem ser válidos.');
+    throw new RangeError('A data de entrada e o intervalo do retorno devem ser válidos.');
   }
 
   const dueAt = new Date(enteredAtMs + delayDays * millisecondsPerDay);
   if (!Number.isFinite(dueAt.valueOf())) {
-    throw new RangeError('A data calculada do follow-up está fora do intervalo válido.');
+    throw new RangeError('A data calculada do retorno está fora do intervalo válido.');
   }
   return dueAt;
 }
@@ -47,7 +47,7 @@ export function getFollowUpDueAt(stageEnteredAt: Date, delayDays: number): Date 
 export function getPostFollowUpDiscardAt(completedAt: Date): Date {
   const completedAtMs = completedAt.valueOf();
   if (!Number.isFinite(completedAtMs)) {
-    throw new RangeError('A data de conclusão do follow-up deve ser válida.');
+    throw new RangeError('A data de conclusão do retorno deve ser válida.');
   }
 
   const discardAt = new Date(completedAtMs + postFollowUpDiscardDays * millisecondsPerDay);

@@ -1,11 +1,11 @@
-import { ActivityType, CadenceStatus, CrmTaskPriority, CrmTaskType, Prisma } from '@prisma/client';
+import { ActivityType, CrmTaskPriority, CrmTaskType, Prisma } from '@prisma/client';
 
 import { getCurrentUser } from '../../../../../lib/auth';
 import { prisma } from '../../../../../lib/db';
 import { parseCrmTaskDueDate } from '../../../../../lib/crm-task-queue';
 import { createHumanCrmActor } from '../../../../../lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '../../../../../lib/crm/commands';
-import { cadencePolicy, getCadenceDueAt } from '@/lib/agents/specialists/follow-up';
+import { settleCadenceTask } from '@/lib/crm/cadence';
 
 type TaskAction = 'UPDATE' | 'COMPLETE' | 'CANCEL';
 
@@ -61,7 +61,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     if (Object.hasOwn(body, 'assigneeId')) {
       if (typeof body.assigneeId !== 'string' || !body.assigneeId.trim() || body.assigneeId.trim().length > 128) return Response.json({ error: 'Responsável inválido.' }, { status: 400 });
-      const assignee = await prisma.memberProfile.findUnique({ where: { id: body.assigneeId.trim() }, select: { id: true } });
+      const assignee = await prisma.memberProfile.findUnique({ where: { id: body.assigneeId.trim(), removedAt: null }, select: { id: true } });
       if (!assignee) return Response.json({ error: 'Responsável não encontrado na equipe.' }, { status: 404 });
       data.assigneeId = assignee.id;
       changes.push('responsável');
@@ -108,18 +108,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         ? `Ação cancelada: ${current.title}.`
         : `Ação atualizada (${changes.join(', ')}): ${updated.title}.`;
     await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: current.leadId, type, note }) });
-    const cadenceId = current.effectKey?.match(/^cadence:([^:]+):\d+$/)?.[1];
-    if (cadenceId && (action === 'COMPLETE' || action === 'CANCEL')) {
-      const cadence = await tx.cadenceEnrollment.findUnique({ where: { id: cadenceId } });
-      if (cadence?.status === CadenceStatus.WAITING_HUMAN && cadence.activeTaskId === current.id) {
-        await tx.cadenceEnrollment.update({ where: { id: cadence.id }, data: action === 'COMPLETE'
-          ? cadence.attempt >= cadencePolicy.maxAttempts
-            ? { status: CadenceStatus.COMPLETED, activeTaskId: null, pauseReason: null, lastActivityAt: now }
-            : { status: CadenceStatus.ACTIVE, activeTaskId: null, pauseReason: null, lastActivityAt: now, nextDueAt: getCadenceDueAt(now, cadencePolicy.nextBusinessDays) }
-          : { status: CadenceStatus.PAUSED, activeTaskId: null, pauseReason: 'A ação humana da cadência foi cancelada.' }
-        });
-      }
-    }
+    if (action === 'COMPLETE' || action === 'CANCEL') await settleCadenceTask(tx, current, action, now);
     return { kind: 'OK' as const, task: updated };
   });
 

@@ -1,4 +1,5 @@
 import { enrichFromOfficialWebsite } from './prospect-enrichment';
+import { readCityOutline, type CityOutline } from './research/city-outline';
 
 const OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
@@ -86,7 +87,7 @@ export type SearchBusinessesInput = {
   national?: boolean;
 };
 
-export type SearchBounds = { west: number; south: number; east: number; north: number };
+export type SearchBounds = { west: number; south: number; east: number; north: number; outline?: CityOutline };
 
 const BRAZIL_SEARCH_BOUNDS: SearchBounds = { west: -73.99, south: -33.75, east: -34.79, north: 5.27 };
 
@@ -110,6 +111,7 @@ type NominatimPlace = {
   class?: string;
   display_name?: string;
   boundingbox?: [string, string, string, string];
+  geojson?: unknown;
   address?: Record<string, string | undefined>;
   namedetails?: Record<string, string | undefined>;
   lat?: string;
@@ -157,6 +159,14 @@ export class OsmUnavailableError extends Error {
   }
 }
 
+/** The map answered, but does not know the place. */
+export class OsmPlaceNotFoundError extends OsmUnavailableError {
+  constructor() {
+    super();
+    this.name = 'OsmPlaceNotFoundError';
+  }
+}
+
 export class OsmRequestScheduler {
   private readonly minIntervalMs: number;
   private readonly now: () => number;
@@ -188,7 +198,7 @@ export function createOsmSearchService(options: SearchServiceOptions = {}) {
   const cacheTtlMs = options.cacheTtlMs ?? CACHE_TTL_MS;
   const searchCache = new Map<string, CachedValue<ExternalBusiness[]>>();
   const osmNameCache = new Map<string, string | null>();
-  const geocodeCache = new Map<string, CachedValue<{ latitude: number; longitude: number; bounds: SearchBounds | null }>>();
+  const geocodeCache = new Map<string, CachedValue<{ latitude: number; longitude: number; bounds: SearchBounds | null; geojson?: unknown }>>();
   const searchSessions = options.searchSessions ?? new Map<string, OsmSearchSession>();
 
   async function startSearch(input: SearchBusinessesInput): Promise<SearchBatch & { searchId: string }> {
@@ -473,15 +483,24 @@ export function createOsmSearchService(options: SearchServiceOptions = {}) {
     throw new OsmUnavailableError();
   }
 
-  async function geocodeRegion(region: string, featureType?: 'city' | 'state') {
-    const cacheKey = `${normalizeText(region)}|${featureType ?? ''}`;
+  async function geocodeRegion(region: string, featureType?: 'city' | 'state', state?: string) {
+    const cacheKey = `${normalizeText(region)}|${state ? 'state-field' : featureType ?? ''}`;
     const cached = getCached(geocodeCache, cacheKey);
     if (cached) return cached;
 
     let response: Response;
     try {
-      const params = new URLSearchParams({ format: 'jsonv2', limit: '1', q: region.trim(), countrycodes: 'br' });
+      const params = new URLSearchParams({ format: 'jsonv2', limit: '1', countrycodes: 'br' });
+      // As free text, "Rio de Janeiro" and "São Paulo" answer with the capital even with featuretype=state.
+      if (state) {
+        params.set('state', state);
+        params.set('country', 'Brasil');
+      } else params.set('q', region.trim());
       if (featureType) params.set('featuretype', featureType);
+      if (featureType === 'city') {
+        params.set('polygon_geojson', '1');
+        params.set('polygon_threshold', '0.0005');
+      }
       response = await scheduler.schedule(() => fetch(`${NOMINATIM_URL}?${params}`, {
         signal: AbortSignal.timeout(12_000),
         headers: { Accept: 'application/json', 'User-Agent': USER_AGENT }
@@ -497,6 +516,7 @@ export function createOsmSearchService(options: SearchServiceOptions = {}) {
     } catch {
       throw new OsmUnavailableError();
     }
+    if (Array.isArray(places) && !places.length) throw new OsmPlaceNotFoundError();
     const latitude = Number(places[0]?.lat);
     const longitude = Number(places[0]?.lon);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new OsmUnavailableError();
@@ -509,17 +529,19 @@ export function createOsmSearchService(options: SearchServiceOptions = {}) {
     const bounds = [west, south, east, north].every(Number.isFinite) && west < east && south < north
       ? { west, south, east, north }
       : null;
-    const coordinates = { latitude, longitude, bounds };
+    const coordinates = { latitude, longitude, bounds, geojson: places[0]?.geojson };
     setCached(geocodeCache, cacheKey, coordinates);
     return coordinates;
   }
 
   async function resolveSearchBounds(region: string, city?: string, national?: boolean): Promise<SearchBounds | null> {
     if (national) return BRAZIL_SEARCH_BOUNDS;
-    const stateName = brazilianStateAreaName(region) ?? stripPlaceSuffix(region);
+    const knownState = brazilianStateAreaName(region);
+    const stateName = knownState ?? stripPlaceSuffix(region);
     const query = city ? `${stripPlaceSuffix(city)}, ${stateName}, Brasil` : `${stateName}, Brasil`;
-    const result = await geocodeRegion(query, city ? 'city' : 'state');
-    return result.bounds;
+    const result = await geocodeRegion(query, city ? 'city' : 'state', city ? undefined : knownState ?? undefined);
+    const outline = city && result.bounds ? readCityOutline(stripPlaceSuffix(city), result.geojson) : null;
+    return result.bounds && outline ? { ...result.bounds, outline } : result.bounds;
   }
 
   function getCached<T>(cache: Map<string, CachedValue<T>>, key: string) {

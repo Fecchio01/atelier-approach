@@ -8,7 +8,7 @@ type SearchableLead = {
   category: string | null;
 };
 
-function normalizeWords(value: string) {
+export function normalizeWords(value: string) {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR').replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim();
 }
 

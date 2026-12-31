@@ -3,11 +3,12 @@ import type { Prisma } from '@prisma/client';
 
 import type { ExternalBusiness } from '@/lib/osm';
 import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
-import { analyzeProspect } from '@/lib/research/autonomous';
+import type { analyzeProspect } from '@/lib/research/autonomous';
+import { addressKey, normalizeCandidateName, ownPhone, withoutRepeatedPlaces } from '@/lib/research/place-identity';
 import { matchesOvertureSearch } from '@/lib/overture';
 import { readSearchTerms } from '@/lib/research/niche-terms';
 
-type CandidateQueries = Pick<Prisma.TransactionClient, 'prospectCandidate' | 'researchCampaignCandidate' | 'researchCampaign' | 'lead'>;
+type CandidateQueries = Pick<Prisma.TransactionClient, 'prospectCandidate' | 'researchCampaignCandidate' | 'researchCampaign' | 'lead' | 'researchDismissal'>;
 const AVAILABLE_CANDIDATE_STATUSES = ['NEW', 'REVIEW_IDENTITY', 'APPROVED'] as const;
 
 /** Match the count shown in Darwin: campaign results that have not been rejected or discarded. */
@@ -29,6 +30,11 @@ export async function countVisibleCampaignCandidates(db: CandidateQueries, campa
   return linkedCandidates.filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, terms)).length;
 }
 
+export function readCategoryHierarchy(analysis: unknown) {
+  const value = analysis && typeof analysis === 'object' ? (analysis as { categoryHierarchy?: unknown }).categoryHierarchy : null;
+  return typeof value === 'string' ? value : null;
+}
+
 export function matchesStoredCandidateNiche(candidate: {
   name: string;
   category: string | null;
@@ -37,9 +43,7 @@ export function matchesStoredCandidateNiche(candidate: {
   status?: Parameters<typeof analyzeProspect>[0]['status'];
   commercialAnalysis?: Prisma.JsonValue | null;
 }, niche: string, terms?: string[]) {
-  const analysis = candidate.commercialAnalysis;
-  const categoryHierarchy = analysis && typeof analysis === 'object' && !Array.isArray(analysis)
-    && typeof analysis.categoryHierarchy === 'string' ? analysis.categoryHierarchy : null;
+  const categoryHierarchy = readCategoryHierarchy(candidate.commercialAnalysis);
   // Only strong matches count, so the daily list is filled with what the screen will really show.
   return matchesOvertureSearch({ name: candidate.name, category: candidate.category, categoryHierarchy, source: candidate.source }, { niche, terms })
     && analyzeCandidate({ niche, terms, name: candidate.name, category: candidate.category, categoryHierarchy, source: candidate.source,
@@ -47,7 +51,10 @@ export function matchesStoredCandidateNiche(candidate: {
       status: candidate.status ?? 'NEW' }).fitScore >= MIN_ADHERENCE;
 }
 
-/** Avoid wasting enrichment and area capacity on previously discarded/promoted/CRM-linked leads. */
+/**
+ * Leaves out companies the team already dismissed, promoted or has in the CRM, also when they come
+ * from another source with another identifier. Any member's dismissal counts: the list is the team's.
+ */
 export async function filterAvailableCampaignBusinesses(
   db: CandidateQueries,
   campaignId: string,
@@ -58,7 +65,7 @@ export async function filterAvailableCampaignBusinesses(
   const externalIds = [...new Set(businesses.map(({ osmId }) => osmId))];
   const sources = [...new Set(businesses.map(({ source }) => source ?? 'Overture'))];
   const normalizedNames = [...new Set(businesses.map(({ name }) => normalizeCandidateName(name)))];
-  const [existingCandidates, linkedCandidates, existingLeads, sameIdentityCandidates] = await Promise.all([
+  const [existingCandidates, linkedCandidates, leads, sameIdentityCandidates, dismissals, discardedCandidates] = await Promise.all([
     db.prospectCandidate.findMany({
       where: { source: { in: sources }, externalId: { in: externalIds } },
       select: { source: true, externalId: true, status: true, discardedAt: true, leadId: true }
@@ -67,46 +74,65 @@ export async function filterAvailableCampaignBusinesses(
       where: { campaignId, candidate: { source: { in: sources }, externalId: { in: externalIds } } },
       select: { candidate: { select: { source: true, externalId: true } } }
     }),
-    db.lead.findMany({ where: { osmId: { in: externalIds } }, select: { osmId: true } }),
+    db.lead.findMany({ select: { osmId: true, name: true, phone: true, address: true } }),
     db.prospectCandidate.findMany({
-      where: { normalizedName: { in: normalizedNames }, OR: [{ latitude: { not: null } }, { website: { not: null } }, { address: { not: null } }] },
-      select: { source: true, externalId: true, normalizedName: true, address: true, latitude: true, longitude: true, website: true }
+      where: { normalizedName: { in: normalizedNames }, OR: [{ latitude: { not: null } }, { website: { not: null } }, { address: { not: null } }, { phone: { not: null } }] },
+      select: { source: true, externalId: true, normalizedName: true, address: true, latitude: true, longitude: true, website: true, phone: true }
+    }),
+    db.researchDismissal.findMany({
+      where: { OR: [{ osmId: { in: externalIds } }, { phone: { not: null } }, { address: { not: null } }] },
+      select: { osmId: true, name: true, phone: true, address: true }
+    }),
+    db.prospectCandidate.findMany({
+      where: { OR: [{ discardedAt: { not: null } }, { status: 'REJECTED' }] },
+      select: { name: true, phone: true, address: true }
     })
   ]);
 
   const key = (source: string, externalId: string) => `${source}:${externalId}`;
   const existingByKey = new Map(existingCandidates.map((candidate) => [key(candidate.source, candidate.externalId), candidate]));
   const alreadyLinked = new Set(linkedCandidates.map(({ candidate }) => key(candidate.source, candidate.externalId)));
-  const existingLeadIds = new Set(existingLeads.map(({ osmId }) => osmId));
+  const handledIds = new Set([...leads, ...dismissals].map(({ osmId }) => osmId));
+  const handled = [...leads, ...dismissals, ...discardedCandidates];
+  const handledPhones = new Set(handled.map(({ phone }) => ownPhone(phone)).filter((phone) => phone !== null));
+  const handledPlaces = new Set(handled.map(placeKey).filter((place) => place !== null));
 
-  return businesses.filter((business) => {
+  return withoutRepeatedPlaces(businesses.filter((business) => {
     const source = business.source ?? 'Overture';
     const businessKey = key(source, business.osmId);
     const normalizedName = normalizeCandidateName(business.name);
     const existing = existingByKey.get(businessKey);
-    if (alreadyLinked.has(businessKey) || existingLeadIds.has(business.osmId)) return false;
+    if (alreadyLinked.has(businessKey) || handledIds.has(business.osmId)) return false;
+    const phone = ownPhone(business.phone);
+    const place = placeKey(business);
+    if ((phone && handledPhones.has(phone)) || (place && handledPlaces.has(place))) return false;
     if (sameIdentityCandidates.some((candidate) => candidate.externalId !== business.osmId
       && candidate.normalizedName === normalizedName
       && candidatesRepresentSamePlace(candidate, business))) return false;
     if (!existing) return true;
     return AVAILABLE_CANDIDATE_STATUSES.includes(existing.status as typeof AVAILABLE_CANDIDATE_STATUSES[number])
       && !existing.discardedAt && !existing.leadId;
-  });
+  }));
 }
 
 function candidatesRepresentSamePlace(
-  candidate: { address: string | null; latitude: number | null; longitude: number | null; website: string | null },
+  candidate: { address: string | null; latitude: number | null; longitude: number | null; website: string | null; phone: string | null },
   business: ExternalBusiness
 ) {
   const sameCoordinates = candidate.latitude !== null && candidate.longitude !== null
     && typeof business.latitude === 'number' && typeof business.longitude === 'number'
     && Math.abs(candidate.latitude - business.latitude) <= 0.0005
     && Math.abs(candidate.longitude - business.longitude) <= 0.0005;
-  const sameAddress = Boolean(candidate.address && business.address)
-    && normalizeCandidateName(candidate.address ?? '') === normalizeCandidateName(business.address ?? '');
+  const sameAddress = addressKey(candidate.address) !== null && addressKey(candidate.address) === addressKey(business.address);
+  const samePhone = ownPhone(candidate.phone) !== null && ownPhone(candidate.phone) === ownPhone(business.phone);
   const sameDomain = Boolean(candidate.website && business.website)
     && websiteDomain(candidate.website ?? '') === websiteDomain(business.website ?? '');
-  return sameCoordinates || sameAddress || sameDomain;
+  return sameCoordinates || sameAddress || sameDomain || samePhone;
+}
+
+function placeKey({ name, address }: { name?: string | null; address?: string | null }) {
+  const street = addressKey(address);
+  return name && street ? `${normalizeCandidateName(name)}|${street}` : null;
 }
 
 function websiteDomain(value: string) {
@@ -114,12 +140,9 @@ function websiteDomain(value: string) {
   catch { return ''; }
 }
 
-const EXTRACTOR_VERSION = 'research-provider-enrichment-v1';
+export { normalizeCandidateName };
 
-export function normalizeCandidateName(value: string) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR')
-    .replace(/[^a-z0-9]+/g, ' ').trim();
-}
+const EXTRACTOR_VERSION = 'research-provider-enrichment-v1';
 
 export function candidateFingerprint(business: Pick<ExternalBusiness, 'name' | 'address' | 'latitude' | 'longitude'>) {
   const name = normalizeCandidateName(business.name);
@@ -146,9 +169,10 @@ export async function persistCampaignCandidates(
     const ambiguous = await hasNearbyIdentityConflict(tx, business, normalizedName, source, externalId);
     const existing = await tx.prospectCandidate.findUnique({ where: { organizationId_source_externalId: { organizationId: await currentOrganizationId(), source, externalId } } });
     const status = ambiguous || existing?.status === 'REVIEW_IDENTITY' ? 'REVIEW_IDENTITY' : existing?.status ?? 'NEW';
-    const commercialAnalysis = analyzeProspect({
+    const commercialAnalysis = analyzeCandidate({
       niche,
       terms,
+      source,
       name: business.name,
       category: business.category ?? null,
       categoryHierarchy: business.categoryHierarchy ?? null,

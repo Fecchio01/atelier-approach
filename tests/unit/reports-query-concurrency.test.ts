@@ -16,7 +16,7 @@ vi.mock('../../lib/db', () => ({ prisma: database }));
 import { buildReport } from '../../lib/reports';
 
 describe('report query concurrency', () => {
-  it('starts the five independent report reads before awaiting any result', async () => {
+  it('starts the six independent report reads before awaiting any result', async () => {
     const started: string[] = [];
     const resolvers: (() => void)[] = [];
     const delayedRead = (name: string) => {
@@ -34,7 +34,7 @@ describe('report query concurrency', () => {
     const report = buildReport({ from: new Date('2026-10-05T00:00:00Z'), to: new Date('2026-10-12T00:00:00Z') });
     await Promise.resolve();
 
-    expect(started).toEqual(['leads', 'activities', 'followUps', 'saleEvents', 'stageHistory', 'imports']);
+    expect(started).toEqual(['leads', 'activities', 'followUps', 'saleEvents', 'stageHistory', 'leads', 'imports']);
     resolvers.forEach((resolve) => resolve());
     await expect(report).resolves.toMatchObject({ conversion: { approaches: 0, wins: 0 } });
   });

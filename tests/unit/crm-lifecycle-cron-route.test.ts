@@ -1,8 +1,19 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  processCrmLifecycleForPageRequest: vi.fn()
+  processCrmLifecycleForPageRequest: vi.fn(),
+  closeDailyReportForDate: vi.fn(async () => ({ created: true })),
+  createDarwinGoalSuggestions: vi.fn(async () => ({ weekly: false, monthly: true })),
+  // The route's own list of companies: the ones left in the test database must not change the answer.
+  companies: ['arvello']
 }));
+
+vi.mock('@/lib/organizations', () => ({
+  forEachOrganization: (work: (id: string) => Promise<Response>) => Promise.all(mocks.companies.map(work))
+}));
+
+vi.mock('@/lib/daily-reports', () => ({ closeDailyReportForDate: mocks.closeDailyReportForDate }));
+vi.mock('@/lib/agents/goal-planner', () => ({ createDarwinGoalSuggestions: mocks.createDarwinGoalSuggestions }));
 
 vi.mock('../../lib/crm-lifecycle-page-request', () => ({
   processCrmLifecycleForPageRequest: mocks.processCrmLifecycleForPageRequest
@@ -23,13 +34,23 @@ describe('GET /api/cron/crm-lifecycle', () => {
   beforeEach(() => {
     vi.stubEnv('CRON_SECRET', SECRET);
     mocks.processCrmLifecycleForPageRequest.mockReset().mockResolvedValue(counts);
+    mocks.companies = ['arvello'];
+  });
+
+  test('answers for each company when there is more than one', async () => {
+    mocks.companies = ['arvello', 'outra'];
+
+    const response = await GET(request(`Bearer ${SECRET}`));
+
+    expect((await response.json()).companies).toHaveLength(2);
+    expect(mocks.processCrmLifecycleForPageRequest).toHaveBeenCalledTimes(2);
   });
 
   test('processes lifecycle once for the exact configured bearer token and returns only counts', async () => {
     const response = await GET(request(`Bearer ${SECRET}`));
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual(counts);
+    await expect(response.json()).resolves.toEqual({ ...counts, dailyReportArchived: true, goalsCreated: { weekly: false, monthly: true } });
     expect(mocks.processCrmLifecycleForPageRequest).toHaveBeenCalledTimes(1);
   });
 

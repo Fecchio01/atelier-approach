@@ -5,36 +5,18 @@ import { GearSixIcon, LockKeyIcon, StorefrontIcon, UserCircleIcon } from '@phosp
 import type { SettingsTab } from '@/lib/settings-tabs';
 
 const tabs = [
-  { id: 'account', label: 'Conta', description: 'Dados pessoais', Icon: UserCircleIcon },
-  { id: 'security', label: 'Segurança', description: 'Senha de acesso', Icon: LockKeyIcon },
-  { id: 'commercial', label: 'Comercial', description: 'Serviços e retorno', Icon: StorefrontIcon },
-  { id: 'automation', label: 'Automação', description: 'Pesquisa diária', Icon: GearSixIcon }
+  { id: 'account', label: 'Conta', Icon: UserCircleIcon },
+  { id: 'security', label: 'Segurança', Icon: LockKeyIcon },
+  { id: 'commercial', label: 'Comercial', Icon: StorefrontIcon },
+  { id: 'automation', label: 'Automação', Icon: GearSixIcon }
 ] as const;
 
-export function SettingsTabs({
-  initialTab = 'account',
-  accountPanel,
-  securityPanel,
-  commercialPanel,
-  automationPanel,
-  prospectingEnabled,
-  prospectingDailyLimit,
-  displayName,
-  email,
-  serviceCount,
-  followUpDelayDays
-}: {
+export function SettingsTabs({ initialTab = 'account', accountPanel, securityPanel, commercialPanel, automationPanel }: {
   initialTab?: SettingsTab;
   accountPanel: ReactNode;
   securityPanel: ReactNode;
   commercialPanel: ReactNode;
   automationPanel: ReactNode;
-  prospectingEnabled: boolean;
-  prospectingDailyLimit: number;
-  displayName: string;
-  email: string;
-  serviceCount: number;
-  followUpDelayDays: number;
 }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -60,13 +42,6 @@ export function SettingsTabs({
     tabRefs.current[nextIndex]?.focus();
   }
 
-  const summaries: Record<SettingsTab, string> = {
-    account: `${displayName || 'Seu perfil'}${email ? ` · ${email}` : ''}`,
-    security: 'Atualize a senha usada para entrar no sistema.',
-    commercial: `${serviceCount} ${serviceCount === 1 ? 'serviço' : 'serviços'} · retorno padrão em ${followUpDelayDays} ${followUpDelayDays === 1 ? 'dia' : 'dias'}`,
-    automation: `${prospectingEnabled ? 'Pesquisa ativa' : 'Pesquisa pausada'} · até ${prospectingDailyLimit} por dia`
-  };
-
   const panels: Record<SettingsTab, ReactNode> = {
     account: accountPanel,
     security: securityPanel,
@@ -74,9 +49,10 @@ export function SettingsTabs({
     automation: automationPanel
   };
 
-  return <div className="mt-7 min-w-0">
-    <div role="tablist" aria-label="Categorias de configurações" className="grid grid-cols-2 gap-2 border-b border-white/10 pb-2 sm:grid-cols-4">
-      {tabs.map(({ id, label, description, Icon }, index) => {
+  return <div className="min-w-0">
+    {/* A toolbar of categories, icon over name, so it never competes with the controls below. */}
+    <div role="tablist" aria-label="Categorias de configurações" className="grid grid-cols-[repeat(auto-fit,minmax(4.25rem,1fr))] gap-1 border-b border-line pb-2">
+      {tabs.map(({ id, label, Icon }, index) => {
         const selected = activeTab === id;
         return <button
           key={id}
@@ -89,35 +65,13 @@ export function SettingsTabs({
           tabIndex={selected ? 0 : -1}
           onClick={() => setActiveTab(id)}
           onKeyDown={handleKeyDown}
-          className={`group relative flex min-h-[4.5rem] min-w-0 items-center gap-2 rounded-t-lg border-b-2 px-2 py-3 text-left transition-colors sm:gap-3 sm:px-4 ${selected ? 'border-[var(--atelier-green)] bg-white/[0.045] text-white' : 'border-transparent text-white/55 hover:bg-white/[0.025] hover:text-white/85'}`}
+          className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-control py-2 text-caption ${selected ? 'bg-surface-2 font-semibold text-ink' : 'text-ink-3 hover:bg-surface-1 hover:text-ink'}`}
         >
-          <Icon size={20} weight={selected ? 'fill' : 'regular'} aria-hidden="true" className={selected ? 'shrink-0 text-[var(--atelier-green)]' : 'shrink-0'} />
-          <span className="min-w-0">
-            <span className="block truncate text-xs font-semibold sm:text-sm">{label}</span>
-            <span className="mt-1 hidden truncate text-xs text-white/45 lg:block">{description}</span>
-            <span className="mt-1 hidden truncate text-xs text-white/45 sm:block lg:hidden">{summaries[id]}</span>
-          </span>
+          <Icon size={22} weight={selected ? 'fill' : 'regular'} aria-hidden="true" className={selected ? 'text-brand-ink' : undefined} />
+          {label}
         </button>;
       })}
     </div>
-    <section aria-label="Resumo da conta" className="mt-5 grid gap-3 md:grid-cols-3">
-      <article data-atelier-material className="min-w-0 rounded-xl border border-white/10 bg-[var(--atelier-surface)] p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Conta</p>
-        <p className="mt-2 truncate text-sm font-semibold">{displayName || 'Meu perfil'}</p>
-        <p className="mt-1 truncate text-xs text-white/50">{email || 'E-mail de acesso não informado'}</p>
-      </article>
-      <article data-atelier-material className="min-w-0 rounded-xl border border-white/10 bg-[var(--atelier-surface)] p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Segurança</p>
-        <p className="mt-2 text-sm font-semibold">Senha de acesso</p>
-        <p className="mt-1 text-xs text-white/50">Atualize validando sua senha atual.</p>
-      </article>
-      <article data-atelier-material className="min-w-0 rounded-xl border border-white/10 bg-[var(--atelier-surface)] p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Comercial</p>
-        <p className="mt-2 text-xs text-white/50">Serviços cadastrados</p>
-        <p className="mt-1 text-sm font-semibold">{serviceCount}</p>
-        <p className="mt-1 text-xs text-white/50">Prazo de retorno padrão: {followUpDelayDays} {followUpDelayDays === 1 ? 'dia' : 'dias'}.</p>
-      </article>
-    </section>
     {tabs.map(({ id, label }) => <section
       key={id}
       id={`settings-panel-${id}`}
@@ -125,7 +79,7 @@ export function SettingsTabs({
       aria-labelledby={`settings-tab-${id}`}
       tabIndex={0}
       hidden={activeTab !== id}
-      className="mt-5 min-w-0 outline-none"
+      className="mt-6 min-w-0"
     >
       <h2 className="sr-only">{label}</h2>
       {panels[id]}

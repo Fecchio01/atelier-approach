@@ -4,10 +4,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { phoneToWhatsAppHref } from '../lib/contact-links';
 import type { ExternalBusiness } from '@/lib/osm';
-import { parseMoney } from '@/lib/company-fields';
+import { isUnreadableMoney, parseMoney } from '@/lib/company-fields';
 import { REGIONS } from '@/lib/regions';
+import { Button, fieldClass } from './ui';
 
-const field = 'mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-white/15 bg-[#11171c] px-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-[var(--atelier-green)]';
+const field = `mt-1 block ${fieldClass}`;
 const empty = { name: '', phone: '', whatsapp: '', instagram: '', website: '', address: '', saleValue: '', mrr: '', since: '' };
 
 /** Adds an existing client by typing it in, or by picking the company found by the research. */
@@ -66,6 +67,7 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
   async function save(event: FormEvent) {
     event.preventDefault();
     if (form.name.trim().length < 2) return setError('Escreva o nome do cliente.');
+    if (isUnreadableMoney(form.saleValue) || isUnreadableMoney(form.mrr)) return setError('Não entendi o valor. Escreva assim: 1.500,50.');
     setBusy(true); setError('');
     const response = await fetch('/api/clients', {
       method: 'POST',
@@ -81,45 +83,45 @@ export function AddClientDialog({ onClose, onSaved }: { onClose: () => void; onS
     onSaved(form.name.trim());
   }
 
-  const tab = (value: 'type' | 'search', label: string) => <button type="button" aria-pressed={mode === value} onClick={() => { setMode(value); setError(''); }} className={`min-h-10 rounded-lg border px-3 text-sm font-medium ${mode === value ? 'border-[var(--atelier-green)] text-[var(--atelier-green)]' : 'border-white/15 text-white/60'}`}>{label}</button>;
+  const tab = (value: 'type' | 'search', label: string) => <button type="button" aria-pressed={mode === value} onClick={() => { setMode(value); setError(''); }} className={`min-h-tap rounded-control px-3 text-body desk:min-h-9 ${mode === value ? 'bg-surface-3 font-semibold text-ink' : 'text-ink-3'}`}>{label}</button>;
 
-  return <dialog ref={dialogRef} aria-labelledby="add-client-title" onCancel={(event) => { event.preventDefault(); onClose(); }} className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-2xl border border-white/15 bg-[#151c20] p-5 text-white backdrop:bg-[#030506]/80">
+  return <dialog ref={dialogRef} data-ui="add-client" aria-labelledby="add-client-title" onCancel={(event) => { event.preventDefault(); onClose(); }} className="material-sheet m-auto w-[min(36rem,calc(100vw-2rem))] rounded-sheet p-5 text-ink shadow-float backdrop:bg-scrim">
     <div className="flex items-center justify-between gap-3">
-      <h3 id="add-client-title" className="text-lg font-semibold">Adicionar cliente</h3>
-      <button type="button" onClick={onClose} className="min-h-10 rounded-lg px-3 text-sm text-white/55 hover:text-white">Fechar</button>
+      <h3 id="add-client-title" className="text-headline font-semibold">Adicionar cliente</h3>
+      <Button variant="quiet" onClick={onClose}>Fechar</Button>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">{tab('type', 'Digitar os dados')}{tab('search', 'Procurar na pesquisa')}</div>
 
     <div hidden={mode !== 'search'}>
       <form onSubmit={(event) => void search(event)} className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="text-xs text-white/55 sm:col-span-2">Nome da empresa<input name="businessName" className={field} maxLength={120} autoFocus /></label>
-        <label className="text-xs text-white/55">Estado<select name="region" className={field} defaultValue=""><option value="">Escolha</option>{REGIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="text-xs text-white/55">Cidade (opcional)<input name="city" className={field} /></label>
-        <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-black disabled:opacity-60 sm:col-span-2">{busy ? 'Procurando… pode levar até 1 minuto' : 'Procurar'}</button>
+        <label className="text-caption text-ink-3 sm:col-span-2">Nome da empresa<input name="businessName" className={field} maxLength={120} autoFocus /></label>
+        <label className="text-caption text-ink-3">Estado<select name="region" className={field} defaultValue=""><option value="">Escolha</option>{REGIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="text-caption text-ink-3">Cidade (opcional)<input name="city" className={field} /></label>
+        <Button type="submit" variant="primary" disabled={busy} className="sm:col-span-2">{busy ? 'Procurando… pode levar até 1 minuto' : 'Procurar'}</Button>
       </form>
       {results ? results.length ? <ul className="mt-3 grid max-h-64 gap-2 overflow-y-auto">
-        {results.map((business) => <li key={business.osmId}><button type="button" onClick={() => pick(business)} className="w-full rounded-lg border border-white/10 p-3 text-left hover:border-[var(--atelier-green)]/50">
-          <span className="block break-words text-sm font-semibold">{business.name}</span>
-          <span className="mt-1 block break-words text-xs text-white/45">{business.address || 'Sem endereço publicado'}</span>
-          <span className="mt-1 block break-words text-xs text-white/45">{[business.category || 'Nicho não informado', business.phone || 'Sem telefone', business.whatsapp || phoneToWhatsAppHref(business.phone) ? 'WhatsApp' : business.siteWhatsapps?.length ? 'WhatsApp no site' : 'Sem WhatsApp'].join(' · ')}</span>
+        {results.map((business) => <li key={business.osmId}><button type="button" onClick={() => pick(business)} className="w-full rounded-control bg-surface-2 p-3 text-left hover:bg-surface-3">
+          <span className="block break-words text-body font-semibold">{business.name}</span>
+          <span className="mt-1 block break-words text-caption text-ink-3">{business.address || 'Sem endereço publicado'}</span>
+          <span className="mt-1 block break-words text-caption text-ink-3">{[business.category || 'Nicho não informado', business.phone || 'Sem telefone', business.whatsapp || phoneToWhatsAppHref(business.phone) ? 'WhatsApp' : business.siteWhatsapps?.length ? 'WhatsApp no site' : 'Sem WhatsApp'].join(' · ')}</span>
         </button></li>)}
-      </ul> : <p className="mt-3 text-sm text-white/50">Nada encontrado. Você pode digitar os dados.</p> : null}
+      </ul> : <p className="mt-3 text-body text-ink-3">Nada encontrado. Você pode digitar os dados.</p> : null}
     </div>
     <div hidden={mode !== 'type'}><form onSubmit={(event) => void save(event)} noValidate className="mt-4 grid gap-3 sm:grid-cols-2">
-      <label className="text-xs text-white/55 sm:col-span-2">Nome<input className={field} value={form.name} onChange={set('name')} maxLength={160} /></label>
-      <label className="text-xs text-white/55">WhatsApp<input inputMode="tel" className={field} value={form.whatsapp} onChange={set('whatsapp')} /></label>
-      {picked?.siteWhatsapps?.length ? <div className="order-last text-xs text-white/55 sm:col-span-2">WhatsApp publicado no site. Escolha o desta unidade:
-        <div className="mt-1 flex flex-wrap gap-2">{picked.siteWhatsapps.map(({ label, href }) => { const number = `+${new URL(href).pathname.slice(1)}`; return <button type="button" key={href} onClick={() => setForm((current) => ({ ...current, whatsapp: number }))} className="min-h-10 rounded-lg border border-white/15 px-3 text-white/80 hover:border-[var(--atelier-green)]">{label ? `${label}: ` : ''}{number}</button>; })}</div>
+      <label className="text-caption text-ink-3 sm:col-span-2">Nome<input className={field} value={form.name} onChange={set('name')} maxLength={160} /></label>
+      <label className="text-caption text-ink-3">WhatsApp<input inputMode="tel" className={field} value={form.whatsapp} onChange={set('whatsapp')} /></label>
+      {picked?.siteWhatsapps?.length ? <div className="order-last text-caption text-ink-3 sm:col-span-2">WhatsApp publicado no site. Escolha o desta unidade:
+        <div className="mt-1 flex flex-wrap gap-2">{picked.siteWhatsapps.map(({ label, href }) => { const number = `+${new URL(href).pathname.slice(1)}`; return <button type="button" key={href} onClick={() => setForm((current) => ({ ...current, whatsapp: number }))} className="min-h-tap rounded-control bg-surface-3 px-3 text-ink desk:min-h-9">{label ? `${label}: ` : ''}{number}</button>; })}</div>
       </div> : null}
-      <label className="text-xs text-white/55">Telefone<input inputMode="tel" className={field} value={form.phone} onChange={set('phone')} /></label>
-      <label className="text-xs text-white/55">Instagram<input className={field} value={form.instagram} onChange={set('instagram')} /></label>
-      <label className="text-xs text-white/55">Site<input className={field} value={form.website} onChange={set('website')} /></label>
-      <label className="text-xs text-white/55 sm:col-span-2">Endereço<input className={field} value={form.address} onChange={set('address')} /></label>
-      <label className="text-xs text-white/55">Valor da venda (R$)<input inputMode="decimal" className={field} value={form.saleValue} onChange={set('saleValue')} placeholder="Opcional" /></label>
-      <label className="text-xs text-white/55">Mensalidade / MRR (R$)<input inputMode="decimal" className={field} value={form.mrr} onChange={set('mrr')} placeholder="Opcional" /></label>
-      <label className="text-xs text-white/55 sm:col-span-2">Cliente desde<input type="date" className={field} value={form.since} onChange={set('since')} /><span className="mt-1 block text-white/40">Opcional. Uma data dentro da semana ou do ciclo atual conta como venda desse período.</span></label>
-      <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-black disabled:opacity-60 sm:col-span-2">{busy ? 'Salvando…' : 'Salvar cliente'}</button>
+      <label className="text-caption text-ink-3">Telefone<input inputMode="tel" className={field} value={form.phone} onChange={set('phone')} /></label>
+      <label className="text-caption text-ink-3">Instagram<input className={field} value={form.instagram} onChange={set('instagram')} /></label>
+      <label className="text-caption text-ink-3">Site<input className={field} value={form.website} onChange={set('website')} /></label>
+      <label className="text-caption text-ink-3 sm:col-span-2">Endereço<input className={field} value={form.address} onChange={set('address')} /></label>
+      <label className="text-caption text-ink-3">Valor da venda (R$)<input inputMode="decimal" className={field} value={form.saleValue} onChange={set('saleValue')} placeholder="Opcional" /></label>
+      <label className="text-caption text-ink-3">Mensalidade (MRR) (R$)<input inputMode="decimal" className={field} value={form.mrr} onChange={set('mrr')} placeholder="Opcional" /></label>
+      <label className="text-caption text-ink-3 sm:col-span-2">Cliente desde<input type="date" className={field} value={form.since} onChange={set('since')} /><span className="mt-1 block text-ink-4">Opcional. Uma data dentro da semana ou do ciclo atual conta como venda desse período.</span></label>
+      <Button type="submit" variant="primary" disabled={busy} className="sm:col-span-2">{busy ? 'Salvando…' : 'Salvar cliente'}</Button>
     </form></div>
-    {error ? <p role="alert" className="mt-3 text-sm text-red-300">{error}</p> : null}
+    {error ? <p role="alert" className="mt-3 text-body text-danger">{error}</p> : null}
   </dialog>;
 }

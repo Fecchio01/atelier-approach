@@ -5,9 +5,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ user: vi.fn(), deleteMany: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: mocks.user }));
-vi.mock('../../lib/db', () => ({ prisma: { lead: { deleteMany: mocks.deleteMany } } }));
+// No discards to remember in this scenario.
+vi.mock('../../lib/db', () => {
+  const prisma = { lead: { deleteMany: mocks.deleteMany }, activity: { findMany: async () => [] }, $transaction: async (work: (tx: unknown) => unknown): Promise<unknown> => work(prisma) };
+  return { prisma };
+});
 vi.mock('@phosphor-icons/react', () => ({
-  ArrowsLeftRightIcon: () => null, ArrowSquareOutIcon: () => null, GlobeIcon: () => null,
+  ArrowSquareOutIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, FunnelSimpleIcon: () => null, FileTextIcon: () => null, GlobeIcon: () => null, XIcon: () => null, CircleNotchIcon: () => null,
   InstagramLogoIcon: () => null, MapPinIcon: () => null, PhoneIcon: () => null,
   StorefrontIcon: () => null, TrashIcon: () => null, WhatsappLogoIcon: () => null
 }));
@@ -47,19 +51,30 @@ describe('CRM lifecycle UI and empty-trash API without database', () => {
     expect(renderBoard([{ ...lead, id: 'discarded', stage: 'DISCARDED', followUpOriginStage: null }])).toContain('Esvaziar lixeira');
   });
 
-  test('shows quick filters and sorting choices in the shared CRM board', () => {
+  test('keeps filtering, sorting and the three views within reach of the board', () => {
     const html = renderBoard([lead]);
-    expect(html).toContain('aria-label="Filtrar empresas"');
-    expect(html).toContain('Com próxima ação');
-    expect(html).toContain('Sem próxima ação');
-    expect(html).toContain('Com telefone ou WhatsApp');
-    expect(html).toContain('aria-label="Ordenar empresas"');
-    expect(html).toContain('Próxima ação');
-    expect(html).toContain('Há mais tempo na etapa');
-    expect(html).toContain('Maior valor de venda');
-    expect(html).toContain('aria-label="Visões do CRM"');
+    expect(html).toContain('aria-label="Filtrar e ordenar"');
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toContain('aria-label="Visões do funil"');
     expect(html).toContain('role="tab"');
     expect(html).toContain('Ações');
+  });
+
+  test('says on each card what is next, what it is worth, who answers for it and for how long', () => {
+    const empty = renderBoard([lead]);
+    expect(empty).toContain('Sem próxima ação');
+    // Only what is there: the one empty fact worth a line is the missing next action.
+    expect(empty).not.toMatch(/Sem valor|Sem responsável/);
+    expect(empty).toContain('dias na etapa');
+    expect(empty).toContain('aria-label="Opções de Oficina do Vale"');
+
+    const full = renderToStaticMarkup(React.createElement(KanbanBoard, {
+      services: [], followUpDelayDays: 2, members: [{ id: 'ana', name: 'Ana Lima' }],
+      leads: [{ ...lead, nextAction: { label: 'Enviar material', at: '2027-01-10T12:00:00.000Z', ownerId: 'ana' }, cardValue: { saleValue: '3500', mrr: '890' } }]
+    }));
+    expect(full).toContain('Enviar material');
+    expect(full).toContain('R$ 3.500 + R$ 890/mês');
+    expect(full).toContain('Ana Lima');
   });
 
   test('confirmation clearly states that emptying the trash is permanent', () => {

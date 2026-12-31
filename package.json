@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "postinstall": "node scripts/copy-pdfjs-assets.mjs",
+    "postinstall": "node scripts/copy-pdfjs-assets.mjs && node scripts/patch-react-lost-ping.mjs",
     "predev": "node scripts/copy-pdfjs-assets.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-pdfjs-assets.mjs && prisma generate",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs && node scripts/patch-react-lost-ping.mjs && prisma generate",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:workflow": "vitest run --config vitest.workflow.config.ts",
     "pree2e": "node scripts/copy-pdfjs-assets.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:usage": "playwright test -c playwright.usage.config.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.107",
@@ -22,34 +23,49 @@
     "@phosphor-icons/react": "^2.1.10",
     "@prisma/client": "^6.16.1",
     "ai": "^7.0.155",
+    "leaflet": "1.9.4",
     "motion": "^14.0.0",
-    "next": "^15.5.25",
-    "next-auth": "^5.0.0-beta.29",
+    "next": "^15.5.31",
+    "next-auth": "^5.0.0-beta.32",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "5.4.394",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "three": "^0.180.0",
-    "workflow": "^5.2.3",
+    "web-push": "3.6.7",
+    "workflow": "^5.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@playwright/test": "1.55.0",
-    "@tailwindcss/postcss": "4.1.13",
+    "@playwright/test": "1.55.1",
+    "@tailwindcss/postcss": "4.1.15",
+    "@types/leaflet": "1.9.23",
     "@types/node": "22.18.0",
     "@types/react": "19.1.13",
     "@types/react-dom": "19.1.9",
     "@types/three": "^0.180.0",
+    "@types/web-push": "3.6.4",
     "@typescript-eslint/parser": "^8.0.0",
-    "@workflow/vitest": "^5.0.6",
+    "@workflow/vitest": "^5.0.9",
     "esbuild": "0.28.2",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^15.5.25",
-    "postcss": "8.5.6",
+    "eslint-config-next": "^15.5.31",
+    "postcss": "8.5.23",
     "prisma": "^6.16.1",
-    "tailwindcss": "4.1.13",
+    "tailwindcss": "4.1.15",
     "typescript": "5.9.2",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "$postcss"
+    },
+    "@vercel/cli-auth": {
+      "zod": "$zod"
+    },
+    "@vercel/cli-config": {
+      "zod": "$zod"
+    }
   }
 }

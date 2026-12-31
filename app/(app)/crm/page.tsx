@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { KanbanBoard, type CrmLead } from '@/components/kanban-board';
 import { prisma } from '@/lib/db';
 import { PageHeading } from '@/components/ui';
@@ -6,22 +7,26 @@ import { getCrmBoardLeads } from '@/lib/crm-board';
 import { processCrmLifecycleForPageRequest } from '@/lib/crm-lifecycle-page-request';
 import { getCrmBoardVersion } from '@/lib/crm-board-version';
 import { getCurrentUser } from '@/lib/auth';
+import { canManage } from '@/lib/roles';
 import { getCurrentOrganization } from '@/lib/organizations';
 
-export default async function CrmPage({ searchParams }: { searchParams: Promise<{ lead?: string; notice?: string }> }) {
-  const { lead: focusedLeadId, notice } = await searchParams;
+export default async function CrmPage({ searchParams }: { searchParams: Promise<{ lead?: string; proposta?: string; notice?: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  const { lead: focusedLeadId, proposta, notice } = await searchParams;
   await processCrmLifecycleForPageRequest();
-  const [leads, services, followUpDelayDays, boardVersion, members, user] = await Promise.all([getCrmBoardLeads(),
+  const [leads, services, followUpDelayDays, boardVersion, members] = await Promise.all([getCrmBoardLeads(),
   prisma.serviceCatalogItem.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
   getFollowUpDelayDays(), getCrmBoardVersion(),
-  prisma.memberProfile.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
-  getCurrentUser()]);
+  prisma.memberProfile.findMany({ where: { removedAt: null }, select: { id: true, name: true }, orderBy: { name: 'asc' } })]);
   const organization = await getCurrentOrganization();
-  const teamMembers = user && !members.some(({ id }) => id === user.id)
+  const teamMembers = !members.some(({ id }) => id === user.id)
     ? [...members, { id: user.id, name: user.name || user.email || 'Membro atual' }].sort((a, b) => a.name.localeCompare(b.name))
     : members;
-  const serializedLeads: CrmLead[] = leads.map((lead) => ({
+  const serializedLeads: CrmLead[] = leads.map(({ proposals, crmTasks, ...lead }) => ({
     ...lead,
+    nextAction: lead.nextAction ? { ...lead.nextAction, at: lead.nextAction.at.toISOString() } : null,
+    cardValue: lead.cardValue ? { saleValue: lead.cardValue.saleValue?.toString() ?? null, mrr: lead.cardValue.mrr?.toString() ?? null, holdsMonthly: lead.cardValue.holdsMonthly } : null,
     saleValue: lead.saleValue?.toString() ?? null,
     mrr: lead.mrr?.toString() ?? null,
     wonAt: lead.wonAt?.toISOString() ?? null,
@@ -38,10 +43,10 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   }));
 
   return (
-    <section className="mx-auto max-w-[1840px] px-5 py-7 md:px-8 md:py-9">
-      <PageHeading eyebrow="CRM compartilhado" title="Seu funil, mais resultados." description="Acompanhe cada abordagem em uma visão única. Clique em uma empresa para abrir contatos, histórico e próxima ação." />
-      {notice === 'duplicate' ? <p role="alert" className="mt-4 rounded-lg border border-[var(--atelier-green)]/50 bg-[var(--atelier-green)]/10 px-4 py-3 text-sm text-white">Esta empresa já está no CRM.</p> : null}
-      <div className="mt-8"><KanbanBoard leads={serializedLeads} focusedLeadId={focusedLeadId} services={services.map(({ id, name, price, billingType }) => ({ id, name, price: price.toString(), billingType }))} followUpDelayDays={followUpDelayDays} boardVersion={boardVersion} members={teamMembers} currentMemberId={user?.id} expectedClients={organization?.existingClients ?? 0} /></div>
+    <section className="mx-auto max-w-[1840px] space-y-5 p-page pt-6 md:pt-10">
+      <PageHeading eyebrow={organization?.name ?? 'Empresa'} title="Funil" description="Arraste para mudar de etapa. Toque para abrir a ficha." />
+      {notice === 'duplicate' ? <p role="alert" className="rounded-card bg-brand-soft px-4 py-3 text-body text-ink">Esta empresa já está no funil.</p> : null}
+      <KanbanBoard leads={serializedLeads} focusedLeadId={focusedLeadId} focusedProposal={Boolean(proposta)} services={services.map(({ id, name, price, billingType }) => ({ id, name, price: price.toString(), billingType }))} followUpDelayDays={followUpDelayDays} boardVersion={boardVersion} members={teamMembers} currentMemberId={user.id} canDelete={canManage(user)} expectedClients={organization?.existingClients ?? 0} />
     </section>
   );
 }

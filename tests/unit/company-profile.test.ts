@@ -36,3 +36,17 @@ describe('editing the company', () => {
     expect(parseMoney('')).toBeNull();
   });
 });
+
+describe('WhatsApp da empresa', () => {
+  const read = (whatsapp: string) => companyUpdateSchema.safeParse({ whatsapp });
+
+  test('guarda o número no formato internacional, e vazio apaga', () => {
+    expect(read('(21) 99999-8888').data).toEqual({ whatsapp: '+5521999998888' });
+    expect(read('+55 21 3333-4444').data).toEqual({ whatsapp: '+552133334444' });
+    expect(read('   ').data).toEqual({ whatsapp: null });
+  });
+
+  test('recusa o que não é um telefone com DDD', () => {
+    for (const value of ['99999-8888', 'https://exemplo.test', '0800 123 4567', 'abc']) expect(read(value).success).toBe(false);
+  });
+});

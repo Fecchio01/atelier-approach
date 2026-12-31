@@ -11,13 +11,13 @@ function shortDate(value: Date) {
 
 function WarningItem({ warning }: { warning: DashboardLifecycleWarning }) {
   return <li>
-    <Link href={`/crm?lead=${encodeURIComponent(warning.leadId)}`} className="group flex min-h-16 items-center justify-between gap-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-green)]">
+    <Link href={`/crm?lead=${encodeURIComponent(warning.leadId)}`} className="group flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
       <span className="min-w-0">
-        <strong className="block truncate text-sm font-medium text-white group-hover:text-[var(--atelier-green)]">{warning.leadName}</strong>
-        <span className="mt-1 block truncate text-xs text-white/55">{warning.currentStage} · origem: {warning.originStage ?? 'não registrada'}</span>
-        <span className="mt-1 block text-xs text-white/45">Prazo: {shortDate(warning.discardAt)}</span>
+        <strong className="block text-body font-semibold text-ink [overflow-wrap:anywhere] group-hover:text-brand-ink">{warning.leadName}</strong>
+        <span className="mt-0.5 block text-caption text-ink-3 [overflow-wrap:anywhere]">{warning.currentStage} · origem: {warning.originStage ?? 'não registrada'}</span>
+        <span className="block text-caption text-ink-3">Prazo: {shortDate(warning.discardAt)}</span>
       </span>
-      <span className="shrink-0 text-right text-xs font-medium text-amber-200">{warning.remainingTime}</span>
+      <span className="text-caption font-semibold text-warning">{warning.remainingTime}</span>
     </Link>
   </li>;
 }
@@ -28,7 +28,7 @@ export function DashboardLifecycleWarningList({ warnings }: { warnings: Dashboar
   if (!firstWarning) return null;
 
   return <>
-    <ul id="lifecycle-warning-additional-leads" className="mt-3 divide-y divide-white/[0.07]">
+    <ul id="lifecycle-warning-additional-leads" className="mt-2 divide-y divide-line">
       <WarningItem warning={firstWarning} />
       {isExpanded && remainingWarnings.map((warning) => <WarningItem key={warning.leadId} warning={warning} />)}
     </ul>
@@ -37,7 +37,7 @@ export function DashboardLifecycleWarningList({ warnings }: { warnings: Dashboar
       aria-expanded={isExpanded}
       aria-controls="lifecycle-warning-additional-leads"
       onClick={() => setIsExpanded((expanded) => !expanded)}
-      className="mt-2 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-amber-200/90 outline-none transition-colors hover:text-amber-100 focus-visible:ring-2 focus-visible:ring-[var(--atelier-green)]"
+      className="inline-flex min-h-tap items-center gap-1 text-body font-semibold text-brand-ink desk:min-h-9"
     >
       {isExpanded ? 'Ver menos' : 'Ver mais'}
     </button>}

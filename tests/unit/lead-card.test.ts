@@ -134,7 +134,7 @@ test('offers WhatsApp from a published phone and rejects an Instagram post URL',
   expect(phoneMarkup).toContain('Telefone disponível para WhatsApp');
   expect(phoneMarkup).not.toContain('Testar');
   expect(phoneMarkup).not.toContain('não confirmado');
-  expect(phoneMarkup).toContain('Telefone publicado');
+  expect(phoneMarkup).toContain('>WhatsApp</span>');
   expect(phoneMarkup).not.toContain('WhatsApp publicado');
   expect(phoneMarkup).toContain('href="tel:+5511999998888"');
   expect(phoneMarkup).toContain('Telefone disponível para WhatsApp');
@@ -172,6 +172,6 @@ test('keeps the secondary discard action above the final primary approach action
 
   expect(discardButton).toBeGreaterThan(-1);
   expect(approachButton).toBeGreaterThan(discardButton);
-  expect(html.slice(discardButton - 300, discardButton)).toContain('border-white');
+  expect(html.slice(discardButton - 300, discardButton)).toContain('text-ink-3');
   expect(html.lastIndexOf('<button')).toBeLessThan(approachButton);
 });

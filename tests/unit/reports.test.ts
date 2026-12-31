@@ -251,7 +251,7 @@ describe('commercial reports', () => {
     };
 
     expect(buildRecommendations(report)).toContainEqual(expect.objectContaining({
-      metric: 'followUpsOverdue', direction: 'reduce', message: '1 follow-up está atrasado.'
+      metric: 'followUpsOverdue', direction: 'reduce', message: '1 retorno está atrasado.'
     }));
   });
 

@@ -2,12 +2,16 @@ import { getCurrentUser } from '../../../lib/auth';
 import { closeCurrentDailyReport, getDailyReportForDate, reopenCurrentDailyReport } from '../../../lib/daily-reports';
 import { buildRecommendations, buildReport, type DailyReportSnapshot, type WeeklyMonthlyReport } from '../../../lib/reports';
 import { createReportPdf, type ReportPdfSection } from '../../../lib/report-pdf';
+import { loadLosses } from '../../../lib/loss-data';
 import { getMemberProfiles } from '../../../lib/member-profile';
 import { getTeamGoalProgress, getTeamGoalTargets, type GoalMetricKey } from '../../../lib/metrics';
 import { normalizeFunnelStage, stageLabels } from '../../../lib/funnel';
 import { getGoalPeriodWindow } from '../../../lib/goal-periods';
+import { formatPercent } from '../../../lib/dashboard-charts';
 import { prisma } from '../../../lib/db';
-import type { ActivityType, Channel } from '@prisma/client';
+import { canManage, forbiddenMessage } from '../../../lib/roles';
+import { activityLabels, channelConversion, channelLabels, memberLabel, plural } from '../../../lib/labels';
+import { formatReportNote } from '../../../lib/report-notes';
 
 function parseDate(value: string | null) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -23,25 +27,6 @@ const timeFormatter = new Intl.DateTimeFormat('pt-BR', {
 });
 const moneyFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 2 });
 const numberFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-const channelLabels: Record<Channel, string> = {
-  WHATSAPP: 'WhatsApp', PHONE: 'Telefone', EMAIL: 'E-mail', INSTAGRAM: 'Instagram', IN_PERSON: 'Presencial', OTHER: 'Outro'
-};
-const activityLabels: Record<ActivityType, string> = {
-  CONTACT: 'Abordagem registrada',
-  STAGE_CHANGE: 'Etapa atualizada',
-  FOLLOW_UP_SCHEDULED: 'Follow-up agendado',
-  FOLLOW_UP_COMPLETED: 'Follow-up concluído',
-  FOLLOW_UP_CANCELLED: 'Follow-up cancelado',
-  SALE_WON: 'Negócio ganho',
-  SALE_FINANCIALS_UPDATED: 'Valores da venda atualizados',
-  SALE_REVERSED: 'Venda revertida',
-  LEAD_REOPENED: 'Empresa reaberta',
-  DISCARDED: 'Empresa descartada',
-  CRM_TASK_CREATED: 'Ação criada',
-  CRM_TASK_UPDATED: 'Ação atualizada',
-  CRM_TASK_COMPLETED: 'Ação concluída',
-  CRM_TASK_CANCELLED: 'Ação cancelada'
-} as const;
 const teamOwnerId = '__team__';
 const goalSelect = {
   approachesTarget: true, interestsTarget: true, meetingsTarget: true,
@@ -51,7 +36,7 @@ const goalSelect = {
 } as const;
 const metricLabels: Record<GoalMetricKey, string> = {
   approaches: 'Abordagens', interests: 'Interesses', meetings: 'Reuniões e retornos', proposalsSent: 'Propostas enviadas', sales: 'Vendas',
-  revenue: 'Receita vendida', mrr: 'MRR', followUpsCompleted: 'Follow-ups concluídos', conversionRate: 'Conversão'
+  revenue: 'Receita vendida', mrr: 'Mensalidade (MRR)', followUpsCompleted: 'Retornos concluídos', conversionRate: 'Conversão'
 };
 
 function localDateKey(value: Date) {
@@ -117,6 +102,12 @@ async function isValidPeriodRange(period: 'week' | 'month', from: Date, to: Date
   return Boolean(savedGoal && sameRange(from, to, savedGoal.periodStart, savedGoal.periodEnd));
 }
 
+const channelLine = (item: { channel: keyof typeof channelLabels; approaches: number; wins: number; conversionRate: number }) =>
+  `${channelLabels[item.channel]}: ${plural(item.approaches, 'abordagem', 'abordagens')}, ${plural(item.wins, 'ganho', 'ganhos')}, ${item.approaches ? `${channelConversion(item)} de conversão` : 'sem taxa de conversão'}`;
+
+const memberLine = (item: { approaches: number; interests: number; meetings: number; wins: number; mrr: number }, name: string, revenue: number) =>
+  `${name}: ${plural(item.approaches, 'abordagem', 'abordagens')}, ${plural(item.interests, 'interesse', 'interesses')}, ${plural(item.meetings, 'reunião', 'reuniões')}, ${plural(item.wins, 'venda', 'vendas')}, ${moneyFormatter.format(revenue)} em receita, ${moneyFormatter.format(item.mrr)} de MRR`;
+
 function downloadPdf(bytes: Uint8Array, filename: string) {
   return new Response(Buffer.from(bytes), {
     headers: {
@@ -133,43 +124,43 @@ function createDailyPdfSections(snapshot: DailyReportSnapshot): ReportPdfSection
     ...(snapshot.imports ? [{
       title: 'Resultados importados',
       lines: [
-        `${snapshot.imports.batchCount} lote(s) considerados até o fechamento; valores sem atribuição a membros ou canais.`,
-        ...snapshot.imports.batchIds.map((id) => `Lote: ${id}`),
+        `${plural(snapshot.imports.batchCount, 'lote considerado', 'lotes considerados')} até o fechamento; valores sem atribuição a membros ou canais.`,
         ...Object.entries(snapshot.imports.totals).map(([key, value]) => `${metricLabels[key as GoalMetricKey]}: ${key === 'revenue' || key === 'mrr' ? moneyFormatter.format(value ?? 0) : numberFormatter.format(value ?? 0)}`),
-        ...Object.entries(snapshot.imports.customTotals).map(([id, value]) => `Indicador personalizado ${id}: ${numberFormatter.format(value)}`)
+        ...Object.entries(snapshot.imports.customTotals).map(([, value], index) => `Indicador personalizado ${index + 1}: ${numberFormatter.format(value)}`)
       ]
     }] : []),
     { title: 'Resumo do dia', lines: [
       `Abordagens: ${summary.approaches}`,
       `Interesses: ${summary.interests}`,
       `Reuniões e retornos: ${summary.meetings}`,
+      // Days closed before this count existed do not carry it.
+      `Propostas enviadas: ${summary.proposalsSent ?? 0}`,
       `Vendas: ${summary.sales}`,
       `Receita vendida: ${moneyFormatter.format(summary.revenue)}`,
-      `MRR: ${moneyFormatter.format(summary.mrr)}`,
-      `Follow-ups concluídos: ${summary.followUpsCompleted}`,
-      `Conversão: ${numberFormatter.format(summary.conversionRate)}%`
+      `Mensalidade (MRR): ${moneyFormatter.format(summary.mrr)}`,
+      `Retornos concluídos: ${summary.followUpsCompleted}`,
+      `Conversão: ${formatPercent(summary.conversionRate)}`
     ] },
-    { title: 'Atividades por canal', lines: summary.channels.map((item) =>
-      `${channelLabels[item.channel]}: ${item.approaches} abordagens, ${item.wins} ganhos, ${numberFormatter.format(item.conversionRate * 100)}% de conversão`
-    ) },
+    { title: 'Atividades por canal', lines: summary.channels.map(channelLine) },
     { title: 'Desempenho da equipe', lines: summary.members.map((member) =>
-      `${member.memberName ?? member.memberId}: ${member.approaches} abordagens, ${member.interests} interesses, ${member.meetings} reuniões, ${member.wins} vendas, ${moneyFormatter.format(member.revenue)} em receita, ${moneyFormatter.format(member.mrr)} de MRR`
+      memberLine(member, memberLabel(member.memberId, member.memberName), member.revenue)
     ) },
     { title: 'Ações do dia', lines: snapshot.actions.map((action) => {
-      const details = [action.actorName, action.channel ? channelLabels[action.channel] : null].filter(Boolean).join(' - ');
+      const details = [action.actorId ? memberLabel(action.actorId, action.actorName) : action.actorName, action.channel ? channelLabels[action.channel] : null].filter(Boolean).join(' - ');
       return [
         `${timeFormatter.format(new Date(action.occurredAt))} - ${activityLabels[action.type]} - ${action.leadName}`,
         details,
-        action.note ? `Nota: ${action.note}` : null
+        action.note ? `Nota: ${formatReportNote(action.note)}` : null
       ].filter(Boolean).join(' | ');
     }) }
   ];
 }
 
-async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyMonthlyReport, from: Date) {
+async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyMonthlyReport, from: Date, to: Date) {
   const kind = period === 'week' ? 'WEEKLY' : 'MONTHLY';
   const goal = await prisma.goal.findFirst({ where: { ownerId: teamOwnerId, periodKind: kind, periodStart: from }, select: goalSelect });
   const profiles = await getMemberProfiles();
+  const losses = await loadLosses(from, to);
   const targets = getTeamGoalTargets(goal);
   const progress = getTeamGoalProgress(report.goalActuals, targets);
   const profilesById = new Map(profiles.map((profile) => [profile.id, profile.name]));
@@ -186,7 +177,7 @@ async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyM
   return [
     ...(report.imports.batchCount > 0 ? [{
       title: 'Resultados importados',
-      lines: [`${report.imports.batchCount} lote(s) agregado(s) à equipe para o período; sem atribuição a membros ou canais.`, ...report.imports.batchIds.map((id) => `Lote: ${id}`)]
+      lines: [`${plural(report.imports.batchCount, 'lote agregado', 'lotes agregados')} à equipe para o período; sem atribuição a membros ou canais.`]
     }] : []),
     { title: 'Meta da equipe', lines: goalRows },
     { title: 'Resumo do período', lines: [
@@ -194,22 +185,23 @@ async function createPeriodPdfSections(period: 'week' | 'month', report: WeeklyM
       `Interesses: ${report.goalActuals.interests}`,
       `Reuniões e retornos: ${report.goalActuals.meetings}`,
       `Ganhos: ${report.conversion.wins}`,
-      `Conversão: ${report.conversion.approaches || report.conversion.rateSource === 'reported' ? `${numberFormatter.format(report.conversion.reportedRate ?? report.conversion.rate * 100)}%` : 'sem abordagens'}`,
+      `Conversão: ${report.conversion.approaches || report.conversion.rateSource === 'reported' ? report.conversion.reportedRate !== undefined ? `${numberFormatter.format(report.conversion.reportedRate)}%` : formatPercent(report.goalActuals.conversionRate) : 'sem abordagens'}`,
       `Receita vendida: ${moneyFormatter.format(report.revenue.sales)}`,
-      `MRR: ${moneyFormatter.format(report.revenue.mrr)}`,
-      `Follow-ups: ${report.followUps.pending} pendentes, ${report.followUps.completed} concluídos, ${report.followUps.cancelled} cancelados, ${report.followUps.overdue} vencidos`
+      `Mensalidade (MRR): ${moneyFormatter.format(report.revenue.mrr)}`,
+      `Retornos: ${plural(report.followUps.pending, 'pendente', 'pendentes')}, ${plural(report.followUps.completed, 'concluído', 'concluídos')}, ${plural(report.followUps.cancelled, 'cancelado', 'cancelados')}, ${plural(report.followUps.overdue, 'vencido', 'vencidos')}`
     ] },
-    { title: 'Por canal', lines: report.channels.map((item) =>
-      `${channelLabels[item.channel]}: ${item.approaches} abordagens, ${item.wins} ganhos, ${Math.round(item.conversionRate * 100)}% de conversão`
-    ) },
+    { title: 'Motivos de perda', lines: losses.total
+      ? losses.reasons.map((item) => `${item.label}: ${plural(item.count, 'empresa', 'empresas')} (${formatPercent(item.percent)})`)
+      : ['Nenhuma perda neste período.'] },
+    { title: 'Por canal', lines: report.channels.map(channelLine) },
     { title: 'Funil atual', lines: report.funnel.map((item) =>
-      `${stageLabels[normalizeFunnelStage(item.stage)]}: ${item.leads} empresas`
+      `${stageLabels[normalizeFunnelStage(item.stage)]}: ${plural(item.leads, 'empresa', 'empresas')}`
     ) },
     { title: 'Por membro', lines: report.members.map((item) =>
-      `${profilesById.get(item.memberId) ?? item.memberId}: ${item.approaches} abordagens, ${item.interests} interesses, ${item.meetings} reuniões, ${item.wins} vendas, ${moneyFormatter.format(item.sales)} em receita, ${moneyFormatter.format(item.mrr)} de MRR`
+      memberLine(item, memberLabel(item.memberId, profilesById.get(item.memberId)), item.sales)
     ) },
     { title: 'Resumo de anotações', lines: [
-      `${report.notes.total} anotação(ões) registrada(s) no período.`,
+      `${plural(report.notes.total, 'anotação registrada', 'anotações registradas')} no período.`,
       ...report.notes.recent.slice(0, 8).map((note) => `Nota: ${note}`)
     ] },
     { title: 'Pontos de atenção', lines: recommendations.length
@@ -248,7 +240,7 @@ async function exportPdf(searchParams: URLSearchParams) {
 
   const report = await buildReport({ from, to });
   const kind = period === 'week' ? 'WEEKLY' : 'MONTHLY';
-  const sections = await createPeriodPdfSections(period, report, from);
+  const sections = await createPeriodPdfSections(period, report, from, to);
   const kindLabel = period === 'week' ? 'semanal' : 'mensal';
   const rangeLabel = `${dateFormatter.format(from)} a ${dateFormatter.format(new Date(to.getTime() - 1))}`;
   const bytes = await createReportPdf({
@@ -294,6 +286,8 @@ export async function POST() {
 export async function DELETE() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  // Reopening erases the saved report of the day.
+  if (!canManage(user)) return Response.json({ error: forbiddenMessage }, { status: 403 });
 
   try {
     const reopened = await reopenCurrentDailyReport();

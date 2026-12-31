@@ -296,7 +296,7 @@ export async function createDarwinGoalSuggestion(kind: GoalPeriodKind, now = new
 }
 
 async function revalidateGoals() {
-  revalidatePath('/');
+  revalidatePath('/painel');
   revalidatePath('/metas');
   revalidatePath('/relatorios');
 }

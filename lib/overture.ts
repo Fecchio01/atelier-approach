@@ -274,7 +274,8 @@ export function buildDuckDbInstanceConfig(
 ) {
   const normalizedDirectory = runtimeDirectory.replaceAll('\\', '/');
   return {
-    threads: '2',
+    // Nearly all the time is spent waiting for small remote reads, one per thread, not on the processor.
+    threads: '16',
     home_directory: normalizedDirectory,
     extension_directory: `${normalizedDirectory}/extensions`
   };
@@ -579,8 +580,12 @@ function isSocialContactUrl(value: string) {
 }
 
 function placeAddress(row: OvertureRow) {
-  const values = [row.address, row.locality, row.region].map(stringValue).filter((value): value is string => Boolean(value));
+  const values = [row.address, row.locality].map(stringValue).filter((value): value is string => Boolean(value));
   const unique = values.filter((value, index) => !values.slice(0, index).some((previous) => previous.toLowerCase().includes(value.toLowerCase())));
+  // The base writes the state as "BR-RJ".
+  const region = stringValue(row.region)?.replace(/^BR-/i, '');
+  const parts = unique.flatMap((value) => value.split(/[,\-–/]/)).map((part) => part.trim().toLowerCase());
+  if (region && !parts.includes(region.toLowerCase())) unique.push(region);
   if (stringValue(row.country)?.toUpperCase() === 'BR') unique.push('Brasil');
   return unique.join(', ') || null;
 }

@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { createHumanCrmActor } from '@/lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '@/lib/crm/commands';
 import { prisma } from '@/lib/db';
+import { table } from '@/lib/db-schema';
 import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 import { saveCandidateFeedback } from '@/lib/research/feedback';
 
@@ -21,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   try {
     const result = await executeCrmCommand(prisma, actor, async (tx, actor) => {
-      await tx.$queryRaw`SELECT "id" FROM "atelier"."ProspectCandidate" WHERE "id" = ${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM ${table('ProspectCandidate')} WHERE "id" = ${id} AND "organizationId" = ${await currentOrganizationId()} FOR UPDATE`;
       const candidate = await tx.prospectCandidate.findUnique({ where: { id } });
       if (!candidate) return { kind: 'not_found' as const };
 
@@ -86,7 +87,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return Response.json({ error: 'Confira a identidade da empresa antes de adicioná-la.', requiresIdentityReview: true }, { status: 409 });
     }
     if (result.kind === 'lead_discarded') {
-      return Response.json({ error: 'Esta empresa já está na lixeira do CRM.', leadId: result.leadId }, { status: 409 });
+      return Response.json({ error: 'Esta empresa já está na lixeira do funil.', leadId: result.leadId }, { status: 409 });
     }
 
     return Response.json({

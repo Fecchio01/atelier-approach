@@ -3,7 +3,7 @@ import { getCurrentOrganization } from './organizations';
 
 export type CompanyFormValues = {
   name: string; niche: string; offering: string; targets: string[]; cities: { city: string; state: string }[];
-  startingCapital: number | null; monthlyProfit: number | null; prospectsPerDay: number; existingClients: number | null;
+  startingCapital: number | null; monthlyProfit: number | null; prospectsPerDay: number; existingClients: number | null; whatsapp?: string;
 };
 
 /** What the company form starts with. Search fields come from the search settings, which also change elsewhere. */
@@ -23,6 +23,7 @@ export async function getCompanyFormValues(): Promise<CompanyFormValues | null> 
     startingCapital: organization.startingCapital === null ? null : Number(organization.startingCapital),
     monthlyProfit: organization.monthlyProfit === null ? null : Number(organization.monthlyProfit),
     prospectsPerDay: automation?.prospectingDailyLimit ?? organization.prospectsPerDay,
-    existingClients: organization.existingClients
+    existingClients: organization.existingClients,
+    whatsapp: organization.whatsapp ?? ''
   };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckIcon, CircleNotchIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { CheckIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { DarwinAvatar } from './darwin-avatar';
 
 export type DarwinMode = 'idle' | 'queued' | 'thinking' | 'working' | 'attention' | 'complete';
@@ -43,30 +43,45 @@ export function DarwinCompanion({ mode = 'idle', size = 88, className = '', acti
 
   useEffect(() => {
     if (!inView || !active || Scene || failed) return;
+    // The still drawing stays for whoever asked for less motion or has no 3D.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !hasWebGL()) return;
     let cancelled = false;
-    void import('./darwin-model-scene').then((module) => {
+    const load = () => void import('./darwin-model-scene').then((module) => {
       if (!cancelled) setScene(() => module.DarwinModelScene);
     }).catch((error: unknown) => {
       if (process.env.NODE_ENV === 'development') console.error('[Darwin] Não foi possível carregar o componente 3D.', error);
       if (!cancelled) setFailed(true);
     });
-    return () => { cancelled = true; };
+    // The list comes first: the model is fetched once the page is idle.
+    const idle = 'requestIdleCallback' in window ? window.requestIdleCallback(load, { timeout: 2000 }) : null;
+    const timer = idle === null ? globalThis.setTimeout(load, 400) : null;
+    return () => {
+      cancelled = true;
+      if (idle !== null) window.cancelIdleCallback(idle);
+      if (timer !== null) globalThis.clearTimeout(timer);
+    };
   }, [Scene, active, failed, inView]);
+
+  const still = <DarwinAvatar size={Math.round(size * 0.64)} className="text-brand-ink" />;
 
   return <span
     ref={rootRef}
     aria-hidden="true"
-    className={`relative inline-flex shrink-0 items-center justify-center overflow-visible drop-shadow-[0_8px_10px_rgba(0,0,0,.3)] ${mode === 'attention' ? 'drop-shadow-[0_0_10px_rgba(250,204,21,.35)]' : mode === 'complete' ? 'drop-shadow-[0_0_10px_rgba(163,230,53,.35)]' : ''} ${className}`}
+    className={`relative inline-flex shrink-0 items-center justify-center overflow-visible ${className}`}
     style={{ width: fill ? '100%' : size, height: fill ? '100%' : size }}
   >
-    {!active
-      ? <DarwinAvatar size={Math.round(size * 0.64)} className="text-[#91d923]" />
-      : failed
-      ? <DarwinAvatar size={Math.round(size * 0.64)} className="text-[#91d923]" />
-      : Scene && active && inView
-        ? <Scene mode={mode} onUnavailable={handleUnavailable} />
-        : <span className="flex size-8 items-center justify-center rounded-full bg-white/60 text-[#527b46]" aria-hidden="true"><CircleNotchIcon size={17} className="animate-spin motion-reduce:animate-none" /></span>}
-    {mode === 'attention' ? <span className="absolute bottom-1 right-1 flex size-5 items-center justify-center rounded-full bg-[#f3c969] text-[#231d0d] ring-2 ring-[#101518]"><WarningCircleIcon size={14} weight="fill" /></span> : null}
-    {mode === 'complete' ? <span className="absolute bottom-1 right-1 flex size-5 items-center justify-center rounded-full bg-[var(--atelier-green)] text-[#17200f] ring-2 ring-[#101518]"><CheckIcon size={13} weight="bold" /></span> : null}
+    {Scene && active && inView && !failed ? <Scene mode={mode} onUnavailable={handleUnavailable} /> : still}
+    {mode === 'attention' ? <span className="absolute bottom-1 right-1 flex size-5 items-center justify-center rounded-full bg-warning text-canvas ring-2 ring-canvas"><WarningCircleIcon size={14} weight="fill" /></span> : null}
+    {mode === 'complete' ? <span className="absolute bottom-1 right-1 flex size-5 items-center justify-center rounded-full bg-brand text-on-brand ring-2 ring-canvas"><CheckIcon size={13} weight="bold" /></span> : null}
   </span>;
+}
+
+function hasWebGL() {
+  try {
+    const context = document.createElement('canvas').getContext('webgl2');
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(context);
+  } catch {
+    return false;
+  }
 }

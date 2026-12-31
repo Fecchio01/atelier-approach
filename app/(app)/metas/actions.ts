@@ -10,6 +10,7 @@ import { parseCustomGoalMetrics } from '@/lib/custom-goals';
 import { removePdfImportedCustomGoals, removeRedundantCustomGoals } from '@/lib/goal-import-state';
 import { parseGoalTargets, type GoalTargetFormValues } from '@/lib/goal-input';
 import { getGoalPeriodWindow, getLocalDayOfMonth, getManualGoalPeriodWindowAfterClose, type GoalPeriodKind, type GoalPeriodWindow } from '@/lib/goal-periods';
+import { moveImportedBatches } from '@/lib/metric-imports';
 import { saveMonthlyStartDay, upsertTeamGoal, type GoalMetricKey } from '@/lib/metrics';
 import { prisma } from '@/lib/db';
 import type { GoalActionState } from './goal-form-state';
@@ -40,7 +41,7 @@ function customGoalsFromForm(formData: FormData) {
 }
 
 async function revalidateGoals() {
-  revalidatePath('/');
+  revalidatePath('/painel');
   revalidatePath('/metas');
   revalidatePath('/relatorios');
 }
@@ -105,6 +106,13 @@ export async function saveMonthlyGoal(_previous: GoalActionState, formData: Form
       const activeStart = currentGoal?.periodStart ?? previousWindow?.start;
       const period = getGoalPeriodWindow('MONTHLY', now, monthlyStartDay, activeStart);
 
+      await moveImportedBatches(
+        currentGoal
+          ? { start: currentGoal.periodStart, end: currentGoal.periodEnd }
+          : getGoalPeriodWindow('MONTHLY', now, settings?.monthlyStartDay ?? 1),
+        period,
+        transaction
+      );
       await saveMonthlyStartDay(monthlyStartDay, transaction);
       await upsertTeamGoal(period, parsed.targets, transaction, parsedCustomGoals.goals);
     });
@@ -253,24 +261,7 @@ export async function closeGoalCycle(kind: GoalPeriodKind): Promise<GoalActionSt
         });
       }
 
-      const importedBatches = await transaction.metricImportBatch.findMany({
-        where: { ownerId: teamOwnerId, periodStart: previousWindow.start, periodEnd: previousWindow.end },
-        select: { id: true, contentHash: true }
-      });
-      for (const batch of importedBatches) {
-        const duplicate = await transaction.metricImportBatch.findFirst({
-          where: {
-            ownerId: teamOwnerId,
-            contentHash: batch.contentHash,
-            periodStart: previousWindow.start,
-            periodEnd: closedAt,
-            id: { not: batch.id }
-          },
-          select: { id: true }
-        });
-        if (duplicate) await transaction.metricImportBatch.delete({ where: { id: duplicate.id } });
-        await transaction.metricImportBatch.update({ where: { id: batch.id }, data: { periodEnd: closedAt } });
-      }
+      await moveImportedBatches(previousWindow, { start: previousWindow.start, end: closedAt }, transaction);
 
       const monthlyStartDay = kind === 'MONTHLY' ? getLocalDayOfMonth(closedAt) : configuredMonthlyStartDay;
       if (kind === 'MONTHLY') await saveMonthlyStartDay(monthlyStartDay, transaction);

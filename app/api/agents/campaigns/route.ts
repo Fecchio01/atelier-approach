@@ -5,10 +5,12 @@ import { Prisma } from '@prisma/client';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { createResearchCampaignSchema } from '@/lib/research/contracts';
-import { resolveProspectSearchPlan } from '@/lib/research/search-service';
+import { planCampaignAreas } from '@/lib/research/campaign-plan';
+import { explainShortfall, readShortfall } from '@/lib/research/campaign-recovery';
 import { startProspectingCampaign } from '@/lib/research/runtime';
 import { analyzeCandidate, MIN_ADHERENCE } from '@/lib/research/adherence';
 import { readSearchTerms } from '@/lib/research/niche-terms';
+import { fillList } from '@/lib/research/daily-list';
 import { dailyKeyPrefix } from '@/lib/research/daily-plan';
 import { dataQualityScore } from '@/lib/lead-score';
 import { countVisibleCampaignCandidates, matchesStoredCandidateNiche } from '@/lib/research/candidates';
@@ -75,6 +77,7 @@ export async function GET(request: Request) {
     select: { id: true, osmId: true, discardedAt: true }
   });
   const leadByExternalId = new Map(matchingLeads.map((lead) => [lead.osmId, lead]));
+  const settings = await prisma.agentAutomationSettings.findUnique({ where: { id: 'team' } });
   const campaignsWithLeadState = await Promise.all(campaigns.map(async (campaign) => {
     const availableCandidateCount = await countVisibleCampaignCandidates(prisma, campaign.id);
     return {
@@ -85,10 +88,11 @@ export async function GET(request: Request) {
         && typeof (campaign.checkpoint as { nationalSearchVersion?: unknown }).nationalSearchVersion === 'number'
         ? (campaign.checkpoint as { nationalSearchVersion: number }).nationalSearchVersion : undefined,
       candidateCount: availableCandidateCount,
+      shortfall: readShortfall(campaign.checkpoint),
+      explanation: explainShortfall(campaign, availableCandidateCount, { paused: settings?.paused, routineEnabled: settings?.prospectingEnabled }),
       // Every strong candidate shows as soon as it is saved, so the list does not vanish while the search goes on.
-      candidates: bestCandidatesFirst(campaign.candidates
-      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria))), campaign.niche, readSearchTerms(campaign.criteria))
-      .slice(0, campaign.maxCandidates)
+      candidates: fillList(bestCandidatesFirst(campaign.candidates
+      .filter(({ candidate }) => matchesStoredCandidateNiche(candidate, campaign.niche, readSearchTerms(campaign.criteria))), campaign.niche, readSearchTerms(campaign.criteria)), campaign.maxCandidates)
       .map((item) => {
       const lead = leadByExternalId.get(item.candidate.externalId);
       return { ...item, candidate: {
@@ -137,11 +141,10 @@ export async function POST(request: Request) {
 
     let plan;
     try {
-      plan = await resolveProspectSearchPlan({ region: input.region, city: input.city, maxAreas: input.maxAreas });
+      plan = await planCampaignAreas({ niche: input.niche, region: input.region, city: input.city, maxAreas: input.maxAreas });
     } catch {
       return Response.json({ error: 'Não foi possível preparar a pesquisa para esta região agora.' }, { status: 503 });
     }
-    if (!plan.areas.length) return Response.json({ error: 'Nenhuma área de pesquisa válida foi encontrada.' }, { status: 422 });
 
     try {
       campaign = await prisma.researchCampaign.create({

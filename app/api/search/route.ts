@@ -16,8 +16,11 @@ import {
   splitOvertureSearchArea,
   withCityCentersFirst
 } from '../../../lib/overture';
+import { insideCity, insideState } from '../../../lib/research/city-outline';
+import { withoutRepeatedPlaces } from '../../../lib/research/place-identity';
 import { expandNicheTerms } from '../../../lib/research/niche-expansion';
 import { isApifyGooglePlacesEnabled, searchApifyGooglePlacesByName } from '../../../lib/research/apify-google-places';
+import { PAID_LIMIT_MESSAGE, takePaidSearch } from '../../../lib/paid-search';
 import { isFsqEnabled, fsqRule, searchFsqByName, searchFsqByNiche } from '../../../lib/fsq-places';
 import { addSiteContacts } from '../../../lib/site-contacts';
 import { enrichProspectBatch } from '../../../lib/research/search-service';
@@ -50,6 +53,10 @@ const searchBoundsService = createOsmSearchService();
 
 type SavedSearch = {
   filters: ResearchFilters;
+  /** The city's real border; the areas are rectangles that also cover its neighbours. */
+  outline?: SearchBounds['outline'];
+  /** Set when the whole state is searched: its rectangle also covers the neighbouring states. */
+  stateRegion?: string;
   expiresAt: number;
   overtureAreas: OvertureSearchArea[];
   overtureQueue: ExternalBusiness[];
@@ -137,6 +144,8 @@ export async function GET(request: Request) {
 
   const overtureSearch: SavedSearch = {
     filters,
+    outline: bounds.outline,
+    ...(!national && !city ? { stateRegion: region } : {}),
     expiresAt: Date.now() + SEARCH_FILTER_TTL_MS,
     overtureAreas: withCityCentersFirst(planOvertureSearchAreas(bounds, national, region ?? '')),
     overtureQueue: [],
@@ -161,7 +170,8 @@ export async function GET(request: Request) {
   // Google Maps drops closed businesses, while the open base keeps their addresses for years, so
   // it is the only source whenever it is configured. Without a state the search covers Brazil.
   if (isApifyGooglePlacesEnabled()) {
-    const onMaps = await searchOnGoogleMaps(filters, city ?? '', region ?? '', user.id, Math.min(MAPS_NAME_LOOKUP_MS, deadline - Date.now()));
+    if (!await takePaidSearch('manual')) return Response.json({ error: PAID_LIMIT_MESSAGE }, { status: 429 });
+    const onMaps = await searchOnGoogleMaps(filters, city ?? '', region ?? '', bounds, user.id, Math.min(MAPS_NAME_LOOKUP_MS, deadline - Date.now()));
     if (!onMaps) return unavailableResponse('O Google Maps não respondeu agora. Tente de novo em instantes.');
     return Response.json({ businesses: sortForResearchPage(onMaps), searchId: crypto.randomUUID(), hasMore: false });
   }
@@ -230,13 +240,14 @@ async function consumeOverturePage(savedSearch: SavedSearch, ownerId: string, de
         terms: savedSearch.filters.terms
       }, Math.max(5_000, Math.min(MAX_AREA_QUERY_MS, deadline - Date.now() - 5_000)));
       successfulAreaQueries += 1;
-      const unseen = result.businesses.filter((business) => {
+      const fresh = result.businesses.filter((business) => {
         if (savedSearch.seenBusinessIds.has(business.osmId)) return false;
         savedSearch.seenBusinessIds.add(business.osmId);
-        if (savedSearch.seenBusinesses.some((seen) => sameNamedLocation(seen, business))) return false;
-        savedSearch.seenBusinesses.push(business);
-        return true;
+        return insideCity(business, savedSearch.outline) && insideState(business, savedSearch.stateRegion);
       });
+      // The best documented record of a repeated company is the one that stays.
+      const unseen = withoutRepeatedPlaces(sortForResearchPage(fresh), savedSearch.seenBusinesses);
+      savedSearch.seenBusinesses.push(...unseen);
       // Keep the whole queue ordered by data quality so each page takes the best-documented
       // companies across every area searched so far, not just the first area returned.
       savedSearch.overtureQueue = sortForResearchPage([...savedSearch.overtureQueue, ...unseen]);
@@ -270,8 +281,9 @@ async function searchOnFoursquare(filters: ResearchFilters, byNiche: boolean, bo
     const found = byNiche && bounds
       ? await searchFsqByNiche({ niche: filters.niche, terms: filters.terms, bounds, state }, FSQ_LOOKUP_MS)
       : await searchFsqByName({ name: filters.businessName, bounds, state }, FSQ_LOOKUP_MS);
+    const places = withoutRepeatedPlaces(sortForResearchPage(found));
     // A niche list can have thousands of companies: the screen reads their sites one page at a time.
-    return await filterBusinessesForResponse(byNiche ? found : await addSiteContacts(found, WEBSITE_CONTACTS_MS), filters, ownerId);
+    return await filterBusinessesForResponse(byNiche ? places : await addSiteContacts(places, WEBSITE_CONTACTS_MS), filters, ownerId);
   } catch (error) {
     console.error('[api/search] Foursquare lookup failed', {
       error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
@@ -280,10 +292,11 @@ async function searchOnFoursquare(filters: ResearchFilters, byNiche: boolean, bo
   }
 }
 
-async function searchOnGoogleMaps(filters: ResearchFilters, city: string, region: string, ownerId: string, timeoutMs: number) {
+async function searchOnGoogleMaps(filters: ResearchFilters, city: string, region: string, bounds: SearchBounds, ownerId: string, timeoutMs: number) {
   try {
     const found = await searchApifyGooglePlacesByName({ name: filters.businessName || filters.niche, city, region }, timeoutMs);
-    return await filterBusinessesForResponse(found, filters, ownerId);
+    const inCity = found.filter((business) => insideCity(business, bounds.outline));
+    return await filterBusinessesForResponse(withoutRepeatedPlaces(sortForResearchPage(inCity)), filters, ownerId);
   } catch (error) {
     console.error('[api/search] Apify lookup failed', {
       error: error instanceof Error ? { name: error.name, message: error.message.slice(0, 300) } : { message: String(error) }
@@ -294,15 +307,6 @@ async function searchOnGoogleMaps(filters: ResearchFilters, city: string, region
 
 function hasMoreOvertureAreas(savedSearch: SavedSearch) {
   return savedSearch.overtureQueue.length > 0 || savedSearch.overtureAreas.length > 0;
-}
-
-function sameNamedLocation(first: ExternalBusiness, second: ExternalBusiness) {
-  if (first.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    !== second.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()) return false;
-  return typeof first.latitude === 'number' && typeof first.longitude === 'number'
-    && typeof second.latitude === 'number' && typeof second.longitude === 'number'
-    && Math.abs(first.latitude - second.latitude) < 0.00025
-    && Math.abs(first.longitude - second.longitude) < 0.00025;
 }
 
 function sortForResearchPage(businesses: ExternalBusiness[]) {
@@ -317,6 +321,8 @@ function sortForResearchPage(businesses: ExternalBusiness[]) {
 function serializeSearchState(savedSearch: SavedSearch): Prisma.InputJsonObject {
   return {
     filters: savedSearch.filters,
+    ...(savedSearch.outline ? { outline: savedSearch.outline } : {}),
+    ...(savedSearch.stateRegion ? { stateRegion: savedSearch.stateRegion } : {}),
     expiresAt: savedSearch.expiresAt,
     overtureAreas: savedSearch.overtureAreas,
     overtureQueue: savedSearch.overtureQueue,
@@ -342,6 +348,8 @@ function deserializeSearchState(value: Prisma.JsonValue): SavedSearch | null {
       niche: typeof filters.niche === 'string' ? filters.niche : DEFAULT_OVERTURE_NICHE,
       businessName: typeof filters.businessName === 'string' ? filters.businessName : ''
     } as ResearchFilters,
+    ...(state.outline ? { outline: state.outline as SearchBounds['outline'] } : {}),
+    ...(typeof state.stateRegion === 'string' ? { stateRegion: state.stateRegion } : {}),
     expiresAt,
     overtureAreas: state.overtureAreas as OvertureSearchArea[],
     overtureQueue: state.overtureQueue as ExternalBusiness[],

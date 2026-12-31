@@ -38,6 +38,10 @@ describe('PDF goal text suggestions', () => {
     });
   });
 
+  test('reads the names the screens show', () => {
+    expect(parseGoalDocumentText('Mensalidade (MRR): R$ 900,00\nRetornos concluídos: 4').targets).toEqual({ mrr: 900, followUpsCompleted: 4 });
+  });
+
   test('maps proposals sent to its fixed funnel metric and ignores redundant PDF targets', () => {
     expect(parseGoalDocumentText([
       'INDICADOR\tMETA',

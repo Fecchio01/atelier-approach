@@ -3,6 +3,7 @@ import { ActivityType } from '@prisma/client';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { createHumanCrmActor } from '@/lib/crm/actor';
+import { settleCadenceTask } from '@/lib/crm/cadence';
 import { executeCrmCommand, withCrmActivityActor } from '@/lib/crm/commands';
 
 type BulkTaskAction = 'COMPLETE' | 'CANCEL' | 'REASSIGN';
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     if (typeof input.assigneeId !== 'string' || !input.assigneeId.trim() || input.assigneeId.trim().length > 128) {
       return Response.json({ error: 'Selecione um responsável válido.' }, { status: 400 });
     }
-    assignee = await prisma.memberProfile.findUnique({ where: { id: input.assigneeId.trim() }, select: { id: true, name: true } });
+    assignee = await prisma.memberProfile.findUnique({ where: { id: input.assigneeId.trim(), removedAt: null }, select: { id: true, name: true } });
     if (!assignee) return Response.json({ error: 'Responsável não encontrado na equipe.' }, { status: 404 });
   }
 
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
     const updated = await tx.crmTask.updateManyAndReturn({
       where: { state: 'PENDING', OR: candidatePairs },
       data,
-      select: { id: true, leadId: true, title: true }
+      select: { id: true, leadId: true, title: true, effectKey: true }
     });
 
     if (updated.length) {
@@ -95,6 +96,10 @@ export async function POST(request: Request) {
               : `Ação reatribuída em lote para ${assignee!.name}: ${task.title}.`
         }))
       });
+    }
+
+    if (input.action === 'COMPLETE' || input.action === 'CANCEL') {
+      for (const task of updated) await settleCadenceTask(tx, task, input.action, now);
     }
 
     const updatedCount = updated.length;

@@ -36,6 +36,12 @@ const CITY_CYCLE = [
   ['Rio Branco', 'AC'], ['Boa Vista', 'RR'], ['Macapá', 'AP']
 ] as const;
 
+/** Every city of the national rotation, starting after the given one. */
+export function rotationCitiesAfter(city: string) {
+  const start = CITY_CYCLE.findIndex(([name]) => normalize(name) === normalize(city)) + 1;
+  return [...CITY_CYCLE.slice(start), ...CITY_CYCLE.slice(0, start)].map(([name, state]) => ({ city: name as string, state: state as string }));
+}
+
 export function getSaoPauloDateKey(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -167,4 +173,17 @@ function chooseTermsForNiche(niche: string, extraTerms?: string[]) {
     return [niche, 'clothing store', 'clothing', 'clothes store', 'apparel', 'fashion', 'boutique', 'lingerie store'];
   }
   return Array.from(new Set([niche, ...localNicheTerms(niche), ...cleanSearchTerms(extraTerms)]));
+}
+
+/** The next day and hour the daily research can start, in words. */
+export function getNextRunLabel(time: string) {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  const today = `${part('year')}-${part('month')}-${part('day')}`;
+  const next = new Date(`${today}T12:00:00-03:00`);
+  if (Number(part('hour')) >= Number(time.slice(0, 2))) next.setUTCDate(next.getUTCDate() + 1);
+  return `${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit' }).format(next)} às ${time}`;
 }

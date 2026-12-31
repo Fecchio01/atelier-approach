@@ -68,7 +68,8 @@ export async function POST(request: Request) {
           latitude: typeof business?.latitude === 'number' ? business.latitude : null,
           longitude: typeof business?.longitude === 'number' ? business.longitude : null,
           syncedAt: new Date(),
-          stage: 'CONTACTED'
+          stage: 'CONTACTED',
+          lastMeaningfulInteractionAt: new Date()
         }
       });
       await tx.activity.create({
@@ -120,7 +121,7 @@ export async function POST(request: Request) {
         }
         if (updatedLead) return Response.json({ lead: updatedLead, alreadyInCrm: true }, { status: 200 });
       }
-      return Response.json({ error: 'Esta empresa já está no CRM.', leadId: existingLead?.id, href: existingLead ? `/crm?lead=${existingLead.id}` : '/crm' }, { status: 409 });
+      return Response.json({ error: 'Esta empresa já está no funil.', leadId: existingLead?.id, href: existingLead ? `/crm?lead=${existingLead.id}` : '/crm' }, { status: 409 });
     }
     throw error;
   }

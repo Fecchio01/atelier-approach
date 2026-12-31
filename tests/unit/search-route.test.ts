@@ -41,6 +41,9 @@ import { GET } from '../../app/api/search/route';
 import { prisma } from '../../lib/db';
 import type { ExternalBusiness } from '../../lib/osm';
 
+// Pages are served by the stubbed fetch; the address rules have their own tests in safe-fetch.
+vi.mock('../../lib/safe-fetch', () => ({ safeFetch: (url: string) => fetch(url, { redirect: 'manual' }) }));
+
 const DEFAULT_BOUNDS = { west: -44.2, south: -22.6, east: -44, north: -22.4 };
 const FIRST_AREA = { ...DEFAULT_BOUNDS, depth: 0 };
 const SECOND_AREA = { west: -44.4, south: -22.8, east: -44.2, north: -22.6, depth: 0 };
@@ -101,6 +104,52 @@ describe('GET /api/search', () => {
     });
     expect(mocks.startSearch).not.toHaveBeenCalled();
     expect(mocks.continueSearch).not.toHaveBeenCalled();
+  });
+
+  test('leaves out the neighbouring cities and the second record of a company, also on the next page', async () => {
+    const square = [[-44.2, -22.6], [-44, -22.6], [-44, -22.4], [-44.2, -22.4], [-44.2, -22.6]];
+    mocks.resolveSearchBounds.mockResolvedValue({ ...DEFAULT_BOUNDS, outline: { city: 'Volta Redonda', polygons: [[square]] } });
+    mocks.planOvertureSearchAreas.mockReturnValue([FIRST_AREA, SECOND_AREA]);
+    const inCity = Array.from({ length: 5 }, (_, index) => business(`in-${index}`, `Oficina ${index}`));
+    mocks.searchOvertureArea
+      .mockResolvedValueOnce({ businesses: [
+        business('neighbour', 'Oficina Vizinha', { longitude: -43.9, address: 'Rua A, 1, Pinheiral, RJ' }),
+        business('short', 'Oficina Lobo', { address: 'Av. Lobo Júnior, 1374, Volta Redonda, RJ', latitude: -22.5 }),
+        business('long', 'Oficina Lobo', { address: 'Avenida Lobo Júnior, 1374, Volta Redonda, RJ', latitude: -22.503 }),
+        ...inCity
+      ], hitLimit: false })
+      .mockResolvedValueOnce({ businesses: [
+        business('neighbour-2', 'Outra Vizinha', { longitude: -44.3 }),
+        business('long-2', 'Oficina Lobo', { address: 'Avenida Lobo Júnior, 1374', latitude: -22.504 }),
+        business('new', 'Oficina Nova')
+      ], hitLimit: false });
+
+    const first = await (await GET(request('niche=oficina&region=Rio%20de%20Janeiro%2C%20RJ&city=Volta%20Redonda'))).json();
+    expect(first.businesses.map(({ osmId }: { osmId: string }) => osmId).sort())
+      .toEqual(['overture/in-0', 'overture/in-1', 'overture/in-2', 'overture/in-3', 'overture/in-4', 'overture/short']);
+
+    const next = await (await GET(request(`searchId=${first.searchId}`))).json();
+    expect(next.businesses.map(({ osmId }: { osmId: string }) => osmId)).toEqual(['overture/new']);
+  });
+
+  test('a search over a whole state leaves out the companies of the neighbouring states, also on the next page', async () => {
+    mocks.planOvertureSearchAreas.mockReturnValue([FIRST_AREA, SECOND_AREA]);
+    mocks.searchOvertureArea
+      .mockResolvedValueOnce({ businesses: [
+        business('mg', 'Oficina Mineira', { address: 'Rua A, 1, Juiz de Fora, MG, Brasil' }),
+        ...Array.from({ length: 5 }, (_, index) => business(`rj-${index}`, `Oficina ${index}`, { address: `Rua B, ${index}, Itaperuna, RJ, Brasil` }))
+      ], hitLimit: false })
+      .mockResolvedValueOnce({ businesses: [
+        business('sp', 'Oficina Paulista', { address: 'Rua C, 1, Bananal, SP, Brasil' }),
+        business('rj-next', 'Oficina Nova', { address: 'Rua D, 1, Resende, RJ, Brasil' })
+      ], hitLimit: false });
+
+    const first = await (await GET(request('niche=oficina&region=Rio%20de%20Janeiro%2C%20RJ'))).json();
+    expect(first.businesses).toHaveLength(5);
+    expect(first.businesses.map(({ osmId }: { osmId: string }) => osmId)).not.toContain('overture/mg');
+
+    const next = await (await GET(request(`searchId=${first.searchId}`))).json();
+    expect(next.businesses.map(({ osmId }: { osmId: string }) => osmId)).toEqual(['overture/rj-next']);
   });
 
   test('keeps the prospect and its Instagram when no phone number can be verified', async () => {
@@ -294,10 +343,8 @@ describe('GET /api/search', () => {
   test('omits a prospect dismissed after the first page from the same progressive search', async () => {
     const ownerId = `progressive-dismissed-owner-${crypto.randomUUID()}`;
     mocks.getCurrentUser.mockResolvedValue({ id: ownerId });
-    vi.spyOn(prisma.researchDismissal, 'findMany')
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ osmId: 'overture/queued-dismissal' }] as never)
-      .mockResolvedValueOnce([]);
+    let dismissed: { osmId: string }[] = [];
+    vi.spyOn(prisma.researchDismissal, 'findMany').mockImplementation(() => Promise.resolve(dismissed) as never);
     mocks.planOvertureSearchAreas.mockReturnValue([FIRST_AREA, SECOND_AREA]);
     mocks.searchOvertureArea
       .mockResolvedValueOnce({
@@ -317,6 +364,7 @@ describe('GET /api/search', () => {
       businesses: ExternalBusiness[];
       searchId: string;
     };
+    dismissed = [{ osmId: 'overture/queued-dismissal' }];
     const nextPage = await (await GET(request(`searchId=${initial.searchId}`))).json() as {
       businesses: ExternalBusiness[];
       hasMore: boolean;
@@ -409,7 +457,7 @@ describe('GET /api/search', () => {
     expect(mocks.searchOvertureArea).toHaveBeenCalledWith(FIRST_AREA, expect.objectContaining({
       niche: 'barbearia',
       businessName: 'Barbearia do João'
-    }));
+    }), expect.any(Number));
   });
 
   test('allows a name-only lookup and uses it across unrelated categories', async () => {
@@ -424,7 +472,7 @@ describe('GET /api/search', () => {
     await expect(response.json()).resolves.toMatchObject({ businesses: [{ name: 'Barbearia do João' }] });
     expect(mocks.searchOvertureArea).toHaveBeenCalledWith(FIRST_AREA, expect.objectContaining({
       businessName: 'Barbearia do João'
-    }));
+    }), expect.any(Number));
   });
 
   test('filters unrelated categories from the API response for a custom niche', async () => {

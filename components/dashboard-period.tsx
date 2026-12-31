@@ -12,7 +12,7 @@ export function DashboardPeriodProvider({ initial, children }: { initial: Period
   const select = (next: Period) => {
     setPeriod(next);
     // Keeps reload and shared links on the same period.
-    window.history.replaceState(null, '', `/?period=${next}`);
+    window.history.replaceState(null, '', `/painel?period=${next}`);
   };
   return <PeriodContext.Provider value={{ period, select }}>{children}</PeriodContext.Provider>;
 }

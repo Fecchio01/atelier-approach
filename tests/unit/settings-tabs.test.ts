@@ -14,4 +14,9 @@ describe('settings initial tab', () => {
   test('ignores unknown password query values and still opens account', () => {
     expect(getSettingsInitialTab('unknown')).toBe('account');
   });
+
+  test('opens automation when a link asks for it', () => {
+    expect(getSettingsInitialTab(undefined, 'automacao')).toBe('automation');
+    expect(getSettingsInitialTab(undefined, 'outra')).toBe('account');
+  });
 });

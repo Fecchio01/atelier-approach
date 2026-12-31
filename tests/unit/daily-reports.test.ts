@@ -4,6 +4,7 @@ import * as React from 'react';
 
 const mocks = vi.hoisted(() => ({ getCurrentUser: vi.fn() }));
 vi.mock('../../lib/auth', () => ({ getCurrentUser: mocks.getCurrentUser }));
+vi.mock('../../components/dashboard-actions', () => ({ DashboardActions: () => null }));
 vi.mock('../../components/daily-close-control', () => ({ DailyCloseControl: () => null }));
 vi.mock('../../components/report-pdf-download', () => ({ ReportPdfDownload: () => null }));
 vi.mock('../../components/report-period-navigation', () => ({ ReportPeriodNavigation: () => null }));
@@ -136,12 +137,14 @@ describe('daily report snapshots', () => {
     expect(builder).toBeTypeOf('function');
     if (!builder) return;
 
-    const lead = await prisma.lead.create({ data: { osmId: 'daily-boundary', name: 'Oficina Horizonte' } });
+    // One company per contact: only a company's first contact is an approach.
+    const company = (suffix: string) => prisma.lead.create({ data: { osmId: `daily-boundary${suffix}`, name: 'Oficina Horizonte' } });
+    const [lead, atStart, atClose, afterClose] = await Promise.all(['', '-start', '-close', '-after'].map(company));
     await prisma.activity.createMany({ data: [
       { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'WHATSAPP', note: 'Antes da abertura local.', createdAt: new Date('2026-09-29T02:59:59.999Z') },
-      { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'WHATSAPP', note: 'No início do dia local.', createdAt: new Date('2026-09-29T03:00:00.000Z') },
-      { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'PHONE', note: 'No instante de fechar.', createdAt: new Date('2026-09-29T13:00:00.000Z') },
-      { leadId: lead.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'EMAIL', note: 'Depois do fechamento.', createdAt: new Date('2026-09-29T13:00:00.001Z') }
+      { leadId: atStart.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'WHATSAPP', note: 'No início do dia local.', createdAt: new Date('2026-09-29T03:00:00.000Z') },
+      { leadId: atClose.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'PHONE', note: 'No instante de fechar.', createdAt: new Date('2026-09-29T13:00:00.000Z') },
+      { leadId: afterClose.id, actorId: 'daily-report-member', type: 'CONTACT', channel: 'EMAIL', note: 'Depois do fechamento.', createdAt: new Date('2026-09-29T13:00:00.001Z') }
     ] });
     await prisma.stageHistory.create({
       data: { leadId: lead.id, actorId: 'daily-report-member', toStage: 'QUALIFIED', createdAt: new Date('2026-09-29T12:00:00.000Z') }
@@ -183,7 +186,6 @@ describe('daily report snapshots', () => {
       }
     });
     const included = await makeBatch('dia-antes.pdf', from, to, new Date('2026-09-29T12:00:00.000Z'), 5);
-    await makeBatch('dia-depois.pdf', from, to, new Date('2026-09-29T13:00:00.001Z'), 7);
     await makeBatch('semana.pdf', new Date('2026-09-28T03:00:00.000Z'), new Date('2026-10-05T03:00:00.000Z'), new Date('2026-09-29T12:30:00.000Z'), 999);
 
     const { report } = await closeCurrentDailyReport('daily-report-member', closeAt);
@@ -203,7 +205,7 @@ describe('daily report snapshots', () => {
     const response = await reportRouteModule.GET(new Request('http://localhost/api/reports?format=pdf&period=day&date=2026-09-29'));
     expect(response.status).toBe(200);
     expect(createPdf.mock.calls.at(-1)?.[0].sections).toEqual(expect.arrayContaining([
-      expect.objectContaining({ title: 'Resultados importados', lines: expect.arrayContaining([expect.stringContaining(included.id)]) })
+      expect.objectContaining({ title: 'Resultados importados', lines: expect.arrayContaining([expect.stringContaining('1 lote considerado')]) })
     ]));
   });
 

@@ -1,3 +1,4 @@
+import { plural } from '@/lib/labels';
 import { createGoogle } from '@ai-sdk/google';
 import type { Prisma } from '@prisma/client';
 import { generateText, Output } from 'ai';
@@ -10,7 +11,7 @@ import { prisma } from '@/lib/db';
 import { AUTONOMOUS_CAMPAIGN_OWNER_ID, AUTONOMOUS_MAX_AREA_QUERIES, AUTONOMOUS_PROSPECTING_NICHE_SUGGESTIONS, chooseDailyProspectingTarget, getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { dailyKeyPrefix, formatNicheEntry, preferredCity } from '@/lib/research/daily-plan';
 import { MAX_UNDO_STEPS, parsePreferences, type HistoryEntry, type SettingsSnapshot } from '@/lib/research/preferences';
-import { resolveProspectSearchPlan } from '@/lib/research/search-service';
+import { planCampaignAreas } from '@/lib/research/campaign-plan';
 
 const MAX_NICHES = 5;
 const MAX_PLANNED_PER_DAY = 40;
@@ -70,7 +71,7 @@ export async function interpretDarwinCommand(
         'PLAN_RESEARCH (date, items com count): pesquisa só em uma data específica (hoje, amanhã, sexta). Sem data e sem "todo dia", use hoje.',
         'SET_CITIES (cities com city e state): cidades onde a pesquisa procura, em rodízio; cities vazio volta a todo o Brasil.',
         'SET_REQUIREMENTS (require): contatos que a empresa precisa ter; require vazio remove a exigência.',
-        'SET_FOLLOW_UP_DAYS (days): em quantos dias fazer o follow-up no CRM.',
+        'SET_FOLLOW_UP_DAYS (days): em quantos dias fazer o retorno no CRM.',
         'CANCEL_PLANNED (date opcional): cancelar pesquisas pedidas no chat. UNDO: desfazer a última mudança ("volta como era antes", "desfaz").',
         'SHOW_SETTINGS: o usuário quer saber como está configurado. É a única pergunta que gera ação.',
         'Para acrescentar, tirar ou alterar um item de uma lista, devolva a lista inteira já atualizada, partindo da configuração atual.',
@@ -124,7 +125,7 @@ function describeSettings(settings: SettingsSnapshot) {
     `Nichos: ${niches}. Limite por dia: ${settings.prospectingDailyLimit}.`,
     `Cidades: ${settings.cities.length ? settings.cities.map(({ city, state }) => `${city}/${state}`).join(', ') : 'todo o Brasil'}.`,
     `Exigências: ${settings.require.length ? settings.require.map((item) => requirementLabels[item]).join(', ') : 'nenhuma além do filtro de qualidade'}.`,
-    `Fechamento do dia: ${settings.dailyCloseTime ?? 'meia-noite'}. Follow-up: ${settings.followUpDelayDays} dia(s).`
+    `Fechamento do dia: ${settings.dailyCloseTime ?? 'meia-noite'}. Follow-up: ${plural(settings.followUpDelayDays, 'dia', 'dias')}.`
   ].join(' ');
 }
 
@@ -187,7 +188,7 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
       replies.push(action.enabled ? 'Pausei toda a automação.' : 'Reativei a automação.');
     } else if (action.type === 'SET_DAILY_LIMIT' && action.limit !== undefined) {
       next.prospectingDailyLimit = action.limit;
-      replies.push(`A pesquisa automática passa a buscar ${action.limit} empresas por dia.`);
+      replies.push(`A pesquisa automática passa a buscar ${plural(action.limit, 'empresa', 'empresas')} por dia.`);
     } else if (action.type === 'SET_ROUTINE_NICHES' && action.items) {
       next.prospectingNiches = action.items.map((item) => formatNicheEntry(item.niche, item.count));
       replies.push(action.items.length
@@ -201,12 +202,12 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
       replies.push(action.require.length ? `Só vou trazer empresas com ${action.require.map((item) => requirementLabels[item]).join(' e ')}.` : 'Removi as exigências de contato.');
     } else if (action.type === 'SET_FOLLOW_UP_DAYS' && action.days !== undefined) {
       next.followUpDelayDays = action.days;
-      replies.push(`O follow-up passa a ser em ${action.days} dia(s).`);
+      replies.push(`O retorno passa a ser em ${plural(action.days, 'dia', 'dias')}.`);
     } else if (action.type === 'PLAN_RESEARCH' && action.items?.length) {
       plans.push(action);
     } else if (action.type === 'CANCEL_PLANNED') {
       const count = await cancelPlanned(action.date ? { idempotencyKey: { startsWith: `${dailyKeyPrefix(action.date)}:plan-` } } : { idempotencyKey: { startsWith: 'autonomous:' } }, now);
-      replies.push(count ? `Cancelei ${count} pesquisa(s) pedida(s) no chat.` : 'Não há pesquisa pedida no chat para cancelar.');
+      replies.push(count ? `Cancelei ${plural(count, 'pesquisa pedida', 'pesquisas pedidas')} no chat.` : 'Não há pesquisa pedida no chat para cancelar.');
     } else if (action.type === 'UNDO') {
       const last = history.at(-1);
       if (!last) {
@@ -219,7 +220,7 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
       const count = last.plannedIds.length ? await cancelPlanned({ id: { in: last.plannedIds } }, now) : 0;
       restored = true;
       show = true;
-      replies.push(`Desfiz a última mudança${count ? ` e cancelei ${count} pesquisa(s)` : ''}.`);
+      replies.push(`Desfiz a última mudança${count ? ` e cancelei ${plural(count, 'pesquisa', 'pesquisas')}` : ''}.`);
     } else if (action.type === 'SHOW_SETTINGS') {
       show = true;
     } else if (action.type === 'UNSUPPORTED') {
@@ -233,16 +234,21 @@ export async function applyDarwinActions(actions: DarwinAction[], now = new Date
 
   // Plans run after the settings, so a new research time or pause already counts.
   const plannedIds: string[] = [];
-  for (const plan of plans) replies.push(await planResearch(plan, next, plannedIds, now));
+  const planReplies: string[] = [];
+  for (const plan of plans) planReplies.push(await planResearch(plan, next, plannedIds, now));
   if (plannedIds.length) {
     // One message is one undo step, whether it changed settings, planned searches or both.
     const entry = changed && !restored ? history.pop()! : { before: next, plannedIds: [] };
     await saveSettings(next, [...history, { ...entry, plannedIds }]);
   }
 
+  // While paused, the warning that a request will not run comes before any confirmation.
+  const warnFirst = next.paused && plannedIds.length > 0;
+  if (warnFirst) replies.unshift(...planReplies);
+  else replies.push(...planReplies);
   if (show) replies.push(describeSettings(next));
   if (!replies.length) return 'Entendi que você quer mudar algo, mas faltou um detalhe. Diga, por exemplo: "amanhã pesquise 3 barbearias e 4 academias".';
-  return `Pronto. ${replies.join(' ')}`;
+  return warnFirst ? replies.join(' ') : `Pronto. ${replies.join(' ')}`;
 }
 
 async function planResearch(action: DarwinAction, current: SettingsSnapshot, plannedIds: string[], now: Date) {
@@ -268,8 +274,7 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
     const asked = item.city && item.state ? { city: item.city, region: `${item.city}, ${item.state.toUpperCase()}` } : preferredCity(date, current.cities);
     const { city, region } = asked ?? fallback;
     try {
-      const plan = await resolveProspectSearchPlan({ region, city, maxAreas: 8 });
-      if (!plan.areas.length) throw new Error('empty plan');
+      const plan = await planCampaignAreas({ niche: item.niche, region, city, maxAreas: 8 });
       const campaign = await prisma.researchCampaign.create({
         data: {
           ownerId: AUTONOMOUS_CAMPAIGN_OWNER_ID,
@@ -282,7 +287,7 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
           maxCandidates: item.count,
           maxAreas: AUTONOMOUS_MAX_AREA_QUERIES,
           // A request for a later day replaces that day's routine; one for today is added to it.
-          criteria: { automatic: true, phoneOnly: false, digitalPresence: false, replacesRoutine: daysAhead > 0, require: current.require, lockCity: Boolean(asked) },
+          criteria: { automatic: true, phoneOnly: false, digitalPresence: false, replacesRoutine: daysAhead > 0, require: current.require, lockCity: Boolean(asked), pinnedCity: Boolean(item.city && item.state), otherCities: current.cities },
           checkpoint: { areas: plan.areas },
           release: plan.release
         }
@@ -299,8 +304,17 @@ async function planResearch(action: DarwinAction, current: SettingsSnapshot, pla
   const failures = failed.length ? ` Não consegui programar: ${failed.join(', ')}.` : '';
   if (!created.length) return `Não programei a pesquisa.${failures}`;
   const [year, month, day] = date.split('-');
+  if (current.paused) {
+    // The scheduler only starts a queued search at the research hour of its day.
+    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(now));
+    const stillAhead = daysAhead > 0 || hour < Number(current.prospectingTime.slice(0, 2));
+    const next = stillAhead
+      ? `Se você reativar a automação antes das ${current.prospectingTime} desse dia, ela roda; depois disso, peça de novo.`
+      : 'O horário da pesquisa de hoje já passou: depois de reativar a automação, peça de novo.';
+    return `A automação está pausada: esta pesquisa não vai rodar enquanto continuar assim. O pedido ficou salvo para ${day}/${month}/${year} (${describeItems(created)}). ${next}${failures}`;
+  }
   const when = daysAhead === 0
-    ? current.paused ? 'Deixei salvo para hoje, mas a automação está pausada' : 'Comecei agora a pesquisa de'
+    ? 'Comecei agora a pesquisa de'
     : `Programei para ${day}/${month}/${year}, às ${current.prospectingTime},`;
   return `${when} ${describeItems(created)}. Os resultados aparecem na página Darwin; se poucas empresas passarem no filtro de qualidade, virão menos que o pedido.${failures}`;
 }

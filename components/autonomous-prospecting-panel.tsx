@@ -1,14 +1,23 @@
 'use client';
 
+import { contactProps, contactSavedEvent } from '@/lib/contact-outcome';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowClockwiseIcon, ArrowSquareOutIcon, CircleNotchIcon, MapPinIcon } from '@phosphor-icons/react';
+import Link from 'next/link';
+import { WarningCircleIcon } from '@phosphor-icons/react';
 import { DarwinCompanion, type DarwinMode } from './darwin-companion';
 import { useDarwinPresence } from './darwin-presence';
+import { Button, buttonClass, Card, EmptyState } from './ui';
+import { Menu, type MenuItem } from './ui/menu';
+import { Sheet } from './ui/sheet';
+import { useToast } from './ui/toast';
 import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
+import { getBusinessNicheLabel } from '@/lib/business-category';
+import { plural } from '@/lib/labels';
 import { isCampaignBatchReady } from '@/lib/research/campaign-batch';
+import { splitForApproach, whySuggested } from '@/lib/research/daily-list';
 import { AUTONOMOUS_NATIONAL_SEARCH_VERSION } from '@/lib/research/autonomous';
+import type { ShortfallExplanation } from '@/lib/research/campaign-recovery';
 type FeedbackReason = 'DUPLICATE' | 'WRONG_NICHE' | 'INVALID_BUSINESS' | 'INSUFFICIENT_DATA' | 'OTHER';
-type FeedbackSelection = FeedbackReason | '';
 const feedbackReasonLabels: Record<FeedbackReason, string> = {
   DUPLICATE: 'Duplicada',
   WRONG_NICHE: 'Nicho incorreto',
@@ -62,39 +71,75 @@ export type AutonomousCampaign = {
   completedAreas: number;
   maxAreas: number;
   error: string | null;
+  /** Why a finished list is short. */
+  shortfall?: 'SOURCE_DOWN' | 'EXHAUSTED' | 'PARTIAL' | null;
+  /** The reason on screen, worked out on the server. */
+  explanation?: ShortfallExplanation | null;
+  updatedAt?: string;
   createdAt: string;
   candidates: Array<{ candidate: AutonomousCandidate; firstSeenAt: string }>;
 };
 
-const statusLabels: Record<AutonomousCampaign['status'], string> = {
-  QUEUED: 'Na fila', RUNNING: 'Pesquisando e analisando', COMPLETED: 'Concluída', FAILED: 'Interrompida', CANCELLED: 'Cancelada'
+// Same wait as lib/research/campaign-recovery, which cannot be loaded in the browser.
+const STALLED_AFTER_MS = 30 * 60_000;
+
+// What `resume-today` answers when it did not start a new round.
+const refusals: Record<string, string> = {
+  paused: 'As automações estão pausadas. Retome para o Darwin voltar a procurar.',
+  search_exhausted: 'Não há mais onde procurar hoje. Mude o nicho ou a cidade.',
+  rounds_exhausted: 'As tentativas de hoje terminaram.',
+  resumed_recently: 'O Darwin tentou há pouco. Espere alguns minutos.',
+  batch_ready: 'A lista de hoje já está completa.'
 };
 
-export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabled, paused }: {
+const stateWords: Record<DarwinMode, string> = {
+  idle: 'pronto', queued: 'na fila', thinking: 'pensando', working: 'pesquisando', attention: 'precisa de atenção', complete: 'pesquisa concluída'
+};
+const endedWords = { COMPLETED: 'concluída', CANCELLED: 'cancelada', FAILED: 'com erro' } as const;
+
+type Company = AutonomousCandidate & { niche: string };
+
+export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, time, enabled, paused, manages }: {
   initialCampaigns: AutonomousCampaign[];
   dailyLimit: number;
+  time: string;
   enabled: boolean;
   paused: boolean;
+  manages: boolean;
 }) {
   const [campaigns, setCampaigns] = useState(initialCampaigns);
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
   const [promotingId, setPromotingId] = useState<string | null>(null);
-  const [promotionError, setPromotionError] = useState<Record<string, string>>({});
+  const [rowError, setRowError] = useState<Record<string, string>>({});
   const [identityConfirmId, setIdentityConfirmId] = useState<string | null>(null);
-  const [discardingId, setDiscardingId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const [showDiscarded, setShowDiscarded] = useState(false);
-  const [discardReasons, setDiscardReasons] = useState<Record<string, FeedbackSelection>>({});
   const resumeAttempted = useRef(new Set<string>());
   const { setMode } = useDarwinPresence();
+  const notify = useToast();
+
+  /** The refresh does not carry the discard reason nor the calibration: keep what the page brought. */
+  const replaceCampaigns = useCallback((next: AutonomousCampaign[]) => setCampaigns((current) => {
+    const known = new Map(current.flatMap((campaign) => campaign.candidates.map(({ candidate }) => [candidate.id, candidate] as const)));
+    return next.map((campaign) => ({
+      ...campaign,
+      candidates: campaign.candidates.map((item) => ({ ...item, candidate: {
+        ...item.candidate,
+        feedbackReason: item.candidate.feedbackReason ?? known.get(item.candidate.id)?.feedbackReason,
+        calibrationHint: item.candidate.calibrationHint ?? known.get(item.candidate.id)?.calibrationHint
+      } }))
+    }));
+  }), []);
 
   const refresh = useCallback(async () => {
     try {
       const response = await fetch('/api/agents/campaigns?scope=autonomous-today', { cache: 'no-store' });
       const data = await response.json() as { campaigns?: AutonomousCampaign[] };
-      if (response.ok && Array.isArray(data.campaigns)) setCampaigns(data.campaigns);
+      if (response.ok && Array.isArray(data.campaigns)) replaceCampaigns(data.campaigns);
     } catch { /* a later refresh can recover a temporary network failure */ }
-  }, []);
+  }, [replaceCampaigns]);
 
   useEffect(() => {
     const refreshWhenActive = () => {
@@ -104,11 +149,13 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
     // The page can be restored from App Router state or the browser's back/forward cache.
     // Re-read the persisted campaign whenever the user returns to Darwin.
     void refresh();
+    window.addEventListener(contactSavedEvent, refreshWhenActive);
     window.addEventListener('pageshow', refreshWhenActive);
     window.addEventListener('focus', refreshWhenActive);
     document.addEventListener('visibilitychange', refreshWhenActive);
 
     return () => {
+      window.removeEventListener(contactSavedEvent, refreshWhenActive);
       window.removeEventListener('pageshow', refreshWhenActive);
       window.removeEventListener('focus', refreshWhenActive);
       document.removeEventListener('visibilitychange', refreshWhenActive);
@@ -122,8 +169,18 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
   }, [campaigns, refresh]);
 
   useEffect(() => {
-    if (paused || !enabled) return;
-    const incomplete = campaigns.find((campaign) => campaign.status === 'COMPLETED'
+    if (paused) return;
+    const stalled = campaigns.find((campaign) => campaign.status === 'RUNNING' && campaign.updatedAt
+      && Date.now() - Date.parse(campaign.updatedAt) >= STALLED_AFTER_MS);
+    if (stalled?.updatedAt && !resumeAttempted.current.has(stalled.updatedAt)) {
+      resumeAttempted.current.add(stalled.updatedAt);
+      void fetch('/api/agents/campaigns/resume-today', { method: 'POST' })
+        .then(() => refresh())
+        .catch(() => { /* the hourly job starts it again if this request fails */ });
+      return;
+    }
+    // A list that already says why it is short is left to the hourly job.
+    const incomplete = campaigns.find((campaign) => campaign.status === 'COMPLETED' && !campaign.shortfall
       && campaign.candidateCount < campaign.maxCandidates
       && campaign.nationalSearchVersion !== AUTONOMOUS_NATIONAL_SEARCH_VERSION);
     if (!incomplete || resumeAttempted.current.has(incomplete.id)) return;
@@ -138,11 +195,13 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
     void fetch('/api/agents/campaigns/resume-today', { method: 'POST' })
       .then(() => refresh())
       .catch(() => { /* scheduled automation will retry if this request fails */ });
-  }, [campaigns, enabled, paused, refresh]);
+  }, [campaigns, paused, refresh]);
 
   const latest = campaigns[0];
-  const todayLimit = campaigns.length ? campaigns.reduce((total, campaign) => total + campaign.maxCandidates, 0) : dailyLimit;
-  const running = campaigns.some((campaign) => campaign.status === 'RUNNING' || campaign.status === 'QUEUED');
+  const requested = campaigns.length ? campaigns.reduce((total, campaign) => total + campaign.maxCandidates, 0) : dailyLimit;
+  // What is counted is what is listed, so the number never disagrees with the screen.
+  const listed = (campaign: AutonomousCampaign) => campaign.candidates.filter(({ candidate }) => !candidate.discardedAt && candidate.status !== 'REJECTED').length;
+  const found = campaigns.reduce((total, campaign) => total + listed(campaign), 0);
   const activeCampaign = campaigns.find((campaign) => campaign.status === 'RUNNING')
     ?? campaigns.find((campaign) => campaign.status === 'QUEUED');
   const companionMode: DarwinMode = activeCampaign?.status === 'RUNNING' ? 'working'
@@ -150,12 +209,36 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
       : latest?.status === 'FAILED' || Boolean(latest?.error) ? 'attention'
         : latest?.status === 'COMPLETED' && isCampaignBatchReady(latest) ? 'complete' : 'idle';
 
+  const stopped = paused ? 'As automações estão pausadas.' : !enabled ? 'A pesquisa diária está desligada.' : null;
+  const resting = Boolean(stopped) && !activeCampaign;
   useEffect(() => {
-    setMode(companionMode);
-  }, [companionMode, setMode]);
-  const stateLabel = paused || !enabled ? 'Pausada nas Configurações' : running
-    ? campaigns.some((campaign) => campaign.status === 'RUNNING') ? 'Pesquisa em execução' : 'Pesquisa na fila'
-    : 'Agendada para todos os dias';
+    setMode(resting ? 'paused' : companionMode);
+  }, [companionMode, resting, setMode]);
+  const stateWord = resting ? 'pausado' : latest?.status === 'FAILED' && !activeCampaign ? 'com erro' : stateWords[companionMode];
+
+  const situation = activeCampaign ? 'Procurando agora. As empresas aparecem aqui assim que chegam.'
+    : found >= requested ? 'Lista completa. Comece pela primeira.'
+      : campaigns.length ? `${found ? '' : 'Nenhuma ainda. '}Faltam ${requested - found}.`
+        : stopped ?? `O Darwin ainda não pesquisou hoje. A rotina roda às ${time}.`;
+
+  const companies: Company[] = campaigns.flatMap((campaign) => campaign.candidates
+    .map(({ candidate }) => ({ ...candidate, niche: campaign.niche })));
+  const visible = companies.filter((company) => !company.discardedAt && company.status !== 'REJECTED');
+  const discarded = companies.filter((company) => company.discardedAt && !company.leadId);
+  const { ready, onlyPhone, inFunnel } = splitForApproach(visible);
+  const first = ready[0] ?? onlyPhone[0];
+  const short = campaigns.filter((campaign) => campaign.explanation);
+  // Researches in progress and short ones are already described above.
+  const ended = campaigns.filter((campaign) => !campaign.explanation && campaign.status !== 'RUNNING' && campaign.status !== 'QUEUED');
+  const details = companies.find((company) => company.id === detailsId);
+  const confirming = companies.find((company) => company.id === identityConfirmId);
+
+  function change(candidateId: string, patch: Partial<AutonomousCandidate>) {
+    setCampaigns((current) => current.map((campaign) => ({
+      ...campaign,
+      candidates: campaign.candidates.map((item) => item.candidate.id === candidateId ? { ...item, candidate: { ...item.candidate, ...patch } } : item)
+    })));
+  }
 
   async function refreshNow() {
     setBusy(true);
@@ -163,243 +246,249 @@ export function AutonomousProspectingPanel({ initialCampaigns, dailyLimit, enabl
     try {
       const response = await fetch('/api/agents/campaigns?scope=autonomous-today', { cache: 'no-store' });
       const data = await response.json() as { campaigns?: AutonomousCampaign[]; error?: string };
-      if (!response.ok || !Array.isArray(data.campaigns)) throw new Error(data.error ?? 'Não foi possível atualizar os resultados.');
-      setCampaigns(data.campaigns);
-    } catch (refreshError) { setError(refreshError instanceof Error ? refreshError.message : 'Falha ao atualizar.'); }
+      if (!response.ok || !Array.isArray(data.campaigns)) throw new Error(data.error ?? 'Não foi possível atualizar a lista.');
+      replaceCampaigns(data.campaigns);
+    } catch (refreshError) { setError(refreshError instanceof Error ? refreshError.message : 'Não foi possível atualizar a lista.'); }
     finally { setBusy(false); }
   }
 
-  async function addToFunnel(candidateId: string, confirmIdentityReview = false) {
-    setPromotingId(candidateId);
-    setPromotionError((current) => ({ ...current, [candidateId]: '' }));
+  async function retry() {
+    setRetrying(true);
     try {
-      const response = await fetch(`/api/agents/candidates/${encodeURIComponent(candidateId)}/promote`, {
+      const response = await fetch('/api/agents/campaigns/resume-today', { method: 'POST' });
+      const data = await response.json() as { resumed?: boolean; reason?: string };
+      if (!response.ok) throw new Error();
+      notify({ message: data.resumed ? 'O Darwin voltou a procurar.' : refusals[data.reason ?? ''] ?? 'Não há nova busca a fazer agora.' });
+      await refresh();
+    } catch { notify({ message: 'Não foi possível tentar de novo agora. Tente em alguns minutos.' }); }
+    finally { setRetrying(false); }
+  }
+
+  async function addToFunnel(company: Company, confirmIdentityReview = false) {
+    setIdentityConfirmId(null);
+    setPromotingId(company.id);
+    setRowError((current) => ({ ...current, [company.id]: '' }));
+    try {
+      const response = await fetch(`/api/agents/candidates/${encodeURIComponent(company.id)}/promote`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirmIdentityReview })
       });
       const data = await response.json() as { error?: string; leadId?: string; requiresIdentityReview?: boolean };
       if (response.status === 409 && data.requiresIdentityReview) {
-        setIdentityConfirmId(candidateId);
+        setIdentityConfirmId(company.id);
         return;
       }
       if (!response.ok || !data.leadId) throw new Error(data.error ?? 'Não foi possível adicionar ao funil.');
-      setCampaigns((current) => current.map((campaign) => ({
-        ...campaign,
-        candidates: campaign.candidates.map((item) => item.candidate.id === candidateId
-          ? { ...item, candidate: { ...item.candidate, leadId: data.leadId!, status: 'PROMOTED' as const } }
-          : item)
-      })));
-      setIdentityConfirmId(null);
-    } catch (promotionFailure) {
-      setPromotionError((current) => ({ ...current, [candidateId]: promotionFailure instanceof Error ? promotionFailure.message : 'Falha ao adicionar. Tente novamente.' }));
+      change(company.id, { leadId: data.leadId, status: 'PROMOTED' });
+      notify({ message: `${company.name} está no funil.` });
+    } catch (failure) {
+      setRowError((current) => ({ ...current, [company.id]: failure instanceof Error ? failure.message : 'Não foi possível adicionar. Tente de novo.' }));
     } finally {
       setPromotingId(null);
     }
   }
 
-  async function setDiscarded(candidateId: string, discard: boolean) {
-    const reason = discardReasons[candidateId];
-    if (discard && !reason) return;
-    setDiscardingId(candidateId);
-    setPromotionError((current) => ({ ...current, [candidateId]: '' }));
+  /** Discarding can be taken back, so it asks for nothing but the reason and offers to undo. */
+  async function setDiscarded(company: Company, reason: FeedbackReason | null) {
+    setRowError((current) => ({ ...current, [company.id]: '' }));
     try {
-      const response = await fetch(`/api/agents/candidates/${encodeURIComponent(candidateId)}/discard`, {
+      const response = await fetch(`/api/agents/candidates/${encodeURIComponent(company.id)}/discard`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(discard
-          ? { action: 'discard', reason }
-          : { action: 'restore' })
+        body: JSON.stringify(reason ? { action: 'discard', reason } : { action: 'restore' })
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? 'Não foi possível atualizar esta empresa.');
-      setCampaigns((current) => current.map((campaign) => ({
-        ...campaign,
-        candidates: campaign.candidates.map((item) => item.candidate.id === candidateId
-          ? { ...item, candidate: { ...item.candidate, discardedAt: discard ? new Date().toISOString() : null, feedbackReason: discard ? reason as FeedbackReason : null } }
-          : item)
-      })));
-    } catch (discardFailure) {
-      setPromotionError((current) => ({ ...current, [candidateId]: discardFailure instanceof Error ? discardFailure.message : 'Falha ao atualizar a empresa.' }));
-    } finally {
-      setDiscardingId(null);
+      change(company.id, { discardedAt: reason ? new Date().toISOString() : null, feedbackReason: reason });
+      notify(reason
+        ? { message: `${company.name} descartada.`, onUndo: () => void setDiscarded(company, null) }
+        : { message: `${company.name} voltou para a lista.` });
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : 'Não foi possível atualizar esta empresa.';
+      setRowError((current) => ({ ...current, [company.id]: message }));
+      notify({ message });
     }
   }
 
-  const discardedCount = campaigns.reduce((count, campaign) => campaign.status === 'COMPLETED' && !campaign.error
-    ? count + campaign.candidates.filter(({ candidate }) => candidate.discardedAt && !candidate.leadId).length
-    : count, 0);
-  const activeCount = campaigns.reduce((count, campaign) => campaign.status === 'COMPLETED' && !campaign.error
-    ? count + campaign.candidates.filter(({ candidate }) => !candidate.discardedAt && candidate.status !== 'REJECTED').length
-    : count, 0);
+  const row = (company: Company) => <CompanyRow
+    key={company.id}
+    company={company}
+    lead={company.id === first?.id}
+    promoting={promotingId === company.id}
+    error={rowError[company.id] ?? ''}
+    onAdd={() => company.status === 'REVIEW_IDENTITY' ? setIdentityConfirmId(company.id) : void addToFunnel(company)}
+    onDetails={() => setDetailsId(company.id)}
+    onDiscard={(reason) => void setDiscarded(company, reason)}
+    onRestore={() => void setDiscarded(company, null)}
+  />;
 
-  return <section aria-labelledby="autonomous-research-heading" className="mt-4 rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-3 sm:mt-6 sm:p-5">
-    <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
-      <div className="flex min-w-0 items-start gap-3">
-        <DarwinCompanion mode={companionMode} size={128} className="rounded-xl" />
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--atelier-green)]">Pesquisa autônoma</p>
-          <h2 id="autonomous-research-heading" className="mt-1 text-lg font-semibold">Pesquisa de hoje</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-5 text-white/55">Pesquisa empresas diariamente e prepara sugestões. Não altera o funil nem envia mensagens.</p>
-        </div>
+  return <section aria-labelledby="darwin-title" className="space-y-section">
+    <header data-testid="page-heading" className="flex items-center gap-3">
+      <DarwinCompanion mode={companionMode} size={80} />
+      <div className="min-w-0 flex-1">
+        <p className="text-caption font-semibold text-[color:var(--ui-eyebrow)]">Pesquisa diária</p>
+        <h1 id="darwin-title" className="text-largetitle font-bold text-ink">Darwin</h1>
+        <p className="text-headline font-semibold text-ink">{found} de {requested} empresas hoje</p>
+        <p role="status" className="text-caption text-ink-3 md:text-body">{situation}</p>
+        <p className="text-caption text-ink-3">Estado: {stateWord}</p>
       </div>
-      <button type="button" onClick={() => void refreshNow()} disabled={busy} aria-label="Atualizar pesquisas diárias" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-white/10 px-3 text-sm text-white/70 transition-colors hover:border-[var(--atelier-green)]/50 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)] disabled:opacity-50">
-        {busy ? <CircleNotchIcon size={16} className="animate-spin" /> : <ArrowClockwiseIcon size={16} />} Atualizar
-      </button>
+      <Menu label="Opções da lista" items={[
+        { label: busy ? 'Atualizando…' : 'Atualizar lista', onSelect: () => void refreshNow() },
+        ...(discarded.length ? [{ label: `${showDiscarded ? 'Ocultar' : 'Ver'} descartadas (${discarded.length})`, onSelect: () => setShowDiscarded((value) => !value) }] : [])
+      ]} />
     </header>
 
-    <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 xl:grid-cols-4">
-      <StatusItem label="Automação" value={stateLabel} />
-      <StatusItem label="Limite de hoje" value={`${todayLimit} empresas`} />
-      <StatusItem label="Ativas hoje" value={`${Math.min(todayLimit, activeCount)} / ${todayLimit}`} />
-      <StatusItem label="Última execução" value={latest ? formatDate(latest.createdAt) : 'Aguardando a execução diária'} />
-    </div>
-    {error ? <p role="alert" className="mt-4 rounded-lg border border-red-300/25 bg-[#281a1e] p-3 text-sm text-red-100">{error}</p> : null}
+    {error ? <p role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-body text-danger">{error}</p> : null}
+    {stopped && campaigns.length ? <p className="rounded-card bg-warning/10 px-4 py-3 text-body text-ink">{stopped} {manages ? 'Retome ou ligue em Rotina, no fim da tela.' : 'Peça ao dono ou gestor para retomar.'}</p> : null}
 
-    <div id="autonomous-discarded-results" className="mt-5 space-y-3">
-      {discardedCount > 0 ? <button type="button" aria-expanded={showDiscarded} aria-controls="autonomous-discarded-results" onClick={() => setShowDiscarded((value) => !value)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/65 transition-colors duration-150 hover:border-white/25 hover:text-white motion-reduce:transition-none">
-        {showDiscarded ? 'Ocultar' : 'Ver'} descartadas ({discardedCount})
-      </button> : null}
-      {campaigns.length ? campaigns.map((campaign) => {
-        const campaignLimit = campaign.maxCandidates;
-        const activeCandidates = campaign.candidates.filter(({ candidate }) => !candidate.discardedAt && candidate.status !== 'REJECTED').slice(0, campaignLimit);
-        const discardedCandidates = campaign.candidates.filter(({ candidate }) => Boolean(candidate.discardedAt) && !candidate.leadId);
-        const legacyPartial = campaign.status === 'COMPLETED' && Boolean(campaign.error) && !campaign.error?.startsWith('O Darwin consultou');
-        const campaignStatusLabel = legacyPartial ? 'Aguardando completar o lote'
-          : campaign.status === 'COMPLETED' && campaign.error ? 'Lote incompleto' : statusLabels[campaign.status];
-        const campaignError = legacyPartial
-          ? 'A pesquisa parcial não foi liberada. O Darwin vai ampliar a busca na próxima execução automática e só mostrará as empresas quando completar o lote.'
-          : campaign.error;
-        const renderCandidate = ({ candidate }: { candidate: AutonomousCandidate }) => <CandidateCard
-          key={candidate.id}
-          candidate={candidate}
-          promoting={promotingId === candidate.id}
-          discarding={discardingId === candidate.id}
-          error={promotionError[candidate.id] ?? ''}
-          confirmingIdentity={identityConfirmId === candidate.id}
-          onAdd={() => void addToFunnel(candidate.id)}
-          onDiscard={() => void setDiscarded(candidate.id, !candidate.discardedAt)}
-          discardReason={discardReasons[candidate.id] ?? ''}
-          onDiscardReasonChange={(reason) => setDiscardReasons((current) => ({ ...current, [candidate.id]: reason }))}
-          onConfirmIdentity={() => void addToFunnel(candidate.id, true)}
-          onRequestIdentityConfirmation={() => setIdentityConfirmId(candidate.id)}
-          onCancelIdentityConfirmation={() => setIdentityConfirmId(null)}
-        />;
+    {campaigns.filter((campaign) => campaign.status === 'RUNNING' || campaign.status === 'QUEUED').map((campaign) => {
+      const progress = Math.min(100, Math.round(campaign.completedAreas / Math.max(1, campaign.maxAreas) * 100));
+      return <div key={campaign.id} className="px-4">
+        <p className="flex flex-wrap justify-between gap-x-3 text-caption text-ink-3"><span>{campaign.status === 'QUEUED' ? 'Na fila' : 'Procurando'}: {campaign.niche} em {placeOf(campaign)}</span><span>{campaign.completedAreas} de {campaign.maxAreas} áreas</span></p>
+        <div role="progressbar" aria-label={`Progresso de ${campaign.niche}`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${progress}%` }} /></div>
+        {campaign.error ? <p className="mt-1.5 text-caption text-warning">{campaign.error}</p> : null}
+      </div>;
+    })}
 
-        return (
-        <article key={campaign.id} className="rounded-xl border border-white/[0.08] bg-black/10 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="font-semibold">{campaign.niche}</h3>
-              <p className="mt-1 flex items-center gap-1 text-sm text-white/50"><MapPinIcon size={15} /> {campaign.nationalFallbackUsed ? 'Brasil · cobertura nacional' : `${campaign.city ? `${campaign.city} · ` : ''}${campaign.region}`}</p>
-            </div>
-            <span className={`rounded-full border px-3 py-1 text-xs ${campaign.status === 'FAILED' || campaign.error ? 'border-amber-200/30 text-amber-100' : 'border-[var(--atelier-green)]/25 text-[var(--atelier-green)]'}`}>{campaignStatusLabel}</span>
+    {short.length ? <ul className="divide-y divide-line rounded-card bg-surface-1">{short.map((campaign) => {
+      const explanation = campaign.explanation!;
+      return <li key={campaign.id} className="flex items-start gap-3 px-4 py-3">
+        <WarningCircleIcon size={20} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />
+        <div className="min-w-0">
+          <h2 className="text-caption font-semibold text-ink-3">{capitalize(campaign.niche)} em {placeOf(campaign)}: {plural(campaign.maxCandidates, 'pedida', 'pedidas')}, {plural(listed(campaign), 'encontrada', 'encontradas')}</h2>
+          <p className="text-body font-semibold text-ink">{explanation.title}</p>
+          {explanation.next ? <p className="text-caption text-ink-3">{explanation.next}</p> : null}
+          <div className="-ml-4 flex flex-wrap items-center">
+            {explanation.canRetry ? <Button variant="quiet" onClick={() => void retry()} disabled={retrying}>{retrying ? 'Tentando…' : 'Tentar de novo'}</Button> : null}
+            <Link href={`/pesquisa?nicho=${encodeURIComponent(campaign.niche)}`} className={buttonClass('quiet')}>Outra cidade</Link>
+            {manages ? <Link href="/configuracoes?aba=automacao" className={buttonClass('quiet')}>Mudar nichos</Link> : null}
           </div>
-          {(campaign.status === 'RUNNING' || campaign.status === 'QUEUED') ? <div className="mt-4" role="status">
-            <div className="flex justify-between text-xs text-white/50"><span>Áreas consultadas</span><span>{campaign.completedAreas}/{campaign.maxAreas}</span></div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-[var(--atelier-green)] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${Math.min(100, Math.round(campaign.completedAreas / Math.max(1, campaign.maxAreas) * 100))}%` }} /></div>
-          </div> : null}
-          {campaignError ? <p role="status" className="mt-3 rounded-lg border border-amber-200/15 bg-amber-100/[0.04] p-3 text-xs leading-5 text-amber-100">{campaignError}</p> : null}
-          {activeCandidates.length ? <>
-            <ul className="mt-4 divide-y divide-white/[0.08]">{activeCandidates.map(renderCandidate)}</ul>
-          </> : campaign.status === 'RUNNING' || campaign.status === 'QUEUED' ? <p className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-sm text-white/55">O Darwin está procurando até {campaignLimit} empresas; elas aparecem aqui assim que forem encontradas.</p> : null}
-          {showDiscarded && discardedCandidates.length ? <div className="mt-4 rounded-lg border border-white/[0.08] p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-white/45">Descartadas nesta pesquisa</p>
-            <ul className="mt-3 divide-y divide-white/[0.08]">{discardedCandidates.map(renderCandidate)}</ul>
-          </div> : null}
-        </article>
-      ); }) : <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/50">{paused || !enabled ? 'A pesquisa diária está pausada. Você pode reativá-la em Configurações.' : 'A primeira pesquisa automática será executada no próximo ciclo diário.'}</p>}
-    </div>
-    <details className="mt-3 text-xs leading-5 text-white/40"><summary className="min-h-10 cursor-pointer py-2">Sobre os resultados</summary><p>A pesquisa usa dados públicos da fonte disponível. Confira nome e endereço antes de adicionar uma empresa ao funil.</p></details>
+        </div>
+      </li>;
+    })}</ul> : null}
+
+    <CompanyList title="Para abordar" companies={ready} render={row} />
+    <CompanyList title="Só telefone e endereço" companies={onlyPhone} render={row} />
+    <CompanyList title="Já no funil" companies={inFunnel} render={row} />
+    {showDiscarded ? <CompanyList title="Descartadas" companies={discarded} render={row} /> : null}
+    {ended.length ? <section aria-label="Pesquisas de hoje">
+      <h2 className="px-4 pb-2 text-caption font-semibold text-ink-3">Pesquisas de hoje</h2>
+      <ul className="divide-y divide-line rounded-card bg-surface-1">{ended.map((campaign) => <li key={campaign.id} className="px-4 py-3 [overflow-wrap:anywhere]">
+        <p className="text-body text-ink">{capitalize(campaign.niche)} em {placeOf(campaign)}: {endedWords[campaign.status as keyof typeof endedWords]}</p>
+        {campaign.error ? <p className="text-caption text-ink-3">{campaign.error}</p> : null}
+      </li>)}</ul>
+    </section> : null}
+    {!campaigns.length ? <Card><EmptyState
+      title="Nenhuma empresa hoje"
+      description={stopped ? `${stopped} ${manages ? 'Retome ou ligue em Rotina, no fim da tela.' : 'Peça ao dono ou gestor para retomar.'}` : `A lista aparece aqui depois das ${time}. Se quiser começar antes, pesquise você mesmo.`}
+      action={<Link href="/pesquisa" className={buttonClass('primary')}>Pesquisar empresas</Link>}
+    /></Card> : null}
+
+    <Sheet open={Boolean(confirming)} onClose={() => setIdentityConfirmId(null)} title="Conferir antes de adicionar" description={confirming ? `Os dados publicados de ${confirming.name} têm divergências. Abra o mapa ou o perfil e confira se é a mesma empresa.` : undefined}>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button onClick={() => setIdentityConfirmId(null)}>Cancelar</Button>
+        <Button variant="primary" onClick={() => confirming && void addToFunnel(confirming, true)}>Adicionar mesmo assim</Button>
+      </div>
+    </Sheet>
+    <Sheet open={Boolean(details)} onClose={() => setDetailsId(null)} title={details?.name ?? 'Análise'}>
+      {details ? <Analysis company={details} /> : null}
+    </Sheet>
   </section>;
 }
 
-function CandidateCard({ candidate, promoting, discarding, error, confirmingIdentity, discardReason, onDiscardReasonChange, onAdd, onDiscard, onConfirmIdentity, onRequestIdentityConfirmation, onCancelIdentityConfirmation }: {
-  candidate: AutonomousCandidate;
+function CompanyList({ title, companies, render }: { title: string; companies: Company[]; render: (company: Company) => React.ReactNode }) {
+  if (!companies.length) return null;
+  return <section aria-label={title}>
+    <h2 className="px-4 pb-2 text-caption font-semibold text-ink-3">{title} ({companies.length})</h2>
+    <ul className="divide-y divide-line rounded-card bg-surface-1">{companies.map(render)}</ul>
+  </section>;
+}
+
+function CompanyRow({ company, lead, promoting, error, onAdd, onDetails, onDiscard, onRestore }: {
+  company: Company;
+  /** The first of the list: its main contact is the one primary action of the screen. */
+  lead: boolean;
   promoting: boolean;
-  discarding: boolean;
   error: string;
-  confirmingIdentity: boolean;
-  discardReason: FeedbackSelection;
-  onDiscardReasonChange: (reason: FeedbackSelection) => void;
   onAdd: () => void;
-  onDiscard: () => void;
-  onConfirmIdentity: () => void;
-  onRequestIdentityConfirmation: () => void;
-  onCancelIdentityConfirmation: () => void;
+  onDetails: () => void;
+  onDiscard: (reason: FeedbackReason) => void;
+  onRestore: () => void;
 }) {
-  const analysis = candidate.commercialAnalysis;
-  const mapQuery = encodeURIComponent(`${candidate.name}${candidate.address ? `, ${candidate.address}` : ''}`);
-  const recordedMapsUrl = candidate.evidence.find(({ field, value }) => field === 'googleMapsUrl' && value)?.value ?? null;
-  const googleMapsHref = safeExternalUrl(recordedMapsUrl) ?? `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
-  const whatsappHref = toWhatsAppHref(candidate.whatsapp);
-  const publishedPhone = normalizePublishedPhone(candidate.phone);
-  const phoneAsWhatsAppHref = !whatsappHref ? phoneToWhatsAppHref(publishedPhone) : null;
-  const actionableWhatsAppHref = whatsappHref ?? phoneAsWhatsAppHref;
-  const whatsappNumber = actionableWhatsAppHref
-    ? `+${new URL(actionableWhatsAppHref).pathname.replace(/\D/g, '')}`
-    : null;
-  return <li className="grid gap-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.8fr)]">
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="truncate font-semibold">{candidate.name}</p>
-        {candidate.status === 'REVIEW_IDENTITY' ? <span className="rounded-full border border-amber-200/30 px-2 py-0.5 text-[11px] text-amber-100">Conferir identidade</span> : null}
+  const published = toWhatsAppHref(company.whatsapp);
+  const phone = normalizePublishedPhone(company.phone);
+  const whatsapp = published ?? phoneToWhatsAppHref(phone);
+  const whatsappNumber = whatsapp ? `+${new URL(whatsapp).pathname.replace(/\D/g, '')}` : null;
+  const recordedMapsUrl = company.evidence.find(({ field, value }) => field === 'googleMapsUrl' && value)?.value ?? null;
+  const maps = safeExternalUrl(recordedMapsUrl)
+    ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${company.name}${company.address ? `, ${company.address}` : ''}`)}`;
+  const website = safeExternalUrl(company.website);
+  const instagram = safeExternalUrl(company.instagram);
+  // Nothing to record for a company set aside, or whose identity is still unconfirmed.
+  const contact = company.leadId ? (company.leadIsDiscarded ? {} : contactProps(company.name, { leadId: company.leadId }))
+    : company.discardedAt || company.status === 'REJECTED' || company.status === 'REVIEW_IDENTITY' ? {} : contactProps(company.name, { candidateId: company.id });
+  const contacts = [
+    whatsapp ? { label: published ? 'Abrir WhatsApp' : 'WhatsApp', href: whatsapp, name: `WhatsApp de ${company.name}` } : null,
+    phone ? { label: 'Ligar', href: `tel:${phone}`, name: `Ligar para ${company.name}` } : null,
+    instagram ? { label: 'Instagram', href: instagram, name: `Instagram de ${company.name}` } : null,
+    website ? { label: 'Site', href: website, name: `Site de ${company.name}` } : null
+  ].filter((contact) => contact !== null);
+  const discarded = Boolean(company.discardedAt) || company.status === 'REJECTED';
+  const menu: MenuItem[] = [
+    { label: 'Abrir no Google Maps', onSelect: () => window.open(maps, '_blank', 'noopener,noreferrer') },
+    { label: 'Ver análise', onSelect: onDetails },
+    ...(company.leadId || discarded ? [] : Object.entries(feedbackReasonLabels).map(([reason, label]) => (
+      { label: `Descartar: ${label.toLocaleLowerCase('pt-BR')}`, onSelect: () => onDiscard(reason as FeedbackReason) })))
+  ];
+
+  return <li className="px-4 py-3">
+    <article aria-label={company.name}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 pt-1">
+          <h3 className="text-headline font-semibold text-ink [overflow-wrap:anywhere]">{company.name}</h3>
+          <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">{[company.category ? getBusinessNicheLabel(company.category) : null, company.address].filter(Boolean).join(' · ') || 'Sem categoria nem endereço'}</p>
+        </div>
+        <Menu label={`Opções de ${company.name}`} items={menu} />
       </div>
-      <p className="mt-1 text-sm text-white/50">{candidate.category ?? 'Categoria não informada'}{candidate.address ? ` · ${candidate.address}` : ''}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <a className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={googleMapsHref} target="_blank" rel="noreferrer">Google Maps <ArrowSquareOutIcon size={13} /></a>
-        {whatsappHref ? <a className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/50 px-3 text-xs font-medium text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/10" href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a> : null}
-        {!whatsappHref && phoneAsWhatsAppHref ? <a className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/50 px-3 text-xs font-medium text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/10" href={phoneAsWhatsAppHref} target="_blank" rel="noreferrer">WhatsApp</a> : null}
-        {publishedPhone ? <a className="inline-flex min-h-11 items-center rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={`tel:${publishedPhone}`} aria-label={`Ligar para ${candidate.name}`}>Ligar</a> : null}
-        {safeExternalUrl(candidate.website) ? <a className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={safeExternalUrl(candidate.website)!} target="_blank" rel="noreferrer">Site <ArrowSquareOutIcon size={13} /></a> : null}
-        {safeExternalUrl(candidate.instagram) ? <a className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-white/70 hover:border-[var(--atelier-green)]/50 hover:text-white" href={safeExternalUrl(candidate.instagram)!} target="_blank" rel="noreferrer">Instagram <ArrowSquareOutIcon size={13} /></a> : null}
+      <p className="mt-1 text-body text-ink-2">{whySuggested(company, company.niche)}</p>
+      {company.status === 'REVIEW_IDENTITY' ? <p className="text-caption font-semibold text-warning">Conferir identidade antes de abordar.</p> : null}
+      {discarded ? <p className="text-caption text-ink-3">Descartada{company.feedbackReason ? `: ${feedbackReasonLabels[company.feedbackReason].toLocaleLowerCase('pt-BR')}` : ''}.</p> : null}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {contacts.map((link, index) => <a key={link.label} {...(link.href === whatsapp || link.href.startsWith('tel:') ? contact : {})} href={link.href} aria-label={link.name} {...(link.href.startsWith('tel:') ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass(lead && index === 0 ? 'primary' : 'secondary')}>{link.label}</a>)}
+        {company.leadId ? <Link href={`/crm?lead=${encodeURIComponent(company.leadId)}`} className={buttonClass('quiet')}>{company.leadIsDiscarded ? 'Na lixeira do funil' : 'Abrir no funil'}</Link>
+          : discarded ? company.discardedAt ? <Button variant="quiet" onClick={onRestore}>Restaurar</Button> : null
+            : <Button variant="quiet" onClick={onAdd} disabled={promoting}>{promoting ? 'Adicionando…' : 'Adicionar ao funil'}</Button>}
       </div>
-      {whatsappNumber ? <p className="mt-2 text-xs text-white/55">{whatsappHref ? 'WhatsApp' : 'Telefone publicado, abrir no WhatsApp'}: <a className="underline underline-offset-2 hover:text-white" href={actionableWhatsAppHref!} target="_blank" rel="noreferrer">{whatsappNumber}</a></p> : candidate.whatsapp ? <p className="mt-2 text-xs text-white/45">Link de WhatsApp indisponível</p> : null}
-      <div className="mt-3">
-        {candidate.leadId ? <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--atelier-green)]/30 px-3 text-sm font-medium text-[var(--atelier-green)]">{candidate.leadIsDiscarded ? 'Na lixeira do CRM' : 'Já no funil'}</span>
-          <a className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-3 text-sm text-white/80 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)]" href={`/crm?lead=${encodeURIComponent(candidate.leadId)}`}>Abrir no CRM <ArrowSquareOutIcon size={14} className="ml-1" /></a>
-        </div> : candidate.discardedAt || candidate.status === 'REJECTED' ? <div className="flex flex-wrap items-center gap-2"><p className="text-xs text-white/45">Empresa descartada da pesquisa{candidate.feedbackReason ? ` · ${feedbackReasonLabels[candidate.feedbackReason]}` : ''}.</p>{candidate.discardedAt ? <button type="button" disabled={discarding} onClick={onDiscard} className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-3 text-xs text-white/65 transition-colors duration-150 hover:border-white/30 hover:text-white motion-reduce:transition-none disabled:opacity-50">{discarding ? 'Restaurando…' : 'Restaurar'}</button> : null}</div>
-          : confirmingIdentity ? <div className="rounded-lg border border-amber-200/25 bg-amber-100/[0.04] p-3">
-            <p className="text-sm text-amber-100">A identidade tem divergências. Confira o perfil antes de confirmar a inclusão no funil.</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" disabled={promoting} onClick={onConfirmIdentity} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-300 px-3 text-sm font-semibold text-[#17130b] disabled:opacity-60">{promoting ? 'Adicionando…' : 'Adicionar mesmo assim'}</button>
-              <button type="button" onClick={onCancelIdentityConfirmation} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-3 text-sm text-white/75">Cancelar</button>
-            </div>
-          </div> : <button type="button" disabled={promoting} onClick={candidate.status === 'REVIEW_IDENTITY' ? onRequestIdentityConfirmation : onAdd} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--atelier-green)] px-4 text-sm font-semibold text-[#11150d] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)] disabled:cursor-wait disabled:opacity-60">
-            {promoting ? <><CircleNotchIcon size={16} className="mr-2 animate-spin" /> Adicionando…</> : 'Adicionar ao funil'}
-          </button>}
-        {error ? <p role="alert" className="mt-2 text-sm text-red-200">{error}</p> : null}
-        {!candidate.leadId && !candidate.discardedAt && candidate.status !== 'REJECTED' ? <div className="mt-2 flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor={`discard-reason-${candidate.id}`}>Motivo do descarte de {candidate.name}</label>
-          <select id={`discard-reason-${candidate.id}`} value={discardReason} onChange={(event) => onDiscardReasonChange(event.target.value as FeedbackSelection)} disabled={discarding || promoting} className="min-h-11 max-w-full rounded-lg border border-white/10 bg-[#161b1f] px-3 text-xs text-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)]">
-            <option value="">Selecione o motivo</option>
-            {Object.entries(feedbackReasonLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <button type="button" disabled={discarding || promoting || !discardReason} onClick={onDiscard} className="inline-flex min-h-11 items-center rounded-lg border border-white/10 px-3 text-xs text-white/45 transition-colors duration-150 hover:border-red-200/30 hover:text-red-100 motion-reduce:transition-none disabled:opacity-50">{discarding ? 'Descartando…' : 'Descartar empresa'}</button>
-        </div> : null}
-      </div>
-      <p className="mt-3 text-xs text-white/40">{candidate.evidence.length} evidências guardadas · fonte: Overture</p>
-    </div>
-    <div className="rounded-lg border border-white/[0.07] bg-white/[0.025] p-3">
-      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">Análise do agente</p><span className="text-xs text-white/55">Aderência textual {analysis?.fitScore ?? 0}%</span></div>
-      <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10"><div className={`h-full ${candidate.status === 'REVIEW_IDENTITY' ? 'bg-amber-300' : 'bg-[var(--atelier-green)]'}`} style={{ width: `${analysis?.fitScore ?? 0}%` }} /></div>
-      <p className={`mt-2 text-xs font-medium ${candidate.status === 'REVIEW_IDENTITY' ? 'text-amber-200' : 'text-[var(--atelier-green)]'}`}>{analysis?.recommendation ?? 'Análise não disponível'}</p>
-      <p className="mt-1 text-xs leading-5 text-white/55">{analysis?.summary ?? 'Aguardando análise dos dados publicados.'}</p>
-      <p className="mt-2 text-[11px] leading-4 text-white/35">Pontuação heurística de aderência textual; não representa probabilidade de conversão.</p>
-      {candidate.calibrationHint ? <p className="mt-2 text-[11px] leading-4 text-white/55">{candidate.calibrationHint}</p> : null}
-      <p className="mt-2 text-[11px] leading-4 text-white/35">Completude dos campos: {analysis?.dataCompleteness ?? 0}%</p>
-    </div>
+      {whatsappNumber ? <p className="mt-2 text-caption text-ink-3">{published ? 'WhatsApp' : 'Telefone publicado, abrir no WhatsApp'}: <a {...contact} href={whatsapp!} target="_blank" rel="noreferrer" className="inline-flex min-h-tap items-center underline underline-offset-2 hover:text-ink desk:min-h-9">{whatsappNumber}</a></p>
+        : company.whatsapp ? <p className="mt-2 text-caption text-ink-3">Link de WhatsApp indisponível</p> : null}
+      {error ? <p role="alert" className="mt-2 text-caption text-danger">{error}</p> : null}
+    </article>
   </li>;
 }
 
-function StatusItem({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 rounded-lg border border-white/[0.07] px-3 py-3"><p className="text-xs text-white/40">{label}</p><p className="mt-1 truncate text-sm font-medium text-white/80">{value}</p></div>;
+function Analysis({ company }: { company: Company }) {
+  const analysis = company.commercialAnalysis;
+  return <div className="mt-3 grid gap-2 text-body text-ink-2 [overflow-wrap:anywhere]">
+    <p className="font-semibold text-ink">{analysis?.recommendation ?? 'Análise não disponível'}</p>
+    <p>{analysis?.summary ?? 'Aguardando a análise dos dados publicados.'}</p>
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-caption">
+      <dt className="text-ink-3">Aderência ao nicho</dt><dd>{analysis?.fitScore ?? 0}%</dd>
+      <dt className="text-ink-3">Campos preenchidos</dt><dd>{analysis?.dataCompleteness ?? 0}%</dd>
+      <dt className="text-ink-3">Telefone</dt><dd>{company.phone ?? 'Não informado'}</dd>
+      <dt className="text-ink-3">Endereço</dt><dd>{company.address ?? 'Não informado'}</dd>
+      <dt className="text-ink-3">Fonte</dt><dd>{company.source} · {plural(company.evidence.length, 'evidência guardada', 'evidências guardadas')}</dd>
+    </dl>
+    {company.calibrationHint ? <p className="text-caption">{company.calibrationHint}</p> : null}
+    <p className="text-caption text-ink-3">A aderência compara textos publicados; não é chance de venda.</p>
+  </div>;
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(value));
+function placeOf(campaign: AutonomousCampaign) {
+  return campaign.nationalFallbackUsed ? 'todo o Brasil' : campaign.city ?? campaign.region;
 }
+
+const capitalize = (value: string) => value.charAt(0).toLocaleUpperCase('pt-BR') + value.slice(1);
 
 function safeExternalUrl(value: string | null) {
   if (!value) return null;

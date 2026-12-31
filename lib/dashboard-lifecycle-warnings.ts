@@ -53,7 +53,7 @@ export async function getDashboardLifecycleWarnings(now: Date): Promise<Dashboar
     const origin = lead.followUps[0]?.returnStage ?? null;
     return [{
       leadId: lead.id,
-      leadName: lead.name ?? 'Lead sem nome',
+      leadName: lead.name ?? 'Empresa sem nome',
       currentStage: stageLabels[normalizeFunnelStage(lead.stage)],
       originStage: origin ? stageLabels[normalizeFunnelStage(origin)] : null,
       discardAt: warning.discardAt,

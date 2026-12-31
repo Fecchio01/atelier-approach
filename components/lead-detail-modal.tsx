@@ -1,54 +1,66 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowSquareOutIcon, GlobeIcon, InstagramLogoIcon, MapPinIcon, PhoneIcon, StorefrontIcon, TrashIcon, WhatsappLogoIcon } from '@phosphor-icons/react';
+import { FileTextIcon, GlobeIcon, InstagramLogoIcon, MapPinIcon, PhoneIcon, TrashIcon, WhatsappLogoIcon, XIcon } from '@phosphor-icons/react';
 import { mainFunnelStages, normalizeFunnelStage, stageLabels, type FunnelStage } from '@/lib/funnel';
 import type { CrmLead } from './kanban-board';
 import { googleMapsSearchUrl } from '@/lib/google-maps-url';
-import { normalizePublishedPhone, toWhatsAppHref } from '@/lib/contact-links';
+import { normalizePublishedPhone, phoneToWhatsAppHref, toWhatsAppHref } from '@/lib/contact-links';
 
 import { displayCompanyName } from '@/lib/display-name';
 import { getBusinessNicheLabel } from '@/lib/business-category';
-import { MotionPanel } from './motion-primitives';
 import { getSelectedServiceSummary, type CommercialServiceOption } from '@/lib/commercial-ui';
+import { parseMoney, toPlainMoney } from '@/lib/company-fields';
 import { priceInCents } from '@/lib/service-sales';
 import { formatReportNote } from '@/lib/report-notes';
+import { activityLabels, channelLabels } from '@/lib/labels';
 import { formatMeetingDateTimeLocal } from '@/lib/meeting-scheduling';
+import { parseCrmTaskLocalDateTime } from '@/lib/crm-task-datetime';
+import { discardReasonText, isDiscardReason } from '@/lib/discard-reasons';
 import { CrmTaskForm, type CrmTaskFormMember } from './crm-task-form';
 import { LeadProposalsPanel } from './lead-proposals-panel';
 import { LeadCadencePanel } from './lead-cadence-panel';
+import { MessageComposer } from './message-composer';
+import { Button, buttonClass, fieldClass } from './ui';
+import { Menu } from './ui/menu';
+import { contactProps, contactSavedEvent, dateTimeLabel as nextActionLabel, type ContactSaved } from '@/lib/contact-outcome';
 
 type Stage = FunnelStage;
 type FollowUpAction = 'COMPLETE' | 'CANCEL' | 'RESCHEDULE';
-type DetailTab = 'CONTACT' | 'HISTORY' | 'SALE' | 'PROPOSAL' | 'CADENCE';
-const columns = mainFunnelStages.filter((stage) => stage !== 'WON').map((stage) => ({ stage, title: stageLabels[stage] }));
+type DetailTab = 'SUMMARY' | 'HISTORY' | 'SALE' | 'PROPOSAL' | 'CADENCE';
+const tabs = [['SUMMARY', 'Resumo'], ['HISTORY', 'Histórico'], ['SALE', 'Venda'], ['PROPOSAL', 'Proposta'], ['CADENCE', 'Cadência']] as const;
+/** Winning is registered in "Venda"; discarding asks for the reason. */
+const stageChoices: { stage: Stage; label: string }[] = [
+  ...mainFunnelStages.filter((stage) => stage !== 'WON').map((stage) => ({ stage, label: stageLabels[stage] })),
+  { stage: 'NO_RESPONSE', label: stageLabels.NO_RESPONSE }
+];
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-const channelLabels: Record<string, string> = {
-  WHATSAPP: 'WhatsApp', PHONE: 'Telefone', EMAIL: 'E-mail', INSTAGRAM: 'Instagram', IN_PERSON: 'Presencial', OTHER: 'Outro'
-};
-
-const activityLabels: Record<string, string> = {
-  CONTACT: 'Contato', STAGE_CHANGE: 'Etapa alterada', FOLLOW_UP_SCHEDULED: 'Follow-up agendado',
-  FOLLOW_UP_COMPLETED: 'Follow-up concluído', FOLLOW_UP_CANCELLED: 'Follow-up cancelado', SALE_WON: 'Negócio ganho',
-  LEAD_REOPENED: 'Lead reaberto', SALE_REVERSED: 'Venda revertida', DISCARDED: 'Lead descartado', SALE_FINANCIALS_UPDATED: 'Valores da venda atualizados',
-  CRM_TASK_CREATED: 'Ação criada', CRM_TASK_UPDATED: 'Ação atualizada', CRM_TASK_COMPLETED: 'Ação concluída', CRM_TASK_CANCELLED: 'Ação cancelada'
+const historyChannels: Record<string, string> = channelLabels;
+const historyLabels: Record<string, string> = {
+  ...activityLabels, CONTACT: 'Contato', STAGE_CHANGE: 'Etapa alterada'
 };
 
 function dateTimeLabel(value: string) {
-  return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  return new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 }
 
-export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, onClose, onUpdated, onStagePending, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; onDeleted: (id: string) => void }) {
+/** What was typed in a date and time field, read as São Paulo time whatever the device's zone. */
+const typedInstant = (value: string) => parseCrmTaskLocalDateTime(value)?.toISOString() ?? null;
+
+const sectionTitle = 'px-4 pb-2 text-caption font-semibold text-ink-3';
+const sectionBody = 'grid min-w-0 gap-3 rounded-card bg-surface-1 p-4';
+const labelClass = 'grid min-w-0 gap-1.5 text-caption font-medium text-ink-3';
+const inputClass = `${fieldClass} font-normal`;
+
+export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays, members = [], currentMemberId, canDelete = true, intent, startProposal = false, onProposalStarted, onClose, onUpdated, onStagePending, onMove, onDeleted }: { lead: CrmLead; services: CommercialServiceOption[]; followUpDelayDays: number; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; /** Opened by a move that needs something typed first. */ intent?: 'SALE' | 'MEETING'; /** "Fazer proposta" was chosen in the search window. */ startProposal?: boolean; onProposalStarted?: () => void; onClose: () => void; onUpdated: (stage?: Stage) => void; onStagePending?: (stage: Stage | null) => void; /** A plain change of stage, made by the funnel so that it offers the same undo. Answers with what went wrong. */ onMove?: (stage: Stage, from: CrmLead) => Promise<string | null>; onDeleted: (id: string) => void }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const returnButtonRef = useRef<HTMLButtonElement>(null);
-  const discardButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const confirmCancelRef = useRef<HTMLButtonElement>(null);
   const wasConfirmingRef = useRef(false);
-  const confirmationFocusTarget = useRef<'RETURN' | 'DISCARD'>('RETURN');
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [detailLoadError, setDetailLoadError] = useState<string | null>(null);
@@ -58,7 +70,6 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
   const [financialsSaved, setFinancialsSaved] = useState(false);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [confirmingReturn, setConfirmingReturn] = useState(false);
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [followUpAt, setFollowUpAt] = useState<Record<string, string>>({});
   const [meetingAtInput, setMeetingAtInput] = useState(formatMeetingDateTimeLocal(lead.meetingAt));
   const [saleValues, setSaleValues] = useState<Record<string, string>>({});
@@ -66,8 +77,20 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [salePrices, setSalePrices] = useState<Record<string, string>>({});
   const [saleMode, setSaleMode] = useState<'SERVICES' | 'MANUAL'>('SERVICES');
-  const [activeTab, setActiveTab] = useState<DetailTab>('CONTACT');
-  const [stageDraft, setStageDraft] = useState<Stage>(normalizeFunnelStage(lead.stage));
+  const [activeTab, setActiveTab] = useState<DetailTab>(intent === 'SALE' ? 'SALE' : 'SUMMARY');
+  const [stageDraft, setStageDraft] = useState<Stage>(intent === 'MEETING' ? 'MEETING' : normalizeFunnelStage(lead.stage));
+  const [proposalRequested, setProposalRequested] = useState(false);
+  function makeProposal() {
+    setActiveTab('PROPOSAL');
+    setProposalRequested(true);
+  }
+  useEffect(() => {
+    if (!startProposal) return;
+    makeProposal();
+    onProposalStarted?.();
+    // Only the request matters; the callbacks are new on every render.
+  }, [startProposal]);
+  const seenStage = useRef(`${lead.id}:${lead.stage}`);
   const headerFollowUpOrigin = lead.followUpOriginStage ?? lead.followUps.find((item) => item.state === 'PENDING')?.returnStage ?? null;
 
   useEffect(() => {
@@ -101,7 +124,30 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     return () => { active = false; controller.abort(); };
   }, [initialLead.detailsLoaded, initialLead.id, reloadAttempt]);
 
+  /** Brings the history and returns up to date; null when the server could not be asked. */
+  const reload = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/leads/${encodeURIComponent(initialLead.id)}`, { cache: 'no-store' });
+      const payload = await response.json() as { lead?: CrmLead };
+      if (!response.ok || !payload.lead) return null;
+      setLead(payload.lead);
+      return payload.lead;
+    } catch {
+      return null;
+    }
+  }, [initialLead.id]);
+
+  // Changed from outside this window (an undo, someone else): the list arrives with a newer version.
+  const seenVersion = useRef(lead.version);
+  seenVersion.current = lead.version;
   useEffect(() => {
+    if (initialLead.version !== undefined && seenVersion.current !== undefined && initialLead.version > seenVersion.current) void reload();
+  }, [initialLead.version, reload]);
+
+  useEffect(() => {
+    // Only a change of the company's stage resets the choice; opening does not undo the intent.
+    if (seenStage.current === `${lead.id}:${lead.stage}`) return;
+    seenStage.current = `${lead.id}:${lead.stage}`;
     setStageDraft(normalizeFunnelStage(lead.stage));
   }, [lead.id, lead.stage]);
 
@@ -110,15 +156,14 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
   }, [lead.id, lead.meetingAt]);
 
   useEffect(() => {
-    if (confirmingReturn || confirmingDiscard) {
+    if (confirmingReturn) {
       confirmCancelRef.current?.focus();
       wasConfirmingRef.current = true;
     } else if (wasConfirmingRef.current) {
-      const target = confirmationFocusTarget.current === 'DISCARD' ? discardButtonRef : returnButtonRef;
-      target.current?.focus();
+      menuRef.current?.querySelector('button')?.focus();
       wasConfirmingRef.current = false;
     }
-  }, [confirmingReturn, confirmingDiscard]);
+  }, [confirmingReturn]);
 
   async function updateLead(id: string, details: Record<string, unknown>) {
     setSavingId(id);
@@ -133,9 +178,8 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
       });
       const payload = (await response.json()) as { code?: string; error?: string; lead?: CrmLead; currentVersion?: number };
       if (response.status === 409 && ['STAGE_CONFLICT', 'LEAD_VERSION_CONFLICT'].includes(payload.code ?? '')) {
-        const message = 'Outra pessoa atualizou este lead. Confira a etapa atual antes de tentar novamente.';
+        const message = 'Outra pessoa atualizou esta empresa. Confira a etapa atual antes de tentar novamente.';
         setError(message);
-        setConfirmingDiscard(false);
         try {
           const freshResponse = await fetch(`/api/leads/${encodeURIComponent(id)}`, { cache: 'no-store' });
           const fresh = await freshResponse.json() as { lead?: CrmLead };
@@ -143,13 +187,13 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           setLead(fresh.lead);
           setStageDraft(normalizeFunnelStage(fresh.lead.stage));
         } catch {
-          setError(`${message} Não foi possível carregar os detalhes atuais. Feche e abra o lead novamente.`);
+          setError(`${message} Não foi possível carregar os detalhes atuais. Feche e abra a empresa novamente.`);
         } finally {
           router.refresh();
         }
         return false;
       }
-      if (!response.ok) throw new Error(payload.error ?? 'Não foi possível atualizar o lead.');
+      if (!response.ok) throw new Error(payload.error ?? 'Não foi possível atualizar a empresa.');
       let updatedStage = payload.lead?.stage ? normalizeFunnelStage(payload.lead.stage) : undefined;
       if (payload.lead) {
         setLead((current) => current ? {
@@ -160,23 +204,14 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
           detailsLoaded: true
         } : current);
       }
-      if (details.followUpAction) {
-        try {
-          const freshResponse = await fetch(`/api/leads/${encodeURIComponent(id)}`, { cache: 'no-store' });
-          const freshPayload = await freshResponse.json() as { error?: string; lead?: CrmLead };
-          if (!freshResponse.ok || !freshPayload.lead) throw new Error('DETAIL_RELOAD_FAILED');
-          setLead(freshPayload.lead);
-          updatedStage = normalizeFunnelStage(freshPayload.lead.stage);
-        } catch {
-          // The PATCH already succeeded. Keep that success and explain only
-          // that the updated follow-up details need to be reopened.
-          setError('A alteração foi salva, mas não foi possível atualizar os detalhes. Feche e abra a empresa novamente.');
-        }
-      }
+      // The change is already saved here: failing to reload only leaves the details behind.
+      const fresh = await reload();
+      if (fresh) updatedStage = normalizeFunnelStage(fresh.stage);
+      else if (details.followUpAction) setError('A alteração foi salva, mas não foi possível atualizar os detalhes. Feche e abra a empresa novamente.');
       onUpdated(updatedStage);
       return true;
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Não foi possível atualizar o lead.');
+      setError(requestError instanceof Error ? requestError.message : 'Não foi possível atualizar a empresa.');
       return false;
     } finally {
       setSavingId(null);
@@ -185,17 +220,37 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
 
   async function refreshAfterTaskSave() {
     setTaskFormOpen(false);
-    try {
-      const response = await fetch(`/api/leads/${encodeURIComponent(lead.id)}`, { cache: 'no-store' });
-      const payload = await response.json() as { error?: string; lead?: CrmLead };
-      if (!response.ok || !payload.lead) throw new Error(payload.error ?? 'Não foi possível atualizar o histórico da empresa.');
-      setLead(payload.lead);
-      setStageDraft(normalizeFunnelStage(payload.lead.stage));
-    } catch {
-      setError('A ação foi criada, mas não foi possível atualizar o histórico. Feche e abra a empresa novamente.');
-    } finally {
-      router.refresh();
-    }
+    if (!await reload()) setError('A ação foi criada, mas não foi possível atualizar o histórico. Feche e abra a empresa novamente.');
+    router.refresh();
+  }
+
+  // "Como foi?" changes the company while this window is open.
+  useEffect(() => {
+    const saved = (event: Event) => {
+      if ((event as CustomEvent<ContactSaved>).detail.leadId === initialLead.id) void reload();
+    };
+    window.addEventListener(contactSavedEvent, saved);
+    return () => window.removeEventListener(contactSavedEvent, saved);
+  }, [initialLead.id, reload]);
+
+  async function move(target: Stage) {
+    if (!onMove) return;
+    setError(null);
+    // Discarding first asks for the reason: nothing changes here until it is chosen.
+    if (target !== 'DISCARDED') { setStageDraft(target); setSavingId(lead.id); }
+    const problem = await onMove(target, lead);
+    if (target === 'DISCARDED') return;
+    if (problem) setError(problem);
+    if (!await reload() || problem) setStageDraft(normalizeFunnelStage(lead.stage));
+    setSavingId(null);
+  }
+
+  /** Only a meeting (needs its date) and reopening a sale (reverses it) wait for a confirmation. */
+  function chooseStage(target: Stage) {
+    const current = normalizeFunnelStage(lead.stage);
+    if (target === 'DISCARDED') void move(target);
+    else if (target === current || target === 'MEETING' || current === 'WON') setStageDraft(target);
+    else void move(target);
   }
 
   async function saveStageChange(id: string) {
@@ -205,7 +260,10 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     if (!stageChanged && !(stageDraft === 'MEETING' && meetingDateChanged)) return;
     const details: Record<string, unknown> = {};
     if (stageChanged) details.stage = stageDraft;
-    if (stageDraft === 'MEETING') details.meetingAt = meetingAtInput ? new Date(meetingAtInput).toISOString() : null;
+    if (stageDraft === 'MEETING') {
+      details.meetingAt = typedInstant(meetingAtInput);
+      if (meetingAtInput && !details.meetingAt) return setError('Informe uma data e hora válidas no horário de Brasília.');
+    }
     if (stageChanged) onStagePending?.(stageDraft);
     const saved = await updateLead(id, details);
     if (!saved && stageChanged) onStagePending?.(null);
@@ -213,30 +271,27 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
 
   async function scheduleFollowUp(lead: CrmLead) {
     const active = lead.followUps.find((followUp) => followUp.state === 'PENDING');
-    if (!active) {
-      await updateLead(lead.id, { stage: 'FOLLOW_UP' });
+    if (!active) return move('FOLLOW_UP');
+    const dueAt = typedInstant(followUpAt[lead.id] ?? '');
+    if (!dueAt) {
+      setError('Informe a data e hora do retorno.');
       return;
     }
-    const value = followUpAt[lead.id];
-    if (!value) {
-      setError('Informe a data e hora do follow-up.');
-      return;
-    }
-    await updateLead(lead.id, { followUpAction: 'RESCHEDULE', followUpId: active.id, followUpAt: new Date(value).toISOString() });
+    await updateLead(lead.id, { followUpAction: 'RESCHEDULE', followUpId: active.id, followUpAt: dueAt });
   }
 
   async function closeLead(id: string) {
     if (saleMode === 'MANUAL') {
-      const saleValue = saleValues[id] ?? '';
-      const mrr = mrrValues[id] ?? '';
+      const saleValue = toPlainMoney(saleValues[id] ?? '');
+      const mrr = toPlainMoney(mrrValues[id] ?? '');
       try { priceInCents(saleValue); priceInCents(mrr); } catch {
-        setError('Informe valores válidos para venda e MRR, com até duas casas decimais.');
+        setError('Informe valores válidos para venda e mensalidade, com até duas casas decimais.');
         return;
       }
       await updateLead(id, { stage: 'WON', saleValue: Number(saleValue), mrr: Number(mrr) });
       return;
     }
-    await updateLead(id, { stage: 'WON', serviceItems: selectedServiceIds.map((serviceId) => ({ id: serviceId, price: salePrices[serviceId] })) });
+    await updateLead(id, { stage: 'WON', serviceItems: selectedServiceIds.map((serviceId) => ({ id: serviceId, price: toPlainMoney(salePrices[serviceId] ?? '') })) });
   }
 
   async function saveFinancials(id: string) {
@@ -244,9 +299,9 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     const details: Record<string, number> = {};
     for (const [key, value] of [['saleValue', saleValues[id]], ['mrr', mrrValues[id]]] as const) {
       if (value === undefined || !value.trim()) continue;
-      const number = Number(value);
-      if (!Number.isFinite(number) || number < 0) {
-        setError('Valores monetários devem ser não negativos.');
+      const number = parseMoney(value);
+      if (number === null) {
+        setError('Informe valores válidos, como 1.500,50.');
         return;
       }
       details[key] = number;
@@ -256,16 +311,6 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
       return;
     }
     if (await updateLead(id, details)) setFinancialsSaved(true);
-  }
-
-  function discardLead() {
-    confirmationFocusTarget.current = 'DISCARD';
-    setError(null);
-    setConfirmingDiscard(true);
-  }
-
-  async function confirmDiscardLead(id: string) {
-    if (await updateLead(id, { stage: 'DISCARDED' })) setConfirmingDiscard(false);
   }
 
   async function restoreToResearch(id: string) {
@@ -287,221 +332,260 @@ export function LeadDetailModal({ lead: initialLead, services, followUpDelayDays
     return updateLead(id, { followUpAction, followUpId });
   }
 
-  const renderLead = (lead: CrmLead) => {
-    const pendingFollowUps = lead.followUps.filter((followUp) => followUp.state === 'PENDING');
-    const activeFollowUp = pendingFollowUps[0];
-    const showFollowUpCard = Boolean(activeFollowUp) || ['IN_CONVERSATION', 'QUALIFIED', 'PROPOSAL', 'MEETING'].includes(normalizeFunnelStage(lead.stage));
-    const selectedSummary = getSelectedServiceSummary(services, selectedServiceIds, salePrices);
+  const name = displayCompanyName(lead.name);
+  const stage = normalizeFunnelStage(lead.stage);
+  const saving = savingId === lead.id;
+  const stageChanged = stageDraft !== stage;
+  const meetingDateChanged = meetingAtInput !== formatMeetingDateTimeLocal(lead.meetingAt);
+  const nextAction = initialLead.nextAction;
+  const late = Boolean(nextAction && !nextAction.done && Date.parse(nextAction.at) < Date.now());
+  const nextOwner = nextAction?.ownerId ? members.find(({ id }) => id === nextAction.ownerId)?.name : null;
+  const lastDiscard = lead.activities.find((activity) => activity.type === 'DISCARDED');
+  const discard = lastDiscard
+    ? isDiscardReason(lastDiscard.discardReason) ? { reason: lastDiscard.discardReason, note: lastDiscard.discardNote ?? null } : null
+    : initialLead.discard;
+  const contacts = contactLinks(lead);
+
+  const meetingField = <label className={labelClass}>Data e hora da reunião (horário de Brasília)
+    <input aria-label="Data e hora da reunião" type="datetime-local" value={meetingAtInput} onChange={(event) => setMeetingAtInput(event.target.value)} className={inputClass} />
+  </label>;
+
+  function renderSummary() {
+    const activeFollowUp = lead.followUps.find((followUp) => followUp.state === 'PENDING');
+    const showFollowUp = Boolean(activeFollowUp) || ['IN_CONVERSATION', 'QUALIFIED', 'PROPOSAL', 'MEETING'].includes(stage);
+    const facts: [string, string][] = [
+      ['Nicho', getBusinessNicheLabel(lead.category)],
+      ...(lead.address ? [['Endereço', lead.address] as [string, string]] : []),
+      ...(lead.phone ? [['Telefone publicado', lead.phone] as [string, string]] : []),
+      ...(lead.phone || lead.whatsapp ? [['WhatsApp', toWhatsAppHref(lead.whatsapp) ? 'WhatsApp publicado; funcionamento não confirmado' : 'WhatsApp não confirmado'] as [string, string]] : [])
+    ];
+    return <div className="grid gap-section">
+      {stage === 'MEETING' && !stageChanged ? <section>
+        <h3 className={sectionTitle}>Reunião</h3>
+        <div className={sectionBody}>
+          {meetingField}
+          <Button variant="primary" disabled={saving || !meetingDateChanged} onClick={() => void saveStageChange(lead.id)}>{saving ? 'Salvando…' : 'Salvar data da reunião'}</Button>
+        </div>
+      </section> : null}
+      {showFollowUp ? <section>
+        <h3 className={sectionTitle}>Retorno</h3>
+        <div className={sectionBody}>
+          {activeFollowUp ? <>
+            <p className="text-body text-ink">Retorno atual: <time dateTime={activeFollowUp.dueDate}>{dateTimeLabel(activeFollowUp.dueDate)}</time></p>
+            <label className={labelClass}>Nova data para reagendamento
+              <input aria-label="Data do retorno" type="datetime-local" value={followUpAt[lead.id] ?? ''} onChange={(event) => setFollowUpAt({ ...followUpAt, [lead.id]: event.target.value })} className={inputClass} />
+            </label>
+            <Button disabled={saving} onClick={() => void scheduleFollowUp(lead)}>Reagendar retorno</Button>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button disabled={saving} onClick={() => void updateFollowUp(lead.id, activeFollowUp.id, 'COMPLETE')}>Concluir retorno</Button>
+              <Button variant="quiet" disabled={saving} onClick={() => void updateFollowUp(lead.id, activeFollowUp.id, 'CANCEL')}>Cancelar retorno</Button>
+            </div>
+          </> : <Button disabled={saving} onClick={() => void scheduleFollowUp(lead)}>Agendar retorno</Button>}
+          <p className="text-caption text-ink-3">Ao entrar em Follow-up, o retorno é agendado automaticamente em {followUpDelayDays} {followUpDelayDays === 1 ? 'dia' : 'dias'}.</p>
+        </div>
+      </section> : null}
+      <section>
+        <h3 className={sectionTitle}>Empresa</h3>
+        <dl className="rounded-card bg-surface-1 px-4">
+          {facts.map(([term, value]) => <div key={term} className="border-t border-line py-2.5 first:border-t-0">
+            <dt className="text-caption text-ink-3">{term}</dt>
+            <dd className="text-body text-ink [overflow-wrap:anywhere]">{value}</dd>
+          </div>)}
+        </dl>
+      </section>
+      {lead.stage !== 'DISCARDED' ? <button type="button" disabled={saving} onClick={() => void move('DISCARDED')} className="min-h-tap justify-self-center rounded-control px-4 text-body font-semibold text-danger hover:bg-danger/10 disabled:opacity-45">Descartar empresa</button> : null}
+    </div>;
+  }
+
+  function renderSale() {
+    const plainPrices = Object.fromEntries(Object.entries(salePrices).map(([id, price]) => [id, toPlainMoney(price)]));
+    const summary = getSelectedServiceSummary(services, selectedServiceIds, plainPrices);
     const invalidSalePrice = selectedServiceIds.some((id) => {
-      try { priceInCents(salePrices[id]); return false; } catch { return true; }
+      try { priceInCents(plainPrices[id]); return false; } catch { return true; }
     });
     const invalidManualValues = saleMode === 'MANUAL' && [saleValues[lead.id], mrrValues[lead.id]].some((value) => {
-      try { priceInCents(value ?? ''); return false; } catch { return true; }
+      try { priceInCents(toPlainMoney(value ?? '')); return false; } catch { return true; }
     });
-    const stageChanged = stageDraft !== normalizeFunnelStage(lead.stage);
-    const meetingDateChanged = meetingAtInput !== formatMeetingDateTimeLocal(lead.meetingAt);
-    return (
-      <div className="grid items-start gap-5">
-        <nav className="flex flex-wrap gap-x-6 gap-y-1 border-b border-white/[0.11]" aria-label="Seções do lead">
-          {([['CONTACT', 'Contato'], ['HISTORY', 'Histórico'], ['SALE', 'Venda'], ['PROPOSAL', 'Proposta'], ['CADENCE', 'Cadência']] as const).map(([tab, label]) => <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)} className={`relative min-h-11 whitespace-nowrap text-sm font-semibold ${activeTab === tab ? 'text-[var(--atelier-green)]' : 'text-white/50 hover:text-white/80'}`}>{label}{activeTab === tab ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--atelier-green)]" /> : null}</button>)}
-        </nav>
-        {activeTab === 'CONTACT' ? <section className="grid gap-5 pb-1">
-          <div className="grid gap-5 sm:grid-cols-[74px_minmax(0,1fr)] sm:items-center"><div className="grid h-[74px] w-[74px] place-items-center rounded-full border border-white/15 bg-white/[0.035]" aria-hidden="true"><StorefrontIcon size={35} weight="regular" className="text-white/70" /></div><div className="min-w-0"><h3 className="text-base font-semibold text-white/90">Detalhes da empresa</h3><p className="mt-1 text-xs font-medium text-white/40">Nicho</p><p className="text-sm text-white/65">{getBusinessNicheLabel(lead.category)}</p>{lead.address ? <p className="mt-2 break-words text-sm text-white/65">{lead.address}</p> : null}</div></div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{contactLinks(lead).map(({ label, href }) => <a key={label} href={href} target={label === 'Ligar' ? undefined : '_blank'} rel="noreferrer" className="group flex min-h-14 items-center gap-3 rounded-lg border border-white/[0.10] bg-white/[0.025] px-3 text-sm font-semibold text-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,.04)] hover:border-[var(--atelier-green)]/45 hover:bg-white/[0.05]"><ContactActionIcon label={label} /><span className="min-w-0 flex-1">{label}</span><ArrowSquareOutIcon aria-hidden="true" size={17} weight="regular" className="text-white/35 transition-transform duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] group-hover:-translate-y-px group-hover:text-white/75" /></a>)}</div>
-          <div className="grid gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h3 className="text-sm font-semibold text-white/85">Ação compartilhada</h3><p className="mt-1 text-xs text-white/45">Crie uma tarefa para alguém da equipe acompanhar esta empresa.</p></div>
-              <button data-testid="lead-create-crm-task" data-lead-id={lead.id} type="button" disabled={savingId === lead.id} onClick={() => { setError(null); setTaskFormOpen((open) => !open); }} className="min-h-10 rounded-lg border border-[var(--atelier-green)]/45 px-3 text-xs font-semibold text-[var(--atelier-green)] hover:bg-[var(--atelier-green)]/[0.08] disabled:opacity-50">{taskFormOpen ? 'Fechar formulário' : 'Criar ação'}</button>
+    if (lead.stage === 'WON') return <div className={sectionBody}>
+      <p className="text-body text-ink-2">Negócio ganho. Venda: {currency.format(Number(lead.saleValue ?? 0))}. MRR: {currency.format(Number(lead.mrr ?? 0))}. Você pode corrigir os valores manualmente.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <label className={labelClass}>Valor da venda
+          <input aria-label="Valor da venda" inputMode="decimal" type="text" value={saleValues[lead.id] ?? lead.saleValue ?? ''} onChange={(event) => { setFinancialsSaved(false); setSaleValues({ ...saleValues, [lead.id]: event.target.value }); }} className={inputClass} />
+        </label>
+        <label className={labelClass}>Mensalidade (MRR)
+          <input aria-label="Mensalidade (MRR)" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? lead.mrr ?? ''} onChange={(event) => { setFinancialsSaved(false); setMrrValues({ ...mrrValues, [lead.id]: event.target.value }); }} className={inputClass} />
+        </label>
+      </div>
+      <Button variant="primary" disabled={saving} onClick={() => void saveFinancials(lead.id)}>{saving ? 'Salvando valores…' : 'Salvar valores da venda'}</Button>
+      {financialsSaved ? <p role="status" className="text-body text-brand-ink">Valores da venda salvos.</p> : null}
+    </div>;
+
+    return <div className="grid gap-3">
+      <div className="grid grid-cols-2 gap-1 rounded-control bg-surface-2 p-0.5" role="group" aria-label="Forma de registrar venda">
+        {([['SERVICES', 'Selecionar serviço'], ['MANUAL', 'Informar valores manualmente']] as const).map(([mode, label]) => <button key={mode} type="button" aria-pressed={saleMode === mode} onClick={() => setSaleMode(mode)} className={`min-h-tap rounded-[calc(var(--radius-control)-2px)] px-2 text-caption font-semibold ${saleMode === mode ? 'bg-surface-3 text-ink shadow-raised' : 'text-ink-3'}`}>{label}</button>)}
+      </div>
+      {saleMode === 'SERVICES' ? <>
+        <fieldset disabled={saving} className="min-w-0">
+          <legend className={sectionTitle}>Serviços vendidos</legend>
+          {services.length ? <ul className="rounded-card bg-surface-1 px-4">{services.map((service) => {
+            const selected = selectedServiceIds.includes(service.id);
+            return <li key={service.id} className="grid min-w-0 gap-2 border-t border-line py-2.5 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-center">
+              <label className="flex min-h-tap min-w-0 items-center gap-3">
+                <input type="checkbox" checked={selected} onChange={(event) => {
+                  if (event.target.checked) {
+                    setSelectedServiceIds((previous) => [...previous, service.id]);
+                    setSalePrices((previous) => ({ ...previous, [service.id]: previous[service.id] ?? service.price }));
+                  } else setSelectedServiceIds((previous) => previous.filter((id) => id !== service.id));
+                }} className="size-5 shrink-0 accent-brand" />
+                <span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">{service.name}<span className="block text-caption text-ink-3">Preço padrão: {currency.format(Number(service.price))} · {service.billingType === 'MONTHLY' ? 'Mensal' : 'Cobrança única'}</span></span>
+              </label>
+              {selected ? <label className={labelClass}>Preço nesta venda
+                <input aria-label={`Preço nesta venda: ${service.name}`} inputMode="decimal" type="text" value={salePrices[service.id] ?? service.price} onChange={(event) => setSalePrices((previous) => ({ ...previous, [service.id]: event.target.value }))} className={inputClass} />
+              </label> : null}
+            </li>;
+          })}</ul> : <p className={`${sectionBody} text-body text-ink-3`}>Nenhum serviço ativo. Cadastre serviços nas Configurações comerciais ou feche sem valores.</p>}
+        </fieldset>
+        <div aria-live="polite" aria-label="Resumo da venda" className="rounded-card bg-surface-1 px-4 py-3">
+          <p className="text-caption text-ink-3">Total da venda</p>
+          <p className="text-title font-semibold tabular-nums text-ink">{currency.format(summary.saleValue)}</p>
+          <p className="text-body text-ink-2">Mensalidade (MRR): {currency.format(summary.mrr)}</p>
+        </div>
+        {!selectedServiceIds.length ? <p className="px-4 text-caption text-warning">Os valores desta venda ficarão em zero.</p> : null}
+        {invalidSalePrice ? <p role="alert" className="px-4 text-body text-danger">Use preços com até duas casas decimais.</p> : null}
+      </> : <div className={sectionBody}>
+        <p className="text-body text-ink-3">Informe os valores acordados. Esses números serão registrados diretamente na venda.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={labelClass}>Valor da venda
+            <input aria-label="Valor manual da venda" inputMode="decimal" type="text" value={saleValues[lead.id] ?? ''} onChange={(event) => setSaleValues({ ...saleValues, [lead.id]: event.target.value })} className={inputClass} />
+          </label>
+          <label className={labelClass}>Mensalidade (MRR)
+            <input aria-label="Mensalidade (MRR) manual" inputMode="decimal" type="text" value={mrrValues[lead.id] ?? ''} onChange={(event) => setMrrValues({ ...mrrValues, [lead.id]: event.target.value })} className={inputClass} />
+          </label>
+        </div>
+        {invalidManualValues ? <p role="alert" className="text-body text-danger">Informe valores válidos, com até duas casas decimais.</p> : null}
+      </div>}
+      <Button variant="primary" disabled={saving || (saleMode === 'SERVICES' ? invalidSalePrice : invalidManualValues)} onClick={() => void closeLead(lead.id)}>{saving ? 'Fechando…' : 'Fechar negócio'}</Button>
+    </div>;
+  }
+
+  function renderHistory() {
+    if (!lead.activities.length) return <p className="px-4 py-12 text-center text-body text-ink-3">Sem atividade registrada.</p>;
+    return <ol className="rounded-card bg-surface-1 px-4" aria-label="Histórico de atividades">
+      {lead.activities.map((activity) => <li key={activity.id} className="border-t border-line py-3 first:border-t-0">
+        <p className="flex flex-wrap gap-x-2 text-caption text-ink-3"><strong className="font-semibold text-ink">{historyLabels[activity.type] ?? activity.type}</strong>{activity.channel ? <span>{historyChannels[activity.channel] ?? activity.channel}</span> : null}<time dateTime={activity.createdAt}>{dateTimeLabel(activity.createdAt)}</time></p>
+        <p className="mt-1 text-body text-ink-2 [overflow-wrap:anywhere]">{formatReportNote(activity.note)}</p>
+        {isDiscardReason(activity.discardReason) ? <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">Motivo: {discardReasonText({ reason: activity.discardReason, note: activity.discardNote ?? null })}</p> : null}
+        <p className="mt-0.5 text-caption text-ink-4 [overflow-wrap:anywhere]">{activity.actorName ?? 'Membro da equipe'}</p>
+      </li>)}
+    </ol>;
+  }
+
+  return <dialog ref={dialogRef} aria-modal="true" aria-labelledby="lead-detail-title" data-testid="lead-modal-backdrop" onCancel={(event) => { event.preventDefault(); if (confirmingReturn) { if (!saving) setConfirmingReturn(false); } else onClose(); }} onClick={(event) => { if (event.target === event.currentTarget && !confirmingReturn) onClose(); }} className="fixed inset-0 m-0 h-dvh max-h-dvh w-full max-w-none items-center justify-center overflow-hidden bg-transparent text-ink backdrop:bg-scrim open:flex">
+    <div data-testid="lead-modal-surface" className="relative flex h-full w-full flex-col overflow-hidden bg-canvas transition-[translate,opacity] duration-200 starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none md:h-[min(50rem,calc(100dvh-3rem))] md:w-[40rem] md:rounded-sheet md:border md:border-line md:shadow-float">
+      <div inert={confirmingReturn} className="flex min-h-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-start gap-1 pl-4 pr-2 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:pl-6 md:pr-4 md:pt-4">
+          <h2 id="lead-detail-title" className="min-w-0 flex-1 pt-1.5 text-title font-semibold text-ink [overflow-wrap:anywhere]">{name}</h2>
+          {canDelete ? <div ref={menuRef}>
+            <Menu label="Mais opções" items={[{ label: 'Devolver para pesquisa', heading: 'Apaga o histórico', danger: true, onSelect: () => { setError(null); setConfirmingReturn(true); } }]} />
+          </div> : null}
+          <button ref={closeRef} type="button" aria-label="Fechar detalhes" onClick={onClose} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"><XIcon size={20} weight="bold" aria-hidden="true" /></button>
+        </header>
+        <div data-testid="lead-modal-scroll" className="thin-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-6" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            {error && !confirmingReturn ? <p role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-body text-danger">{error}</p> : null}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <label className="flex min-w-0 items-center gap-2 text-caption font-medium text-ink-3">Etapa
+                <select aria-label="Mover para etapa" value={stageDraft === 'WON' ? '' : stageDraft} disabled={saving} onChange={(event) => chooseStage(event.target.value as Stage)} className="min-h-tap min-w-0 rounded-full bg-brand-soft pl-4 pr-2 text-base font-semibold text-brand-ink md:text-body">
+                  {lead.stage === 'WON' ? <option value="" disabled>Ganho — escolha uma etapa para reabrir</option> : null}
+                  {stageChoices.map((choice) => <option key={choice.stage} value={choice.stage}>{choice.label}</option>)}
+                  <option value="DISCARDED">{lead.stage === 'DISCARDED' ? stageLabels.DISCARDED : 'Descartar (lixeira)'}</option>
+                </select>
+              </label>
+              {stage === 'FOLLOW_UP' && headerFollowUpOrigin ? <p className="text-caption text-ink-3">Veio de {stageLabels[normalizeFunnelStage(headerFollowUpOrigin)]}</p> : null}
+              {stage === 'DISCARDED' && discard ? <p className="text-caption text-ink-3 [overflow-wrap:anywhere]">Motivo: {discardReasonText(discard)}</p> : null}
+              {lead.stage !== 'WON' && lead.stage !== 'DISCARDED' ? <button type="button" onClick={makeProposal} className={buttonClass('secondary', 'flex-1 basis-40 sm:ml-auto sm:flex-none')}><FileTextIcon size={18} aria-hidden="true" />Fazer proposta</button> : null}
+            </div>
+            {stageChanged && stageDraft !== 'WON' && !saving && (stageDraft === 'MEETING' || stage === 'WON') ? <div className={sectionBody}>
+              {stage === 'WON' ? <p className="text-body text-ink-2">Reabrir o negócio reverte a venda registrada.</p> : null}
+              {stageDraft === 'MEETING' ? meetingField : null}
+              <div className="grid grid-cols-2 gap-2">
+                <Button onClick={() => setStageDraft(stage)}>Cancelar</Button>
+                <Button variant="primary" onClick={() => void saveStageChange(lead.id)}>{stage === 'WON' ? 'Reabrir negócio' : 'Mover para Reunião'}</Button>
+              </div>
+            </div> : null}
+            {contacts.length ? <nav aria-label="Contato" className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
+              {contacts.map(({ kind, label, title, href, Icon }, index) => <a key={kind} href={href} aria-label={title} target={kind === 'phone' ? undefined : '_blank'} rel="noreferrer" {...(kind === 'phone' || kind === 'whatsapp' ? contactProps(name, { leadId: lead.id }) : {})} className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-control text-caption font-semibold ${index === 0 ? 'bg-brand text-on-brand hover:bg-brand-hover' : 'bg-surface-1 text-brand-ink hover:bg-surface-2'}`}>
+                <Icon size={22} aria-hidden="true" />{label}
+              </a>)}
+            </nav> : <p className="text-caption text-ink-3">Sem contato publicado.</p>}
+            {toWhatsAppHref(lead.whatsapp) ?? phoneToWhatsAppHref(lead.phone) ? <MessageComposer key={lead.id} leadId={lead.id} companyName={name} whatsapp={lead.whatsapp} phone={lead.phone} closed={lead.stage === 'WON' || lead.stage === 'DISCARDED'} /> : null}
+            <div className="flex items-center gap-3 rounded-card bg-surface-1 py-2.5 pl-4 pr-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-caption text-ink-3">Próxima ação</p>
+                {nextAction
+                  ? <p className={`text-body font-semibold [overflow-wrap:anywhere] ${late ? 'text-danger' : 'text-ink'}`}>{nextAction.label}<span suppressHydrationWarning className="block text-caption font-normal">{nextActionLabel(new Date(nextAction.at))}{late ? ' · atrasada' : ''}{nextOwner ? ` · ${nextOwner}` : ''}</span></p>
+                  : <p className="text-body text-ink-4">Sem próxima ação</p>}
+              </div>
+              <button data-testid="lead-create-crm-task" data-lead-id={lead.id} type="button" aria-expanded={taskFormOpen} disabled={saving} onClick={() => { setError(null); setTaskFormOpen((open) => !open); }} className={buttonClass('secondary', 'shrink-0')}>{taskFormOpen ? 'Fechar' : 'Criar ação'}</button>
             </div>
             {taskFormOpen ? <CrmTaskForm
               leads={[{ id: lead.id, name: lead.name }]}
               members={members}
               currentMemberId={currentMemberId}
               initialLeadId={lead.id}
+              titled={false}
               onCancel={() => setTaskFormOpen(false)}
               onSaved={() => void refreshAfterTaskSave()}
             /> : null}
           </div>
-          {lead.phone ? <p className="break-words text-sm text-white/65">Telefone publicado: {lead.phone}</p> : null}
-          {lead.phone || lead.whatsapp ? <p className="text-xs text-white/50">{toWhatsAppHref(lead.whatsapp) ? 'WhatsApp publicado; funcionamento não confirmado' : 'WhatsApp não confirmado'}</p> : null}
-          <div className="grid gap-3 border-t border-white/[0.09] pt-5">
-            <h3 className="text-sm font-semibold text-white/80">Etapa e retorno</h3>
-            <div className={`grid min-w-0 gap-4 ${showFollowUpCard ? 'md:grid-cols-2' : 'grid-cols-1'}`}>
-              <div className="grid min-w-0 content-start gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                <label className="grid min-w-0 gap-2 text-xs font-medium text-white/55">Mover para etapa
-                  <select value={stageDraft === 'WON' ? '' : stageDraft} disabled={savingId === lead.id} onChange={(event) => setStageDraft(event.target.value as Stage)} className="min-h-12 w-full min-w-0 rounded-lg border border-white/[0.14] bg-[#11171c] px-3 text-sm text-white">
-                    {lead.stage === 'WON' ? <option value="" disabled>Ganho — escolha uma etapa para reabrir</option> : null}
-                    {[...columns, { stage: 'NO_RESPONSE' as Stage, title: 'Sem resposta' }, ...(lead.stage === 'DISCARDED' ? [{ stage: 'DISCARDED' as Stage, title: 'Descartado' }] : [])].map(({ stage, title }) => <option key={stage} value={stage}>{title}</option>)}
-                  </select>
-                </label>
-                {stageDraft === 'MEETING' ? <label className="grid min-w-0 gap-2 text-xs font-medium text-white/55">Data e hora da reunião
-                  <input aria-label="Data e hora da reunião" type="datetime-local" value={meetingAtInput} onChange={(event) => setMeetingAtInput(event.target.value)} className="min-h-12 w-full min-w-0 rounded-lg border border-white/[0.14] bg-[#11171c] px-3 text-sm text-white" />
-                </label> : null}
-                <button type="button" aria-live="polite" disabled={savingId === lead.id || stageDraft === 'WON' || (!stageChanged && !(stageDraft === 'MEETING' && meetingDateChanged))} onClick={() => saveStageChange(lead.id)} className="min-h-11 rounded-lg bg-[var(--atelier-green)] px-3 text-sm font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40">{savingId === lead.id && stageChanged ? 'Salvando etapa…' : stageDraft === 'MEETING' && !stageChanged && meetingDateChanged ? 'Salvar data da reunião' : 'Salvar alterações'}</button>
-              </div>
-              {showFollowUpCard ? <div className="grid min-w-0 content-start gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                <p className="text-xs leading-5 text-white/55">Ao entrar em Follow-up, o retorno é agendado automaticamente em {followUpDelayDays} {followUpDelayDays === 1 ? 'dia' : 'dias'}.</p>
-                {activeFollowUp ? <p className="text-sm text-white/80">Retorno atual: <time dateTime={activeFollowUp.dueDate}>{dateTimeLabel(activeFollowUp.dueDate)}</time></p> : null}
-                {activeFollowUp ? <label className="grid min-w-0 gap-2 text-xs font-medium text-white/55">Nova data para reagendamento
-                  <input aria-label="Data do follow-up" type="datetime-local" value={followUpAt[lead.id] ?? ''} onChange={(event) => setFollowUpAt({ ...followUpAt, [lead.id]: event.target.value })} className="min-h-12 w-full min-w-0 rounded-lg border border-white/[0.14] bg-[#11171c] px-3 text-sm text-white" />
-                </label> : null}
-                <button type="button" disabled={savingId === lead.id || (!activeFollowUp && lead.stage === 'FOLLOW_UP')} onClick={() => scheduleFollowUp(lead)} className="min-h-11 w-full rounded-lg border border-[var(--atelier-green)] px-3 text-sm font-semibold text-[var(--atelier-green)] disabled:opacity-60">{activeFollowUp ? 'Reagendar follow-up' : 'Agendar follow-up'}</button>
-                {activeFollowUp ? <div className="grid gap-2 sm:grid-cols-2">
-                  <button type="button" disabled={savingId === lead.id} onClick={() => updateFollowUp(lead.id, activeFollowUp.id, 'COMPLETE')} className="min-h-11 rounded-lg border border-white/20 px-3 text-sm disabled:opacity-60">Concluir follow-up</button>
-                  <button type="button" disabled={savingId === lead.id} onClick={() => updateFollowUp(lead.id, activeFollowUp.id, 'CANCEL')} className="min-h-11 rounded-lg border border-white/20 px-3 text-sm disabled:opacity-60">Cancelar follow-up</button>
-                </div> : null}
-              </div> : null}
+          <nav aria-label="Seções da ficha" className="sticky top-0 z-10 -mx-4 mb-4 mt-3 bg-canvas px-4 py-2 md:-mx-6 md:px-6">
+            <div className="flex rounded-control bg-surface-2 p-0.5">
+              {tabs.map(([tab, label]) => <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)} className={`min-h-tap flex-auto whitespace-nowrap rounded-[calc(var(--radius-control)-2px)] px-1 text-caption font-semibold sm:text-body ${activeTab === tab ? 'bg-surface-3 text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>{label}</button>)}
             </div>
-          </div>
-        <div className="grid gap-3 border-t border-white/10 pt-5 sm:grid-cols-2">
-          <button ref={returnButtonRef} type="button" disabled={savingId === lead.id} onClick={() => { confirmationFocusTarget.current = 'RETURN'; setError(null); setConfirmingReturn(true); }} className="min-h-11 rounded-lg border border-red-300/45 px-3 text-sm text-red-200 disabled:opacity-60">Devolver para pesquisa</button>
-          {lead.stage !== 'DISCARDED' ? <button ref={discardButtonRef} type="button" disabled={savingId === lead.id} onClick={discardLead} className="min-h-11 rounded-lg border border-red-300/45 px-3 text-sm text-red-200 disabled:opacity-60">Descartar empresa</button> : null}
+          </nav>
+          {loadingDetails ? <p role="status" className="grid min-h-48 place-items-center text-body text-ink-3">Carregando detalhes da empresa…</p>
+            : detailLoadError ? <div className="grid min-h-48 content-center justify-items-center gap-3"><p role="alert" className="text-body text-danger">{detailLoadError}</p><Button onClick={() => setReloadAttempt((attempt) => attempt + 1)}>Tentar novamente</Button></div>
+              : activeTab === 'SUMMARY' ? renderSummary()
+                : activeTab === 'SALE' ? renderSale()
+                  : activeTab === 'HISTORY' ? renderHistory()
+                    : activeTab === 'PROPOSAL' ? <LeadProposalsPanel leadId={lead.id} services={services} contact={{ name, whatsapp: toWhatsAppHref(lead.whatsapp) ?? phoneToWhatsAppHref(lead.phone) }} closed={lead.stage === 'WON' || lead.stage === 'DISCARDED'} startRequested={proposalRequested} onStarted={() => setProposalRequested(false)} />
+                      : <LeadCadencePanel leadId={lead.id} />}
         </div>
-        </section> : null}
-        {activeTab === 'SALE' ? <section className="grid gap-4 pb-1">
-        <div className="grid gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-5">
-          {lead.stage === 'WON' ? <>
-          <p className="text-sm text-white/60">Negócio ganho. Venda: {currency.format(Number(lead.saleValue ?? 0))}. MRR: {currency.format(Number(lead.mrr ?? 0))}. Você pode corrigir os valores manualmente.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="grid min-w-0 gap-1 text-xs text-white/55">Valor da venda
-              <input aria-label="Valor da venda" inputMode="decimal" type="number" min="0" step="0.01" value={saleValues[lead.id] ?? lead.saleValue ?? ''} onChange={(event) => { setFinancialsSaved(false); setSaleValues({ ...saleValues, [lead.id]: event.target.value }); }} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
-            </label>
-            <label className="grid min-w-0 gap-1 text-xs text-white/55">MRR
-              <input aria-label="MRR" inputMode="decimal" type="number" min="0" step="0.01" value={mrrValues[lead.id] ?? lead.mrr ?? ''} onChange={(event) => { setFinancialsSaved(false); setMrrValues({ ...mrrValues, [lead.id]: event.target.value }); }} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
-            </label>
-          </div>
-          <button type="button" disabled={savingId === lead.id} onClick={() => saveFinancials(lead.id)} className="min-h-11 rounded-md bg-[var(--atelier-green)] px-3 text-sm font-semibold text-black disabled:opacity-60">{savingId === lead.id ? 'Salvando valores…' : 'Salvar valores da venda'}</button>
-          {financialsSaved ? <p role="status" className="text-sm text-[var(--atelier-green)]">Valores da venda salvos.</p> : null}
-          </> : <>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Forma de registrar venda">
-              <button type="button" aria-pressed={saleMode === 'SERVICES'} onClick={() => setSaleMode('SERVICES')} className={`min-h-10 rounded-lg border px-3 text-sm font-medium ${saleMode === 'SERVICES' ? 'border-[var(--atelier-green)] text-[var(--atelier-green)]' : 'border-white/15 text-white/60'}`}>Selecionar serviço</button>
-              <button type="button" aria-pressed={saleMode === 'MANUAL'} onClick={() => setSaleMode('MANUAL')} className={`min-h-10 rounded-lg border px-3 text-sm font-medium ${saleMode === 'MANUAL' ? 'border-[var(--atelier-green)] text-[var(--atelier-green)]' : 'border-white/15 text-white/60'}`}>Informar valores manualmente</button>
-            </div>
-            {saleMode === 'SERVICES' ? <>
-            <fieldset disabled={savingId === lead.id} className="grid min-w-0 gap-3">
-              <legend className="mb-3 text-sm font-semibold">Serviços vendidos</legend>
-              {services.length ? services.map((service) => {
-                const selected = selectedServiceIds.includes(service.id);
-                return <div key={service.id} className="grid min-w-0 gap-3 rounded-lg border border-white/15 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_180px] sm:items-center">
-                  <label className="flex min-w-0 items-start gap-3">
-                    <input type="checkbox" checked={selected} onChange={(event) => {
-                      if (event.target.checked) {
-                        setSelectedServiceIds((previous) => [...previous, service.id]);
-                        setSalePrices((previous) => ({ ...previous, [service.id]: previous[service.id] ?? service.price }));
-                      } else setSelectedServiceIds((previous) => previous.filter((id) => id !== service.id));
-                    }} className="mt-1 size-4 shrink-0 accent-[var(--atelier-green)]" />
-                    <span className="min-w-0 break-words">{service.name}<span className="mt-1 block text-xs text-white/55">Preço padrão: {currency.format(Number(service.price))} · {service.billingType === 'MONTHLY' ? 'Mensal' : 'Cobrança única'}</span></span>
-                  </label>
-                  {selected ? <label className="grid gap-1 text-xs text-white/55">Preço nesta venda
-                    <input aria-label={`Preço nesta venda: ${service.name}`} inputMode="decimal" type="number" min="0" step="0.01" value={salePrices[service.id] ?? service.price} onChange={(event) => setSalePrices((previous) => ({ ...previous, [service.id]: event.target.value }))} className="min-h-10 min-w-0 rounded-md border border-white/20 bg-black/40 px-2 text-sm text-white" />
-                  </label> : null}
-                </div>;
-              }) : <p className="text-sm text-white/60">Nenhum serviço ativo. Cadastre serviços nas Configurações comerciais ou feche sem valores.</p>}
-            </fieldset>
-            <div aria-live="polite" aria-label="Resumo da venda" className="grid gap-1 rounded-lg bg-white/5 p-3 text-sm"><p>Total da venda</p><p className="text-lg font-semibold">{currency.format(selectedSummary.saleValue)}</p><p>MRR: {currency.format(selectedSummary.mrr)}</p></div>
-            {!selectedServiceIds.length ? <p className="text-sm text-amber-200">Os valores desta venda ficarão em zero.</p> : null}
-            </> : <>
-              <p className="text-sm text-white/60">Informe os valores acordados. Esses números serão registrados diretamente na venda.</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid min-w-0 gap-1 text-xs text-white/55">Valor da venda
-                  <input aria-label="Valor manual da venda" inputMode="decimal" type="number" min="0" step="0.01" value={saleValues[lead.id] ?? ''} onChange={(event) => setSaleValues({ ...saleValues, [lead.id]: event.target.value })} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
-                </label>
-                <label className="grid min-w-0 gap-1 text-xs text-white/55">MRR
-                  <input aria-label="MRR manual" inputMode="decimal" type="number" min="0" step="0.01" value={mrrValues[lead.id] ?? ''} onChange={(event) => setMrrValues({ ...mrrValues, [lead.id]: event.target.value })} className="min-h-11 min-w-0 rounded-md border border-white/20 bg-black px-2 text-sm text-white" />
-                </label>
-              </div>
-              {invalidManualValues ? <p role="alert" className="text-sm text-red-200">Informe valores válidos, com até duas casas decimais.</p> : null}
-            </>}
-            {saleMode === 'SERVICES' && invalidSalePrice ? <p role="alert" className="text-sm text-red-200">Use preços com até duas casas decimais.</p> : null}
-            <button type="button" disabled={savingId === lead.id || (saleMode === 'SERVICES' ? invalidSalePrice : invalidManualValues)} onClick={() => closeLead(lead.id)} className="min-h-11 rounded-md bg-[var(--atelier-green)] px-3 text-sm font-semibold text-black disabled:opacity-60">{savingId === lead.id ? 'Fechando…' : 'Fechar negócio'}</button>
-          </>}
-        </div>
-        </section> : null}
-        {activeTab === 'PROPOSAL' ? <LeadProposalsPanel leadId={lead.id} services={services} /> : null}
-        {activeTab === 'CADENCE' ? <LeadCadencePanel leadId={lead.id} /> : null}
-        {activeTab === 'HISTORY' ? <section className="grid gap-4">{lead.activities.length ? (
-          <ol className="grid max-h-60 gap-3 overflow-y-auto rounded-xl border border-white/[0.09] bg-black/10 p-4 text-sm text-white/70" aria-label="Histórico de atividades">
-            {lead.activities.map((activity) => <li key={activity.id} className="rounded-md border border-white/10 p-2">
-              <div className="flex flex-wrap gap-x-2 text-xs text-white/55"><strong className="text-white/80">{activityLabels[activity.type] ?? activity.type}</strong>{activity.channel ? <span>{channelLabels[activity.channel] ?? activity.channel}</span> : null}<time dateTime={activity.createdAt}>{dateTimeLabel(activity.createdAt)}</time></div>
-              <p className="mt-1 break-words text-xs text-white/55">{activity.actorName ?? 'Membro da equipe'}</p>
-              <p className="mt-1 break-words">{formatReportNote(activity.note)}</p>
-            </li>)}
-          </ol>
-        ) : <p className="rounded-xl border border-dashed border-white/[0.12] px-4 py-12 text-center text-sm text-white/45">Sem atividade registrada.</p>}</section> : null}
+        <div data-toast-slot className="shrink-0 px-3" />
       </div>
-    );
-  };
-
-  return <dialog ref={dialogRef} aria-modal="true" aria-labelledby="lead-detail-title" data-testid="lead-modal-backdrop" onCancel={(event) => { event.preventDefault(); if (confirmingReturn || confirmingDiscard) { if (savingId !== lead.id) { setConfirmingReturn(false); setConfirmingDiscard(false); } } else onClose(); }} onClick={(event) => { if (event.target === event.currentTarget && !confirmingReturn && !confirmingDiscard) onClose(); }} className="mobile-safe-area fixed inset-0 m-0 h-dvh max-h-dvh w-full max-w-none items-center justify-center overflow-hidden bg-transparent text-white backdrop:bg-[#030506]/80 open:flex">
-    <MotionPanel className="relative h-full max-h-full w-full max-w-3xl sm:h-auto sm:max-h-[calc(100dvh-4rem)]">
-    <div data-testid="lead-modal-surface" className="atelier-scrollbar starting:translate-y-2 starting:opacity-0 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] relative flex h-full max-h-full w-full max-w-3xl flex-col overflow-y-auto overscroll-y-contain touch-pan-y rounded-2xl border border-[var(--atelier-floating-border)] bg-[#10161b] shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:h-auto sm:max-h-[calc(100dvh-4rem)]" style={{ WebkitOverflowScrolling: 'touch' }}>
-      <div inert={confirmingReturn || confirmingDiscard} className="flex min-h-full flex-col">
-        <header className="bg-[var(--atelier-floating-solid-surface)] sticky top-0 z-10 flex shrink-0 items-start justify-between gap-5 border-b border-white/[0.09] px-6 py-6 sm:px-8">
-        <div className="min-w-0"><p className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50"><span className="h-2 w-2 rounded-full bg-[var(--atelier-green)]" />{stageLabels[normalizeFunnelStage(lead.stage)]}</p><h2 id="lead-detail-title" className="break-words text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">{displayCompanyName(lead.name)}</h2>{lead.stage === 'FOLLOW_UP' && headerFollowUpOrigin ? <p className="mt-2 text-xs font-medium text-[var(--atelier-green)]/80">Veio de {stageLabels[normalizeFunnelStage(headerFollowUpOrigin)]}</p> : <p className="mt-2 text-xs text-white/40">Detalhes, contatos e próxima ação</p>}</div>
-        <button ref={closeRef} type="button" aria-label="Fechar detalhes" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/[0.14] text-lg text-white/60 hover:bg-white/[0.06] hover:text-white"><span aria-hidden="true">×</span></button>
-      </header>
-      {error && !confirmingReturn && !confirmingDiscard ? <p role="alert" className="border-b border-red-300/15 bg-red-300/5 px-6 py-3 text-sm text-red-200">{error}</p> : null}
-      <div className="atelier-scrollbar min-h-0 flex-1 p-4 sm:p-8">
-        {loadingDetails ? <p role="status" className="grid min-h-48 place-items-center text-sm text-white/55">Carregando detalhes da empresa…</p>
-          : detailLoadError ? <div className="grid min-h-48 content-center justify-items-center gap-3"><p role="alert" className="text-sm text-red-200">{detailLoadError}</p><button type="button" onClick={() => setReloadAttempt((attempt) => attempt + 1)} className="min-h-10 rounded-lg border border-white/20 px-4 text-sm">Tentar novamente</button></div>
-            : renderLead(lead)}
-      </div>
-      </div>
-      {confirmingReturn ? <div className="absolute inset-0 z-10 grid place-items-center bg-[#070b0e]/85 p-4">
-        <section role="alertdialog" aria-modal="true" aria-labelledby="return-confirm-title" aria-describedby="return-confirm-description" className="starting:translate-y-2 starting:opacity-0 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] w-full max-w-md rounded-2xl border border-[var(--atelier-floating-border)] bg-[#151c20] p-6 shadow-[0_24px_70px_rgba(0,0,0,.42)] sm:p-7">
-          <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl border border-red-300/25 bg-red-300/[0.07] text-red-200"><TrashIcon size={22} weight="regular" aria-hidden="true" /></div>
-          <h3 id="return-confirm-title" className="text-lg font-semibold tracking-[-0.025em]">Devolver empresa para pesquisa?</h3>
-          <p id="return-confirm-description" className="mt-2 text-sm leading-relaxed text-white/60">O registro de {displayCompanyName(lead.name)} e todo o histórico desta abordagem serão apagados. A empresa poderá aparecer novamente na pesquisa.</p>
-          {error ? <p role="alert" className="mt-4 rounded-lg border border-red-300/30 bg-red-300/[0.07] px-3 py-2 text-sm text-red-200">{error}</p> : null}
-          <div className="mt-6 grid gap-2 sm:grid-cols-2">
-            <button ref={confirmCancelRef} type="button" disabled={savingId === lead.id} onClick={() => { setConfirmingReturn(false); setError(null); }} className="min-h-11 rounded-lg border border-white/[0.17] px-4 text-sm font-semibold text-white/75 hover:bg-white/[0.06] active:scale-[0.98] disabled:opacity-50">Cancelar</button>
-            <button type="button" disabled={savingId === lead.id} onClick={() => restoreToResearch(lead.id)} className="min-h-11 rounded-lg border border-red-300/45 bg-red-300/10 px-4 text-sm font-semibold text-red-100 hover:bg-red-300/15 active:scale-[0.98] disabled:opacity-50">{savingId === lead.id ? 'Devolvendo…' : 'Confirmar devolução'}</button>
-          </div>
-        </section>
-      </div> : null}
-      {confirmingDiscard ? <div className="absolute inset-0 z-10 grid place-items-center bg-[#070b0e]/85 p-4">
-        <section role="alertdialog" aria-modal="true" aria-labelledby="discard-confirm-title" aria-describedby="discard-confirm-description" className="starting:translate-y-2 starting:opacity-0 transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] w-full max-w-md rounded-2xl border border-[var(--atelier-floating-border)] bg-[#151c20] p-6 shadow-[0_24px_70px_rgba(0,0,0,.42)] sm:p-7">
-          <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl border border-red-300/25 bg-red-300/[0.07] text-red-200"><TrashIcon size={22} weight="regular" aria-hidden="true" /></div>
-          <h3 id="discard-confirm-title" className="text-lg font-semibold tracking-[-0.025em]">Descartar empresa do funil?</h3>
-          <p id="discard-confirm-description" className="mt-2 text-sm leading-relaxed text-white/60">{displayCompanyName(lead.name)} sairá das etapas ativas e ficará na Lixeira. O registro e o histórico serão preservados; ela não voltará para a pesquisa.</p>
-          {error ? <p role="alert" className="mt-4 rounded-lg border border-red-300/30 bg-red-300/[0.07] px-3 py-2 text-sm text-red-200">{error}</p> : null}
-          <div className="mt-6 grid gap-2 sm:grid-cols-2">
-            <button ref={confirmCancelRef} type="button" disabled={savingId === lead.id} onClick={() => { setConfirmingDiscard(false); setError(null); }} className="min-h-11 rounded-lg border border-white/[0.17] px-4 text-sm font-semibold text-white/75 hover:bg-white/[0.06] active:scale-[0.98] disabled:opacity-50">Cancelar</button>
-            <button type="button" disabled={savingId === lead.id} onClick={() => confirmDiscardLead(lead.id)} className="min-h-11 rounded-lg border border-red-300/45 bg-red-300/10 px-4 text-sm font-semibold text-red-100 hover:bg-red-300/15 active:scale-[0.98] disabled:opacity-50">{savingId === lead.id ? 'Descartando…' : 'Confirmar descarte'}</button>
+      {confirmingReturn ? <div className="absolute inset-0 z-20 grid place-items-center bg-scrim p-4">
+        <section role="alertdialog" aria-modal="true" aria-labelledby="return-confirm-title" aria-describedby="return-confirm-description" className="material-sheet w-full max-w-md rounded-sheet p-5 text-ink shadow-float">
+          <TrashIcon size={28} aria-hidden="true" className="mb-3 text-danger" />
+          <h3 id="return-confirm-title" className="text-headline font-semibold">Devolver empresa para pesquisa?</h3>
+          <p id="return-confirm-description" className="mt-2 text-body text-ink-3 [overflow-wrap:anywhere]">O registro de {name} e todo o histórico desta abordagem serão apagados. A empresa poderá aparecer novamente na pesquisa.</p>
+          {error ? <p role="alert" className="mt-3 text-body text-danger">{error}</p> : null}
+          <div className="mt-5 grid gap-2 sm:grid-cols-2">
+            <button ref={confirmCancelRef} type="button" disabled={saving} onClick={() => { setConfirmingReturn(false); setError(null); }} className={buttonClass('secondary')}>Cancelar</button>
+            <Button variant="danger" disabled={saving} onClick={() => void restoreToResearch(lead.id)}>{saving ? 'Devolvendo…' : 'Confirmar devolução'}</Button>
           </div>
         </section>
       </div> : null}
     </div>
-    </MotionPanel>
   </dialog>;
 }
 
 function contactLinks(lead: CrmLead) {
-  const links: { label: string; href: string }[] = [];
+  const links: { kind: string; label: string; title: string; href: string; Icon: typeof PhoneIcon }[] = [];
   const whatsappHref = toWhatsAppHref(lead.whatsapp);
-  if (whatsappHref) links.push({ label: 'WhatsApp publicado', href: whatsappHref });
+  if (whatsappHref) links.push({ kind: 'whatsapp', label: 'WhatsApp', title: 'WhatsApp publicado', href: whatsappHref, Icon: WhatsappLogoIcon });
   const phone = normalizePublishedPhone(lead.phone);
-  if (phone) links.push({ label: 'Ligar', href: `tel:${phone}` });
+  if (phone) links.push({ kind: 'phone', label: 'Ligar', title: 'Ligar', href: `tel:${phone}`, Icon: PhoneIcon });
   if (lead.instagram) {
     const handle = lead.instagram.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^(www\.)?instagram\.com\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
-    if (/^[\w.]+$/.test(handle)) links.push({ label: 'Instagram', href: `https://www.instagram.com/${handle}/` });
+    if (/^[\w.]+$/.test(handle)) links.push({ kind: 'instagram', label: 'Instagram', title: 'Instagram', href: `https://www.instagram.com/${handle}/`, Icon: InstagramLogoIcon });
   }
   if (lead.website) {
     try {
       const url = new URL(/^https?:\/\//i.test(lead.website) ? lead.website : `https://${lead.website}`);
-      if (['https:', 'http:'].includes(url.protocol)) links.push({ label: 'Site', href: url.toString() });
+      if (['https:', 'http:'].includes(url.protocol)) links.push({ kind: 'site', label: 'Site', title: 'Site', href: url.toString(), Icon: GlobeIcon });
     } catch { /* Invalid source URLs are not actionable links. */ }
   }
   const mapsUrl = googleMapsSearchUrl({ name: lead.name, address: lead.address, category: lead.category, latitude: lead.latitude, longitude: lead.longitude });
-  if (mapsUrl) links.push({ label: 'Google Maps', href: mapsUrl });
+  if (mapsUrl) links.push({ kind: 'maps', label: 'Maps', title: 'Google Maps', href: mapsUrl, Icon: MapPinIcon });
   return links;
-}
-
-function ContactActionIcon({ label }: { label: string }) {
-  const shared = { size: 27, weight: 'regular' as const, 'aria-hidden': true };
-  if (label === 'WhatsApp publicado') return <WhatsappLogoIcon {...shared} className="text-[var(--atelier-green)]" />;
-  if (label === 'Ligar') return <PhoneIcon {...shared} className="text-sky-300" />;
-  if (label === 'Instagram') return <InstagramLogoIcon {...shared} className="text-rose-400" />;
-  if (label === 'Google Maps') return <MapPinIcon {...shared} className="text-amber-300" />;
-  return <GlobeIcon {...shared} className="text-white/75" />;
 }

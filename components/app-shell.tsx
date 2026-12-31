@@ -2,32 +2,68 @@
 
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
-import { CircleNotchIcon, SignOutIcon } from '@phosphor-icons/react';
+import { CaretUpDownIcon, CircleNotchIcon, GearSixIcon, MagnifyingGlassIcon, SignOutIcon } from '@phosphor-icons/react';
+import { openAccounts } from './account-actions';
+import { AccountSwitcher } from './account-switcher';
 import { AppNavigationLink } from './app-navigation-link';
-import { appRoutes as routes, MobileNavigation } from './mobile-navigation';
+import { MobileNavigation } from './mobile-navigation';
+import { destinations, isActive } from './destinations';
+import { DarwinButton } from './darwin-button';
+import { SearchPalette } from './search-palette';
+import { SpreadsheetExport } from './spreadsheet-export';
+import { openSearch } from './search-trigger';
 import { ReportPeriodNavigationProvider } from './report-period-navigation-state';
 import { BrandLogo } from './brand-logo';
+import { CompanyLogo, type ShellLogo } from './company-logo';
 import { ProfileAvatar } from './profile-avatar';
 import { AgentChat } from './agent-chat';
+import { ContactPrompt } from './contact-prompt';
 import { DarwinPresenceProvider } from './darwin-presence';
+import { ToastProvider } from './ui/toast';
 
-export function AppShell({ children, user, onSignOut }: { children: React.ReactNode; user: { name: string; email: string; image?: string | null }; onSignOut: () => Promise<void> }) {
+/**
+ * Holds the screen while it streams in. Placed straight inside the element, content that is still
+ * arriving makes React lose its place when it resumes, and the screen is drawn twice (error 418).
+ */
+function Screen({ children }: { children: React.ReactNode }) {
+  return children;
+}
+
+export function AppShell({ children, user, logo, onSignOut }: { children: React.ReactNode; logo?: ShellLogo | null; user: { id?: string; role?: string | null; name: string; email: string; image?: string | null; company?: string }; onSignOut: () => Promise<void> }) {
   const pathname = usePathname();
   const [pendingNavigation, setPendingNavigation] = useState<{ href: string; label: string } | null>(null);
   const pendingNavigationRef = useRef<string | null>(null);
-  const rememberSearchPosition = (href: string, label: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+  const router = useRouter();
+  const [apple, setApple] = useState<boolean | null>(null);
+  useEffect(() => setApple(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+  const startNavigation = (href: string, label: string) => {
     if (href.split('?')[0] === '/configuracoes') window.dispatchEvent(new Event('atelier:open-settings'));
-    if (pendingNavigationRef.current === href) {
-      event.preventDefault();
-      return false;
-    }
+    if (pendingNavigationRef.current === href) return false;
     pendingNavigationRef.current = href;
-    if (href.split('?')[0] === '/pesquisa') window.dispatchEvent(new Event('atelier:save-search-scroll'));
+    // Leaving the research, or tapping it again: it opens where the person was.
+    if (window.location.pathname === '/pesquisa') window.dispatchEvent(new Event('atelier:save-search-scroll'));
     setPendingNavigation({ href, label });
     return true;
   };
+  const rememberSearchPosition = (href: string, label: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (startNavigation(href, label)) return true;
+    event.preventDefault();
+    return false;
+  };
+  /** The same as following a menu link, for places that are not links. */
+  const navigate = (href: string, label: string) => {
+    if (href === `${window.location.pathname}${window.location.search}` || !startNavigation(href, label)) return;
+    router.push(href, { scroll: href === '/pesquisa' ? false : undefined });
+  };
+
+  // iOS only shows the pressed state (:active) on pages that listen for touches.
+  useEffect(() => {
+    const listen = () => undefined;
+    document.addEventListener('touchstart', listen, { passive: true });
+    return () => document.removeEventListener('touchstart', listen);
+  }, []);
 
   useEffect(() => {
     if (pendingNavigation && pendingNavigation.href.split('?')[0] === pathname) {
@@ -45,47 +81,66 @@ export function AppShell({ children, user, onSignOut }: { children: React.ReactN
     return () => window.removeEventListener('atelier:navigation-error', clearPending);
   }, []);
 
-  return <DarwinPresenceProvider><MotionConfig reducedMotion="user"><>
-    {pendingNavigation && <div role="status" aria-label="Navegação em andamento" aria-live="polite" className="fixed right-4 top-20 z-[60] inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-[var(--atelier-floating-surface)] px-3.5 text-xs font-medium text-white/75 shadow-lg backdrop-blur-xl backdrop-saturate-150 md:right-6 md:top-5">
-      <CircleNotchIcon size={15} className="animate-spin text-[var(--atelier-green)] motion-reduce:animate-none" aria-hidden="true" />
+  return <DarwinPresenceProvider><MotionConfig reducedMotion="user"><ToastProvider>
+    {pendingNavigation && <div role="status" aria-label="Navegação em andamento" aria-live="polite" className="material-sheet fixed right-4 top-24 z-[60] inline-flex min-h-tap desk:min-h-10 items-center gap-2 rounded-full border border-line px-3.5 text-caption font-medium text-ink-2 shadow-float md:right-6 md:top-5">
+      <CircleNotchIcon size={15} className="animate-spin text-brand-ink motion-reduce:animate-none" aria-hidden="true" />
       Abrindo {pendingNavigation.label}…
     </div>}
-    <main data-atelier-design="apple" aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-white md:grid md:grid-cols-[176px_minmax(0,1fr)] xl:grid-cols-[196px_minmax(0,1fr)]">
-    <aside data-atelier-material className="hidden min-h-[100dvh] flex-col border-r border-[var(--atelier-line)] bg-[#090d10] px-3 py-6 md:sticky md:top-0 md:flex md:h-[100dvh] md:overflow-y-auto xl:px-4">
-      <AppNavigationLink href="/" label="Painel" onNavigationStart={rememberSearchPosition} aria-label="Arvello — painel" className="flex min-h-[62px] items-center px-1">
-        <BrandLogo className="w-[136px] xl:w-[150px]" priority />
+    <main aria-busy={Boolean(pendingNavigation)} className="min-h-[100dvh] text-ink md:grid md:grid-cols-[11.75rem_minmax(0,1fr)] xl:grid-cols-[13.5rem_minmax(0,1fr)]">
+    <aside className="hidden min-h-[100dvh] flex-col border-r border-line bg-surface-1 px-3 py-5 md:sticky md:top-0 md:flex md:h-[100dvh] md:overflow-y-auto">
+      <AppNavigationLink href="/" label="Hoje" onNavigationStart={rememberSearchPosition} aria-label="Arvello — hoje" className="flex min-h-[62px] items-center rounded-control px-2">
+        {logo ? <CompanyLogo {...logo} className="w-[148px] xl:w-[150px]" /> : <BrandLogo className="w-[148px] xl:w-[150px]" priority />}
       </AppNavigationLink>
-      <nav aria-label="Navegação principal" className="mt-8 grid gap-1">
-        {routes.map((route) => {
-          const active = route.href === '/' ? pathname === '/' : pathname.startsWith(route.href);
-          const Icon = route.Icon;
-          return <AppNavigationLink key={route.href} href={route.href} label={route.label} onNavigationStart={rememberSearchPosition} scroll={route.href === '/pesquisa' ? false : undefined} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-r-lg border-l-2 px-3 text-sm ${active ? 'border-[var(--atelier-green)] bg-[var(--atelier-green)]/[0.08] font-semibold text-[var(--atelier-green)]' : 'border-transparent text-white/55 hover:bg-white/[0.045] hover:text-white'}`}>
-            <Icon size={19} weight="regular" aria-hidden="true" />
-            <span>{route.label}</span>
-          </AppNavigationLink>;
-        })}
+      <div className="mt-5 flex items-center gap-1">
+        <button type="button" onClick={(event) => openSearch(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" className="flex min-h-tap min-w-0 flex-1 items-center gap-2 rounded-control bg-surface-2 px-2.5 text-body text-ink-3 hover:bg-surface-3 hover:text-ink">
+          <MagnifyingGlassIcon size={18} aria-hidden="true" />
+          <span>Buscar</span>
+          {apple === null ? null : <kbd className="ml-auto whitespace-nowrap font-sans text-caption text-ink-4">{apple ? '⌘K' : 'Ctrl K'}</kbd>}
+        </button>
+        <DarwinButton />
+      </div>
+      <nav aria-label="Navegação principal" className="mt-4 grid gap-0.5">
+        {(['main', 'manage'] as const).map((group) => <div key={group} className="grid gap-0.5 [&+div]:mt-3 [&+div]:border-t [&+div]:border-line [&+div]:pt-3">
+          {destinations.filter((route) => route.group === group).map((route) => {
+            const active = isActive(pathname, route.href);
+            const Icon = route.Icon;
+            return <AppNavigationLink key={route.href} href={route.href} label={route.label} onNavigationStart={rememberSearchPosition} scroll={route.href === '/pesquisa' ? false : undefined} aria-current={active ? 'page' : undefined} className={`flex min-h-tap desk:min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${active ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
+              <Icon size={19} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
+              <span>{route.label}</span>
+            </AppNavigationLink>;
+          })}
+        </div>)}
       </nav>
-      <div className="mt-auto border-t border-white/10 pt-5">
-        <AppNavigationLink href="/configuracoes" label="Meu perfil" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-white/[0.06]">
-          <ProfileAvatar name={user.name} src={user.image} />
-          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{user.name}</span><span className="block truncate text-xs text-white/45">Meu perfil</span></span>
+      <div className="mt-auto pt-5">
+        <AppNavigationLink href="/configuracoes" label="Configurações" onNavigationStart={rememberSearchPosition} aria-current={pathname.startsWith('/configuracoes') ? 'page' : undefined} className={`flex min-h-tap desk:min-h-10 items-center gap-3 rounded-control px-2.5 text-body ${pathname.startsWith('/configuracoes') ? 'bg-surface-3 font-semibold text-ink [&>:first-child]:text-brand-ink' : 'text-ink-2 hover:bg-surface-2 [&>:first-child]:text-ink-3'}`}>
+          <GearSixIcon size={19} weight={pathname.startsWith('/configuracoes') ? 'fill' : 'regular'} aria-hidden="true" />
+          <span>Configurações</span>
         </AppNavigationLink>
-        <form action={onSignOut}><button type="submit" className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-white/45 hover:bg-white/[0.045] hover:text-white"><SignOutIcon size={16} /> Sair da conta</button></form>
+        <button type="button" onClick={openAccounts} aria-haspopup="dialog" aria-label={`Contas: ${[user.name, user.company].filter(Boolean).join(', ')}`} className="mt-1 flex w-full items-center gap-2.5 rounded-control p-2 text-left hover:bg-surface-2">
+          <ProfileAvatar name={user.name} src={user.image} className="size-9" />
+          <span className="min-w-0 flex-1"><span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{user.name}</span><span className="block text-caption text-ink-3 [overflow-wrap:anywhere]">{user.company || 'Contas'}</span></span>
+          <CaretUpDownIcon size={16} aria-hidden="true" className="shrink-0 text-ink-4" />
+        </button>
+        <form action={onSignOut}><button type="submit" className="mt-1 flex min-h-tap desk:min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-caption text-ink-3 hover:bg-surface-2 hover:text-ink"><SignOutIcon size={17} aria-hidden="true" /> Sair da conta</button></form>
       </div>
     </aside>
-    <div data-testid="app-content-canvas" className="atelier-app-canvas min-w-0 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div data-testid="app-content-canvas" className="app-canvas flex min-w-0 flex-col">
       <MobileNavigation
         pathname={pathname}
         user={user}
         onSignOut={onSignOut}
         onNavigationStart={rememberSearchPosition}
-        brandLogo={<BrandLogo className="w-[150px]" priority />}
+        brandLogo={logo ? <CompanyLogo {...logo} /> : <BrandLogo className="w-[150px]" priority />}
       />
       <ReportPeriodNavigationProvider>
-        <div key={pathname} className="atelier-route-enter min-w-0">{children}</div>
+        <div key={pathname} className="route-enter min-w-0 flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0"><Screen>{children}</Screen></div>
       </ReportPeriodNavigationProvider>
     </div>
     </main>
+    <SearchPalette user={user} navigate={navigate} onSignOut={onSignOut} />
+    <AccountSwitcher from={user.id ?? ''} onNavigationStart={rememberSearchPosition} />
     <AgentChat />
-  </></MotionConfig></DarwinPresenceProvider>;
+    <ContactPrompt account={user.email} />
+    <SpreadsheetExport />
+  </ToastProvider></MotionConfig></DarwinPresenceProvider>;
 }

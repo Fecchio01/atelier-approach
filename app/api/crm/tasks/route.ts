@@ -10,7 +10,7 @@ export async function GET(_request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
 
-  const [tasks, followUps, members] = await Promise.all([
+  const [tasks, followUps, members, meetings] = await Promise.all([
     prisma.crmTask.findMany({
       where: { state: 'PENDING' },
       include: { lead: { select: { id: true, name: true } } },
@@ -21,10 +21,12 @@ export async function GET(_request: Request) {
       include: { lead: { select: { id: true, name: true } } },
       orderBy: [{ dueDate: 'asc' }, { id: 'asc' }]
     }),
-    prisma.memberProfile.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
+    prisma.memberProfile.findMany({ select: { id: true, name: true, removedAt: true }, orderBy: { name: 'asc' } }),
+    prisma.lead.findMany({ where: { stage: 'MEETING', meetingAt: { not: null } }, select: { id: true, name: true, meetingAt: true } })
   ]);
-  const publicMembers = members.map(({ id, name }) => ({ id, name }));
-  const names = new Map(publicMembers.map(({ id, name }) => [id, name]));
+  // Old tasks keep the name of who left; only the current team can receive new ones.
+  const publicMembers = members.filter(({ removedAt }) => !removedAt).map(({ id, name }) => ({ id, name }));
+  const names = new Map(members.map(({ id, name }) => [id, name]));
   const items: CrmQueueItem[] = [
     ...tasks.map((task) => ({
       kind: 'TASK' as const,
@@ -52,6 +54,19 @@ export async function GET(_request: Request) {
       assigneeName: names.get(followUp.ownerId) ?? 'Membro removido',
       state: 'PENDING' as const,
       returnStage: followUp.returnStage
+    })),
+    // A meeting belongs to the whole team: it has no owner and is closed from the company.
+    ...meetings.map((lead) => ({
+      kind: 'MEETING' as const,
+      id: lead.id,
+      leadId: lead.id,
+      leadName: lead.name?.trim() || 'Empresa sem nome',
+      title: 'Reunião',
+      priority: 'NORMAL' as const,
+      dueDate: lead.meetingAt!,
+      assigneeId: '',
+      assigneeName: 'Equipe',
+      state: 'PENDING' as const
     }))
   ];
   const sorted = filterAndSortCrmQueue(items, { period: 'ALL' });
@@ -81,9 +96,9 @@ export async function POST(request: Request) {
 
   const [lead, assignee] = await Promise.all([
     prisma.lead.findUnique({ where: { id: parsed.value.leadId }, select: { id: true } }),
-    prisma.memberProfile.findUnique({ where: { id: parsed.value.assigneeId }, select: { id: true } })
+    prisma.memberProfile.findUnique({ where: { id: parsed.value.assigneeId, removedAt: null }, select: { id: true } })
   ]);
-  if (!lead) return Response.json({ error: 'Empresa não encontrada no CRM.' }, { status: 404 });
+  if (!lead) return Response.json({ error: 'Empresa não encontrada no funil.' }, { status: 404 });
   if (!assignee) return Response.json({ error: 'Responsável não encontrado na equipe.' }, { status: 404 });
 
   try {
@@ -115,7 +130,7 @@ export async function POST(request: Request) {
     } }, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-      return Response.json({ error: 'A empresa não está mais disponível no CRM.' }, { status: 404 });
+      return Response.json({ error: 'A empresa não está mais disponível no funil.' }, { status: 404 });
     }
     throw error;
   }

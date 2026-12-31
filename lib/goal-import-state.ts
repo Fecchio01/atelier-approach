@@ -1,3 +1,4 @@
+import { isMoneyEntry, parseMoney } from './company-fields';
 import { areEquivalentCustomGoals, customGoalIcons, customGoalGroupKeys, getCustomGoalGroup, type CustomGoalGroup, type CustomGoalIcon, type CustomGoalMetric } from './custom-goals';
 import type { GoalMetricKey } from './metrics';
 
@@ -99,8 +100,11 @@ export function applyGoalSuggestions(
   const customGoals = removeRedundantCustomGoals(removePdfImportedCustomGoals(currentCustomGoals));
 
   for (const suggestion of suggestions) {
-    const target = Number(suggestion.target.replace(',', '.'));
-    const current = Number(suggestion.current.replace(',', '.'));
+    const read = isMoneyEntry(suggestion.destination, suggestion.unit)
+      ? (value: string) => (value.trim() ? parseMoney(value) ?? Number.NaN : 0)
+      : (value: string) => Number(value.replace(',', '.'));
+    const target = read(suggestion.target);
+    const current = read(suggestion.current);
     if (!suggestion.name.trim() || !Number.isFinite(target) || target < 0
       || !Number.isFinite(current) || current < 0) continue;
 

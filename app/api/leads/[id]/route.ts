@@ -1,6 +1,7 @@
 import { ActivityType, Channel, FollowUpState, LeadStage, Prisma } from '@prisma/client';
 
 import { getCurrentUser } from '../../../../lib/auth';
+import { canManage, forbiddenMessage } from '../../../../lib/roles';
 import { getFollowUpDelayDays } from '../../../../lib/commercial-settings';
 import { prisma } from '../../../../lib/db';
 import { getStageLifecycleUpdate, isPostFollowUpCooldownActive } from '../../../../lib/lead-lifecycle';
@@ -9,6 +10,9 @@ import { parseMeetingAt } from '../../../../lib/meeting-scheduling';
 import { priceInCents, summarizeServiceItems } from '../../../../lib/service-sales';
 import { createHumanCrmActor } from '../../../../lib/crm/actor';
 import { executeCrmCommand, withCrmActivityActor } from '../../../../lib/crm/commands';
+import { discardNoteLimit, isDiscardReason } from '../../../../lib/discard-reasons';
+import { signStageUndo, stageUndoLifetimeMs, type StageUndo } from '../../../../lib/crm/stage-undo';
+import { eraseCompanies } from '../../../../lib/erase-companies';
 
 type FollowUpAction = 'COMPLETE' | 'CANCEL' | 'RESCHEDULE';
 
@@ -26,6 +30,8 @@ type CrmUpdate = {
   serviceIds?: unknown;
   serviceItems?: unknown;
   activity?: { channel?: unknown; note?: unknown };
+  discardReason?: unknown;
+  discardNote?: unknown;
 };
 
 class StageConflictError extends Error {
@@ -70,7 +76,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       followUps: { orderBy: [{ state: 'asc' }, { dueDate: 'asc' }] }
     }
   });
-  if (!lead) return Response.json({ error: 'Lead não encontrado.' }, { status: 404 });
+  if (!lead) return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
 
   const actorIds = [...new Set(lead.activities.map((activity) => activity.actorId))];
   const members = actorIds.length ? await prisma.memberProfile.findMany({
@@ -105,11 +111,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: 'Dados do CRM inválidos.' }, { status: 400 });
+    return Response.json({ error: 'Dados do funil inválidos.' }, { status: 400 });
   }
 
   const hasStage = Object.prototype.hasOwnProperty.call(body, 'stage');
   const stage = typeof body.stage === 'string' && Object.values(LeadStage).includes(body.stage as LeadStage)
+    // Retired: old records may still hold it, but nothing moves into it.
+    && body.stage !== 'NEW'
     ? body.stage as LeadStage
     : undefined;
   if (hasStage && !stage) return Response.json({ error: 'Etapa inválida.' }, { status: 400 });
@@ -124,11 +132,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     && body.expectedVersion >= 1 && body.expectedVersion <= 2_147_483_647
     ? body.expectedVersion : undefined;
   if (hasExpectedVersion && expectedVersion === undefined) {
-    return Response.json({ error: 'A versão do lead é inválida. Atualize a empresa e tente novamente.' }, { status: 400 });
+    return Response.json({ error: 'A versão da empresa é inválida. Atualize a empresa e tente novamente.' }, { status: 400 });
   }
   if (hasStage && (!expectedStage || !expectedStageEnteredAt || Number.isNaN(expectedStageEnteredAt.valueOf())
     || expectedStageEnteredAt.toISOString() !== body.expectedStageEnteredAt)) {
-    return Response.json({ error: 'Informe a etapa atual e a data de entrada válidas. Atualize o lead e tente novamente.' }, { status: 400 });
+    return Response.json({ error: 'Informe a etapa atual e a data de entrada válidas. Atualize a empresa e tente novamente.' }, { status: 400 });
   }
 
   const hasSaleValue = Object.prototype.hasOwnProperty.call(body, 'saleValue');
@@ -178,7 +186,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const dueDate = parseDueDate(body.followUpAt);
   if (dueDate === null) return Response.json({ error: 'Data de retorno inválida.' }, { status: 400 });
   if (followUpAction === 'RESCHEDULE' && !dueDate) {
-    return Response.json({ error: 'Informe a data e hora do follow-up.' }, { status: 400 });
+    return Response.json({ error: 'Informe a data e hora do retorno.' }, { status: 400 });
   }
 
   let meetingAt: Date | null | undefined;
@@ -198,11 +206,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   if (!stage && !followUpAction && !body.activity && !hasFinancials && !hasMeetingAt) {
-    return Response.json({ error: 'Informe uma atualização para o lead.' }, { status: 400 });
+    return Response.json({ error: 'Informe uma atualização para a empresa.' }, { status: 400 });
+  }
+
+  const discardNote = optionalText(body.discardNote);
+  const discardReason = isDiscardReason(body.discardReason) ? body.discardReason : null;
+  if (body.discardReason !== undefined && (!discardReason || stage !== 'DISCARDED' || (discardNote?.length ?? 0) > discardNoteLimit)) {
+    return Response.json({ error: 'Motivo do descarte inválido.' }, { status: 400 });
   }
 
   const { id } = await params;
+  // Only a plain stage change can be taken back; a sale or anything typed along with it cannot.
+  const onlyStage = !followUpAction && !body.activity && !hasFinancials && !hasMeetingAt && !hasServiceIds && !hasServiceItems;
+  let undo: StageUndo | undefined;
   const updatedLead = await executeCrmCommand(prisma, actor, async (tx, actor) => {
+    const activityIds: string[] = [];
+    const createdFollowUpIds: string[] = [];
     // Serialize changes to this lead so repeated wins and legacy backfills cannot
     // create two sale events from the same persisted state.
     await tx.$queryRaw`
@@ -262,6 +281,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         leadData.wonAt = null;
         leadData.wonById = null;
       }
+      const undoable = onlyStage && stage !== 'WON' && lead.stage !== 'WON';
       const transition = await tx.lead.updateMany({
         where: { id, stage: expectedStage, stageEnteredAt: expectedStageEnteredAt, version: lead.version }, data: leadData
       });
@@ -280,7 +300,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           await tx.saleEvent.update({ where: { id: activeSale.id }, data: { reversedAt: now, reversedById: user.id } });
         }
       }
-      await tx.stageHistory.create({ data: { leadId: id, actorId: actor.id, fromStage: lead.stage, toStage: stage } });
+      const history = await tx.stageHistory.create({ data: { leadId: id, actorId: actor.id, fromStage: lead.stage, toStage: stage } });
 
       if (lead.stage === 'FOLLOW_UP' && stage !== 'FOLLOW_UP') {
         await tx.followUp.updateMany({
@@ -322,20 +342,34 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           : lead.stage === 'WON'
             ? `Lead reaberto para ${stage}.`
             : `Etapa alterada para ${stage}.`;
-      await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type, note }) });
+      activityIds.push((await tx.activity.create({ data: { ...withCrmActivityActor(actor, { leadId: id, type, note }), ...(discardReason ? { discardReason, discardNote } : {}) } }))?.id);
       // A mudança para “Abordado” representa uma abordagem no funil. Quando
       // o usuário já registrou canal e nota nesta mesma atualização, esse
       // CONTACT detalhado abaixo é suficiente e evita contar duas vezes.
       if (stage === 'CONTACTED' && lead.stage !== 'CONTACTED' && !(activityNote && activityChannel)) {
-        await tx.activity.create({ data: withCrmActivityActor(actor, {
+        activityIds.push((await tx.activity.create({ data: withCrmActivityActor(actor, {
           leadId: id,
           type: 'CONTACT',
           channel: Channel.OTHER,
           note: 'Abordagem registrada ao mover a empresa para Abordado.'
-        }) });
+        }) }))?.id);
       }
       if (lead.stage === 'WON' && stage !== 'WON') {
         await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'SALE_REVERSED', note: `Negócio reaberto para ${stage}; venda revertida.` }) });
+      }
+
+      if (undoable && history?.id) {
+        undo = {
+          leadId: id, actorId: actor.id, version: 0, expiresAt: now.getTime() + stageUndoLifetimeMs,
+          previous: {
+            stage: lead.stage,
+            stageEnteredAt: lead.stageEnteredAt.toISOString(),
+            meetingAt: lead.meetingAt?.toISOString() ?? null,
+            postFollowUpAt: lead.postFollowUpAt?.toISOString() ?? null,
+            discardedAt: lead.discardedAt?.toISOString() ?? null
+          },
+          historyId: history.id, activityIds, createdFollowUpIds, cancelledFollowUpIds: []
+        };
       }
 
     }
@@ -371,8 +405,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         where: { leadId: id, state: 'PENDING' },
         data: { state: 'CANCELLED', cancelledAt: now, cancelledById: actor.id }
       });
-      await tx.followUp.create({ data: { leadId: id, dueDate: scheduledDueDate, ownerId: actor.id, returnStage: lead.stage, note: 'Retorno agendado pelo CRM.' } });
-      await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_SCHEDULED', note: 'Follow-up agendado.' }) });
+      createdFollowUpIds.push((await tx.followUp.create({ data: { leadId: id, dueDate: scheduledDueDate, ownerId: actor.id, returnStage: lead.stage, note: 'Retorno agendado pelo funil.' } }))?.id);
+      activityIds.push((await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_SCHEDULED', note: 'Follow-up agendado.' }) }))?.id);
     }
 
     if (followUpAction && followUpId) {
@@ -407,7 +441,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         await tx.followUp.update({ where: { id: followUpId }, data: { state: 'CANCELLED', cancelledAt: now, cancelledById: actor.id } });
         await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_CANCELLED', note: followUpAction === 'RESCHEDULE' ? 'Follow-up reagendado.' : 'Follow-up cancelado.' }) });
         if (followUpAction === 'RESCHEDULE' && dueDate) {
-          await tx.followUp.create({ data: { leadId: id, dueDate, ownerId: actor.id, returnStage: followUp.returnStage, note: 'Retorno reagendado pelo CRM.' } });
+          await tx.followUp.create({ data: { leadId: id, dueDate, ownerId: actor.id, returnStage: followUp.returnStage, note: 'Retorno reagendado pelo funil.' } });
           await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'FOLLOW_UP_SCHEDULED', note: 'Novo follow-up agendado.' }) });
         }
       }
@@ -419,6 +453,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         data: { lastMeaningfulInteractionAt: now, postFollowUpAt: null, version: { increment: 1 } }
       });
       await tx.activity.create({ data: withCrmActivityActor(actor, { leadId: id, type: 'CONTACT', channel: activityChannel, note: activityNote }) });
+    }
+    if (undo) {
+      // Only the returns this move cancelled are brought back: they carry its own timestamp.
+      undo.cancelledFollowUpIds = (await tx.followUp.findMany({
+        where: { leadId: id, state: 'CANCELLED', cancelledAt: new Date(undo.expiresAt - stageUndoLifetimeMs), cancelledById: actor.id },
+        select: { id: true }
+      })).map((followUp) => followUp.id);
+      undo.version = updated.version;
     }
     return updated;
   }).catch((error: unknown) => {
@@ -437,25 +479,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (updatedLead instanceof LeadVersionConflictError) return Response.json({
     code: 'LEAD_VERSION_CONFLICT', currentVersion: updatedLead.currentVersion
   }, { status: 409 });
-  if (updatedLead === 'LEAD_NOT_FOUND') return Response.json({ error: 'Lead não encontrado.' }, { status: 404 });
-  if (updatedLead === 'ALREADY_WON') return Response.json({ error: 'Este lead já está marcado como ganho. Reabra-o antes de registrar uma nova venda.' }, { status: 409 });
+  if (updatedLead === 'LEAD_NOT_FOUND') return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
+  if (updatedLead === 'ALREADY_WON') return Response.json({ error: 'Esta empresa já está marcada como ganha. Reabra-a antes de registrar uma nova venda.' }, { status: 409 });
   if (updatedLead === 'WON_CANNOT_SCHEDULE_FOLLOW_UP') return Response.json({ error: 'Reabra o negócio antes de agendar um follow-up.' }, { status: 409 });
   if (updatedLead === 'FINANCIALS_REQUIRE_WON') return Response.json({ error: 'Os valores financeiros só podem ser alterados em um negócio ganho.' }, { status: 400 });
   if (updatedLead === 'INVALID_SERVICE_SELECTION') return Response.json({ error: 'Um ou mais serviços não existem ou estão arquivados. Nenhuma alteração foi salva.' }, { status: 400 });
   if (updatedLead === 'POST_FOLLOW_UP_COOLDOWN') return Response.json({ error: 'Aguarde o encerramento do prazo pós-follow-up antes de agendar outro retorno.' }, { status: 409 });
-  if (updatedLead === 'MEETING_DATE_REQUIRES_MEETING_STAGE') return Response.json({ error: 'A data da reunião só pode ser informada quando o lead estiver na etapa Reunião.' }, { status: 409 });
-  if (updatedLead === null) return Response.json({ error: 'Follow-up não encontrado para este lead.' }, { status: 404 });
+  if (updatedLead === 'MEETING_DATE_REQUIRES_MEETING_STAGE') return Response.json({ error: 'A data da reunião só pode ser informada quando a empresa estiver na etapa Reunião.' }, { status: 409 });
+  if (updatedLead === null) return Response.json({ error: 'Retorno não encontrado para esta empresa.' }, { status: 404 });
   if (updatedLead === false) return Response.json({ error: 'Este follow-up já foi encerrado.' }, { status: 409 });
-  return Response.json({ lead: updatedLead });
+  return Response.json({ lead: updatedLead, ...(undo ? { undo: signStageUndo(undo) } : {}) });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
+  if (!canManage(user)) return Response.json({ error: forbiddenMessage }, { status: 403 });
 
   const { id } = await params;
-  const deleted = await prisma.lead.deleteMany({ where: { id } });
-  if (deleted.count === 0) return Response.json({ error: 'Lead não encontrado.' }, { status: 404 });
+  if (await eraseCompanies({ id }) === 0) return Response.json({ error: 'Empresa não encontrada.' }, { status: 404 });
 
   return Response.json({ success: true });
 }

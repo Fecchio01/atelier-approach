@@ -13,6 +13,14 @@ export function getTeamMembers() {
   });
 }
 
+export function getRemovedMembers() {
+  return prisma.memberProfile.findMany({
+    where: { removedAt: { not: null } },
+    select: { id: true, name: true, email: true, role: true },
+    orderBy: { name: 'asc' }
+  });
+}
+
 async function assertCanEdit(actor: Actor, memberId: string, nextRole: Role | null) {
   if (!canManage(actor)) throw new Error('forbidden');
   const member = await prisma.memberProfile.findUnique({ where: { id: memberId }, select: { role: true, removedAt: true } });
@@ -30,7 +38,22 @@ export async function changeMemberRole(actor: Actor, memberId: string, role: Rol
 export async function removeMember(actor: Actor, memberId: string) {
   if (actor.id === memberId) throw new Error('self');
   await assertCanEdit(actor, memberId, null);
-  await prisma.memberProfile.update({ where: { id: memberId }, data: { removedAt: new Date() } });
+  const organizationId = await currentOrganizationId();
+  // Whoever leaves may have kept the invite link, so it changes together.
+  await prisma.$transaction([
+    prisma.memberProfile.update({ where: { id: memberId }, data: { removedAt: new Date() } }),
+    prisma.pushSubscription.deleteMany({ where: { memberId } }),
+    prisma.organization.update({ where: { id: organizationId }, data: { inviteToken: newInviteToken() } })
+  ]);
+}
+
+/** Brings the person back with the same e-mail, password and role. */
+export async function restoreMember(actor: Actor, memberId: string) {
+  if (!canManage(actor)) throw new Error('forbidden');
+  const member = await prisma.memberProfile.findUnique({ where: { id: memberId }, select: { role: true, removedAt: true } });
+  if (!member?.removedAt) throw new Error('missing');
+  if (member.role === 'OWNER' && actor.role !== 'OWNER') throw new Error('owner-only');
+  await prisma.memberProfile.update({ where: { id: memberId }, data: { removedAt: null } });
 }
 
 export async function renewInvite(actor: Actor) {

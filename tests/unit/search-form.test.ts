@@ -49,27 +49,22 @@ test('lets the user choose a niche or search by business name independently', ()
   expect(formSource).not.toContain('const FIXED_NICHE');
 });
 
-test('keeps the country field from overlapping the fixed niche field', () => {
+test('keeps niche and place in front and the other fields in a sheet of the same form', () => {
   const formSource = readFileSync(resolve(process.cwd(), 'components/search-form.tsx'), 'utf8');
+  const [front, sheet] = formSource.split('<Sheet ');
 
-  expect(formSource).toContain('md:grid-cols-2');
-  expect(formSource).toContain('xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]');
-  expect(formSource).toContain('md:col-span-2 lg:col-span-3 xl:col-span-6');
-  expect(formSource).not.toContain('md:col-span-6');
-  expect(formSource).toContain('grid min-w-0 gap-2 text-sm font-medium');
-});
-
-test('uses flexible desktop columns so the submit button stays inside the search card', () => {
-  const formSource = readFileSync(resolve(process.cwd(), 'components/search-form.tsx'), 'utf8');
-
-  expect(formSource).toContain('xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]');
-  expect(formSource).not.toContain('minmax(12rem,1.1fr)');
-  expect(formSource).toContain('lg:grid-cols-3');
+  expect(front).toContain('name="niche"');
+  expect(front).toContain('name="region"');
+  expect(front).toContain('name="city"');
+  expect(sheet).toContain('name="businessName"');
+  expect(sheet).toContain('name="country"');
+  expect(sheet).toContain('name="includeWorked"');
+  expect(sheet).toContain('</form>');
 });
 
 test('loads progressive search batches and shows the whole list in pages', () => {
   const formSource = readFileSync(resolve(process.cwd(), 'components/search-form.tsx'), 'utf8');
-  const pageSource = readFileSync(resolve(process.cwd(), 'app/(app)/pesquisa/page.tsx'), 'utf8');
+  const pageSource = readFileSync(resolve(process.cwd(), 'components/research-screen.tsx'), 'utf8');
 
   expect(formSource).toContain('export type SearchResultBatch');
   expect(formSource).toContain('onResults: (batch: SearchResultBatch) => void');
@@ -85,7 +80,7 @@ test('loads progressive search batches and shows the whole list in pages', () =>
 });
 
 test('invalidates an in-flight continuation when a new search starts', () => {
-  const pageSource = readFileSync(resolve(process.cwd(), 'app/(app)/pesquisa/page.tsx'), 'utf8');
+  const pageSource = readFileSync(resolve(process.cwd(), 'components/research-screen.tsx'), 'utf8');
 
   expect(pageSource).toContain('const searchGeneration = useRef(0);');
   expect(pageSource).toContain('searchGeneration.current += 1;');

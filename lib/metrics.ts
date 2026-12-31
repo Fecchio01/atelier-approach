@@ -5,7 +5,8 @@ import { isInterestStage, isMeetingStage } from './funnel';
 import { getLocalDayWindow, isSameLocalDay, type GoalPeriodWindow } from './goal-periods';
 import type { CustomGoalMetric } from './custom-goals';
 import { addImportedMetricTotals, getImportedMetricTotalsForExactRange } from './metric-imports';
-import { getApproachEvents } from './approach-events';
+import { getApproachEvents, getStageEvents, type ApproachEvent } from './approach-events';
+import { loadApproaches } from './approach-loader';
 
 export type MetricActivity = { actorId: string; type?: ActivityType; createdAt: Date; note?: string };
 export type MetricStageEvent = { actorId: string; fromStage?: LeadStage | null; toStage: LeadStage; createdAt: Date };
@@ -30,6 +31,8 @@ export type MetricLead = {
   wonAt?: Date | null;
   wonById?: string | null;
   activities: MetricActivity[];
+  /** Resolved by `loadApproaches`; without it they are derived from the rows above. */
+  approaches?: ApproachEvent[];
   stageHistory?: MetricStageEvent[];
   candidatePromotion?: { outcome: string; actorId: string | null; updatedAt: Date; leadSyncedAt: Date | null } | null;
   saleEvents?: MetricSaleEvent[];
@@ -116,15 +119,10 @@ function resultsFor(leads: MetricLead[], range: DashboardRange) {
   let proposalsSent = 0;
   for (const lead of leads) {
     followUpsCompleted += lead.followUps.filter((followUp) => followUp.state === 'COMPLETED' && followUp.completedAt && inRange(followUp.completedAt, range)).length;
-    for (const event of getApproachEvents(lead.activities, lead.stageHistory, lead.candidatePromotion)) {
+    for (const event of lead.approaches ?? getApproachEvents(lead.activities, lead.stageHistory, lead.candidatePromotion)) {
       if (inRange(event.createdAt, range)) member(event.actorId).approaches += 1;
     }
-    const history = lead.stageHistory?.length ? lead.stageHistory : (lead.activities ?? []).flatMap((activity) => {
-      if (activity.type && activity.type !== 'STAGE_CHANGE') return [];
-      // Untyped legacy records are accepted only with the system's exact transition note.
-      const match = activity.note?.match(/^Etapa alterada para (INTEREST|IN_CONVERSATION|QUALIFIED|PROPOSAL|MEETING|FOLLOW_UP)\.$/);
-      return match ? [{ actorId: activity.actorId, toStage: match[1] as LeadStage, createdAt: activity.createdAt }] : [];
-    });
+    const history = getStageEvents(lead.activities ?? [], lead.stageHistory);
     for (const event of history) {
       if (!inRange(event.createdAt, range)) continue;
       if (isInterestStage(event.toStage)) member(event.actorId).interests += 1;
@@ -196,7 +194,7 @@ export async function getTeamGoalActualsByPeriod(
 
   const dataFrom = periods.reduce((earliest, period) => period.start < earliest ? period.start : earliest, periods[0].start);
   const dataTo = periods.reduce((latest, period) => period.end > latest ? period.end : latest, periods[0].end);
-  const [legacyWonLeads, activities, stageHistory, saleEvents, followUps, importedByPeriod] = await Promise.all([
+  const [legacyWonLeads, activities, stageHistory, saleEvents, followUps, approaches, importedByPeriod] = await Promise.all([
     database.lead.findMany({
       where: { stage: 'WON', wonAt: { gte: dataFrom, lt: dataTo }, saleEvents: { none: {} } },
       select: { id: true, stage: true, saleValue: true, mrr: true, wonAt: true, wonById: true }
@@ -218,6 +216,7 @@ export async function getTeamGoalActualsByPeriod(
     where: { state: 'COMPLETED', completedAt: { gte: dataFrom, lt: dataTo } },
     select: { leadId: true, dueDate: true, completedAt: true, ownerId: true, state: true }
     }),
+    loadApproaches({ from: dataFrom, to: dataTo }, database),
     Promise.all(periods.map((period) => getImportedMetricTotalsForExactRange(period.start, period.end, database)))
   ]);
 
@@ -230,18 +229,21 @@ export async function getTeamGoalActualsByPeriod(
   const historyByLead = byLead(stageHistory);
   const salesByLead = byLead(saleEvents);
   const followUpsByLead = byLead(followUps);
+  const approachesByLead = byLead(approaches);
   const leadById = new Map(legacyWonLeads.map((lead) => [lead.id, lead]));
   const leadIds = new Set([
     ...leadById.keys(),
     ...activities.map((row) => row.leadId),
     ...stageHistory.map((row) => row.leadId),
     ...saleEvents.map((row) => row.leadId),
-    ...followUps.map((row) => row.leadId)
+    ...followUps.map((row) => row.leadId),
+    ...approaches.map((row) => row.leadId)
   ]);
   const metricLeads: MetricLead[] = [...leadIds].map((id) => ({
     ...(leadById.get(id) ?? { id, stage: 'CONTACTED', saleValue: null, mrr: null, wonAt: null, wonById: null }),
     hasSaleHistory: false,
     activities: activitiesByLead.get(id) ?? [],
+    approaches: approachesByLead.get(id) ?? [],
     stageHistory: historyByLead.get(id) ?? [],
     saleEvents: salesByLead.get(id) ?? [],
     followUps: followUpsByLead.get(id) ?? []

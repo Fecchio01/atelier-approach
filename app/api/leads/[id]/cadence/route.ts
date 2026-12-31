@@ -29,8 +29,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const current = await tx.cadenceEnrollment.findUnique({ where: { leadId } });
       if (action === 'START' || action === 'RESUME') {
         if (lead.stage === 'WON' || lead.stage === 'DISCARDED' || lead.stage === 'PROPOSAL' || lead.stage === 'MEETING') throw new Error('A etapa atual exige revisão manual; a cadência não pode ser iniciada.');
-        const baseline = lead.lastMeaningfulInteractionAt;
-        if (!baseline) throw new Error('Registre primeiro uma abordagem ou interação confirmada no CRM.');
+        // A first approach registers a contact without touching lastMeaningfulInteractionAt.
+        const baseline = lead.lastMeaningfulInteractionAt
+          ?? (await tx.activity.findFirst({ where: { leadId, type: 'CONTACT' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt
+          ?? (await tx.stageHistory.findFirst({ where: { leadId, toStage: 'CONTACTED' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt;
+        if (!baseline) throw new Error('Registre primeiro uma abordagem ou interação confirmada no funil.');
         const recentReply = current ? await tx.messagingMessage.findFirst({ where: { leadId, direction: 'INBOUND', createdAt: { gt: current.lastActivityAt } }, select: { id: true } }) : null;
         if (recentReply) throw new Error('Há resposta registrada. Revise a conversa e inicie uma nova cadência manualmente depois.');
         const nextDueAt = getCadenceDueAt(baseline, cadencePolicy.initialBusinessDays);

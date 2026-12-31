@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { readGoalPeriodSelection, writeGoalPeriodSelection, type GoalPeriodSelection } from '@/lib/goal-period-selection';
 import type { CustomGoalMetric } from '@/lib/custom-goals';
@@ -31,7 +31,10 @@ export function GoalCenter({
   weeklyActuals,
   monthlyActuals,
   weeklyCustomActuals,
-  monthlyCustomActuals
+  monthlyCustomActuals,
+  weeklySummary,
+  monthlySummary,
+  canEdit = false
 }: {
   weeklyPeriod: GoalPeriodWindow;
   monthlyPeriod: GoalPeriodWindow;
@@ -43,6 +46,9 @@ export function GoalCenter({
   monthlyActuals: GoalMetricActuals;
   weeklyCustomActuals: Record<string, number>;
   monthlyCustomActuals: Record<string, number>;
+  weeklySummary?: ReactNode;
+  monthlySummary?: ReactNode;
+  canEdit?: boolean;
 }) {
   const [selectedKind, setSelectedKind] = useState<'WEEKLY' | 'MONTHLY'>('WEEKLY');
   const selectionChangedByUser = useRef(false);
@@ -66,31 +72,25 @@ export function GoalCenter({
     }
   }
 
-  return <div className="mt-7">
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-white/42">Período da equipe</p>
-        <p className="mt-1 text-sm text-white/55">Escolha o ciclo que deseja configurar.</p>
-      </div>
-      <div role="tablist" aria-label="Período das metas" className="inline-flex rounded-xl border border-white/[0.09] bg-[#101519] p-1">
-        {([['WEEKLY', 'Semanal'], ['MONTHLY', 'Mensal']] as const).map(([kind, label]) => <button
-          key={kind}
-          id={`goal-tab-${kind.toLowerCase()}`}
-          type="button"
-          role="tab"
-          aria-selected={selectedKind === kind}
-          aria-controls={`goal-panel-${kind.toLowerCase()}`}
-          onClick={() => selectPeriod(kind)}
-          className={`min-h-10 min-w-24 rounded-lg px-4 text-sm font-medium transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] active:scale-[0.98] ${selectedKind === kind ? 'bg-[var(--atelier-green)] text-[#101507]' : 'text-white/55 hover:bg-white/[0.05] hover:text-white'}`}
-        >{label}</button>)}
-      </div>
+  return <div>
+    <div role="tablist" aria-label="Período das metas" className="grid auto-cols-fr grid-flow-col rounded-control bg-surface-2 p-0.5 sm:inline-grid sm:min-w-64">
+      {([['WEEKLY', 'Semanal'], ['MONTHLY', 'Mensal']] as const).map(([kind, label]) => <button
+        key={kind}
+        id={`goal-tab-${kind.toLowerCase()}`}
+        type="button"
+        role="tab"
+        aria-selected={selectedKind === kind}
+        aria-controls={`goal-panel-${kind.toLowerCase()}`}
+        onClick={() => selectPeriod(kind)}
+        className={`min-h-tap rounded-[calc(var(--radius-control)-2px)] px-4 text-body desk:min-h-8 ${selectedKind === kind ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}
+      >{label}</button>)}
     </div>
 
-    <div id="goal-panel-weekly" role="tabpanel" aria-labelledby="goal-tab-weekly" aria-label="Metas semanais da equipe" hidden={selectedKind !== 'WEEKLY'} className="mt-5">
-      <GoalForm key={`WEEKLY:${weeklyPeriod.start.toISOString()}`} kind="WEEKLY" period={weeklyPeriod} goal={weeklyGoal} actuals={weeklyActuals} customActuals={weeklyCustomActuals} monthlyStartDay={monthlyStartDay} now={now} />
+    <div id="goal-panel-weekly" role="tabpanel" aria-labelledby="goal-tab-weekly" hidden={selectedKind !== 'WEEKLY'} className="mt-4">
+      <GoalForm key={`WEEKLY:${weeklyPeriod.start.toISOString()}`} kind="WEEKLY" period={weeklyPeriod} goal={weeklyGoal} actuals={weeklyActuals} customActuals={weeklyCustomActuals} monthlyStartDay={monthlyStartDay} now={now} summary={weeklySummary} canEdit={canEdit} />
     </div>
-    <div id="goal-panel-monthly" role="tabpanel" aria-labelledby="goal-tab-monthly" aria-label="Metas mensais da equipe" hidden={selectedKind !== 'MONTHLY'} className="mt-5">
-      <GoalForm key={`MONTHLY:${monthlyPeriod.start.toISOString()}`} kind="MONTHLY" period={monthlyPeriod} goal={monthlyGoal} actuals={monthlyActuals} customActuals={monthlyCustomActuals} monthlyStartDay={monthlyStartDay} now={now} />
+    <div id="goal-panel-monthly" role="tabpanel" aria-labelledby="goal-tab-monthly" hidden={selectedKind !== 'MONTHLY'} className="mt-4">
+      <GoalForm key={`MONTHLY:${monthlyPeriod.start.toISOString()}`} kind="MONTHLY" period={monthlyPeriod} goal={monthlyGoal} actuals={monthlyActuals} customActuals={monthlyCustomActuals} monthlyStartDay={monthlyStartDay} now={now} summary={monthlySummary} canEdit={canEdit} />
     </div>
   </div>;
 }

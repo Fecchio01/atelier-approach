@@ -4,15 +4,16 @@ import * as React from 'react';
 
 vi.mock('../../lib/auth', () => ({ getCurrentUser: vi.fn(async () => ({ id: 'ana', name: 'Ana' })) }));
 vi.mock('../../lib/member-profile', () => ({ getMemberProfiles: vi.fn(async () => [{ id: 'ana', name: 'Ana' }]) }));
+// The page refreshes itself through the router, which only exists inside Next.
+vi.mock('../../components/dashboard-shared-sync', () => ({ DashboardSharedSync: () => null }));
 vi.mock('../../lib/daily-reports', () => ({ getDailyReportForDate: vi.fn(async () => null) }));
+vi.mock('../../components/dashboard-actions', () => ({ DashboardActions: () => null }));
 vi.mock('../../components/daily-close-control', () => ({ DailyCloseControl: () => null }));
 vi.mock('../../components/team-goal-progress', () => ({ TeamGoalProgress: () => null }));
-vi.mock('@phosphor-icons/react/dist/ssr', () => {
-  const Icon = () => null;
-  return { ArrowRightIcon: Icon, ArrowSquareOutIcon: Icon, CalendarCheckIcon: Icon, ChartBarIcon: Icon,
-    CheckCircleIcon: Icon, CurrencyDollarIcon: Icon, FunnelIcon: Icon, MagnifyingGlassIcon: Icon,
-    PaperPlaneTiltIcon: Icon, TargetIcon: Icon, UserIcon: Icon, UsersThreeIcon: Icon };
-});
+// Every icon renders nothing, whichever ones the dashboard and its charts use.
+vi.mock('@phosphor-icons/react/dist/ssr', async (importOriginal) => Object.fromEntries(
+  Object.keys(await importOriginal<Record<string, unknown>>()).map((name) => [name, () => null])
+));
 
 import { getDashboardMetrics, getTeamGoalActualsByPeriod, upsertTeamGoal } from '../../lib/metrics';
 import { prisma } from '../../lib/db';
@@ -63,7 +64,7 @@ describe('dashboard follow-up query and presentation', () => {
         kind: 'WEEKLY', start: new Date('2040-06-04T03:00:00Z'), end: new Date('2040-06-11T03:00:00Z')
       }]);
       expect(actuals).toMatchObject({ sales: 2, revenue: 700, mrr: 70 });
-      const { default: Home } = await import('../../app/(app)/page');
+      const { default: Home } = await import('../../app/(app)/painel/page');
       const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ period: 'day' }) }));
       expect(html).toContain('2 negócios ganhos');
       expect(html).toContain('R$ 700');
@@ -71,7 +72,8 @@ describe('dashboard follow-up query and presentation', () => {
     } finally {
       await prisma.lead.deleteMany({ where: { id: { in: ids } } });
     }
-  });
+  // Loading the whole dashboard page for the first time can pass the default five seconds.
+  }, 30_000);
 
   test('loads five future pending reminders independently of all period completions', async () => {
     vi.stubGlobal('React', React);
@@ -91,8 +93,9 @@ describe('dashboard follow-up query and presentation', () => {
       .mockResolvedValueOnce([{
         id: 'upcoming', leadId: 'lead', ownerId: 'ana', state: 'PENDING',
         dueDate: new Date('2026-09-13T03:00:00Z'), completedAt: null, lead: { id: 'lead', name: 'Oficina Futura' }
-      }] as never);
-    const { default: Home } = await import('../../app/(app)/page');
+      }] as never)
+      .mockResolvedValue([]);
+    const { default: Home } = await import('../../app/(app)/painel/page');
     const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ period: 'week' }) }));
     expect(saleEventQuery.mock.calls[0][0]).toMatchObject({ where: { reversedAt: null } });
     expect(followUps.mock.calls[0][0]).not.toHaveProperty('take');
@@ -243,7 +246,8 @@ describe('getDashboardMetrics', () => {
 
     expect(metrics.sales).toBe(2000);
     expect(metrics.mrr).toBe(594);
-    expect(metrics.goalActuals).toMatchObject({ approaches: 17, sales: 2, revenue: 2000, mrr: 594 });
+    // One approach per company, however many contacts; the one approached in August stays there.
+    expect(metrics.goalActuals).toMatchObject({ approaches: 3, sales: 2, revenue: 2000, mrr: 594 });
     expect(metrics.personalResults).toMatchObject({
       ana: { sales: 1200, won: 1 },
       bia: { sales: 800, won: 1 }
@@ -296,7 +300,8 @@ describe('getDashboardMetrics', () => {
       { start: new Date('2026-09-07T00:00:00.000Z'), end: new Date('2026-09-14T00:00:00.000Z') }
     );
 
-    expect(metrics).toMatchObject({ sales: 0, mrr: 0, won: 0, personalResults: { bia: { approaches: 1, sales: 0, won: 0 } } });
+    // A later contact is not a new approach either.
+    expect(metrics).toMatchObject({ sales: 0, mrr: 0, won: 0, approaches: 0, personalResults: {} });
   });
 
   test('separates pending follow-ups due today from overdue work', () => {
@@ -343,8 +348,8 @@ describe('getDashboardMetrics', () => {
       { start: new Date('2026-09-07T00:00:00.000Z'), end: new Date('2026-09-14T00:00:00.000Z') }
     );
 
-    expect(metrics.goalActuals).toMatchObject({ approaches: 2, interests: 1, meetings: 0, sales: 1, revenue: 500, mrr: 50 });
-    expect(metrics.personalResults.ana).toMatchObject({ approaches: 2, interests: 1, meetings: 0, won: 1, sales: 500 });
+    expect(metrics.goalActuals).toMatchObject({ approaches: 1, interests: 1, meetings: 0, sales: 1, revenue: 500, mrr: 50 });
+    expect(metrics.personalResults.ana).toMatchObject({ approaches: 1, interests: 1, meetings: 0, won: 1, sales: 500 });
   });
 
   test('counts explicit meeting history without treating follow-ups as meetings', () => {

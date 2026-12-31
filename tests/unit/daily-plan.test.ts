@@ -19,7 +19,7 @@ vi.mock('@/lib/db', () => {
       findUnique: async ({ where }: Row) => db.campaigns.find((row) => row.id === where.id || row.idempotencyKey === where.idempotencyKey) ?? null,
       aggregate: async ({ where }: Row) => ({ _sum: { maxCandidates: db.campaigns.filter((row) => matches(row, where.idempotencyKey)).reduce((total, row) => total + row.maxCandidates, 0) } }),
       create: async ({ data }: Row) => {
-        const row = { id: `c${db.campaigns.length + 1}`, status: 'QUEUED', workflowRunId: null, checkpointVersion: 0, ...data };
+        const row = { id: `c${db.campaigns.length + 1}`, status: 'QUEUED', workflowRunId: null, checkpointVersion: 0, updatedAt: new Date(), ...data };
         db.campaigns.push(row);
         return row;
       },
@@ -88,6 +88,29 @@ describe('daily research plan', () => {
     expect(db.campaigns[0]).toMatchObject({ status: 'QUEUED', criteria: { replacesRoutine: true } });
   });
 
+  it('runs a request on its day with the daily research turned off', async () => {
+    db.settings!.prospectingEnabled = false;
+    await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: tomorrow, items: [{ niche: 'barbearia', count: 3 }] }]);
+    expect(db.started).toEqual([]);
+    vi.useFakeTimers({ now: Date.parse(`${tomorrow}T12:00:00-03:00`) });
+    try {
+      await cron();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(db.started).toEqual(['c1']);
+    // The routine stays off: only the requested search exists.
+    expect(db.campaigns).toHaveLength(1);
+  });
+
+  it.each([['today', today], ['tomorrow', tomorrow]])('warns, before confirming, that a request for %s will not run while paused', async (_when, date) => {
+    db.settings!.paused = true;
+    const reply = await applyDarwinActions([{ type: 'PLAN_RESEARCH', date, items: [{ niche: 'barbearia', count: 3 }] }]);
+    expect(reply).toMatch(/^A automação está pausada: esta pesquisa não vai rodar/);
+    expect(reply).not.toMatch(/Pronto|Comecei|Programei|Os resultados aparecem/);
+    expect(db.started).toEqual([]);
+  });
+
   it('refuses dates in the past and changes several settings at once', async () => {
     expect(await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: '2020-01-01', items: [{ niche: 'academia' }] }])).toContain('Só consigo');
     await applyDarwinActions([{ type: 'SET_PAUSED', enabled: true }, { type: 'SET_DAILY_LIMIT', limit: 15 }, { type: 'SET_DAILY_CLOSE', hour: 20 }]);
@@ -116,5 +139,19 @@ describe('daily research plan', () => {
     expect(db.campaigns[0]).toMatchObject({ city: 'Campinas', region: 'Campinas, SP', criteria: { require: ['whatsapp'], lockCity: true } });
     expect(db.crm.followUpDelayDays).toBe(5);
     expect(await applyDarwinActions([{ type: 'SHOW_SETTINGS' }])).toContain('Campinas/SP');
+  });
+
+  it('marks only a request naming a city as tied to it', async () => {
+    await applyDarwinActions([{ type: 'SET_CITIES', cities: [{ city: 'Campinas', state: 'SP' }, { city: 'Santos', state: 'SP' }] }]);
+    await applyDarwinActions([{ type: 'PLAN_RESEARCH', date: tomorrow, items: [{ niche: 'barbearia', count: 3, city: 'Recife', state: 'PE' }, { niche: 'academia', count: 2 }] }]);
+    expect(db.campaigns.map((row) => row.criteria.pinnedCity)).toEqual([true, false]);
+  });
+
+  it('keeps the other chosen cities for the routine to move on to', async () => {
+    await applyDarwinActions([{ type: 'SET_CITIES', cities: [{ city: 'Campinas', state: 'SP' }, { city: 'Santos', state: 'SP' }] }]);
+    await cron();
+    const row = db.campaigns[0];
+    expect(row.criteria.pinnedCity).toBe(false);
+    expect(row.criteria.otherCities).toEqual([{ city: row.city === 'Santos' ? 'Campinas' : 'Santos', state: 'SP' }]);
   });
 });

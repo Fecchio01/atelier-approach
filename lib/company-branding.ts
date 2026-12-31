@@ -12,16 +12,11 @@ export function getCompanyInitials(name: string) {
   return selectedWords.map((word) => word[0].toLocaleUpperCase('pt-BR')).join('') || 'EM';
 }
 
+/** A small square with the initials: it is shown as a thumbnail, on black and on white. */
 export function getCompanyBrandImage(name: string) {
-  const title = escapeXml(clampText(name, 42));
   const initials = escapeXml(getCompanyInitials(name));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="667" viewBox="0 0 1200 667"><defs><linearGradient id="surface" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b241e"/><stop offset="1" stop-color="#111615"/></linearGradient><linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a3e635" stop-opacity=".19"/><stop offset="1" stop-color="#a3e635" stop-opacity=".035"/></linearGradient></defs><rect width="1200" height="667" rx="32" fill="url(#surface)"/><circle cx="1080" cy="145" r="210" fill="#a3e635" fill-opacity=".035"/><circle cx="1080" cy="145" r="150" fill="none" stroke="#a3e635" stroke-opacity=".12" stroke-width="2"/><path d="M0 570h1200" stroke="#ffffff" stroke-opacity=".08"/><text x="96" y="184" fill="#a3e635" font-family="Arial,sans-serif" font-size="20" font-weight="700" letter-spacing="5">IDENTIDADE DA EMPRESA</text><rect x="96" y="238" width="120" height="120" rx="28" fill="url(#mark)" stroke="#a3e635" stroke-opacity=".2"/><text x="156" y="314" text-anchor="middle" fill="#d8f99a" font-family="Arial,sans-serif" font-size="54" font-weight="700" letter-spacing="2">${initials}</text><text x="96" y="470" fill="#f4f6f4" font-family="Arial,sans-serif" font-size="38" font-weight="600">${title}</text><text x="96" y="610" fill="#a8b0aa" font-family="Arial,sans-serif" font-size="17" letter-spacing="3">PRESENÇA DIGITAL</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#55555c"/><text x="48" y="61" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="36" font-weight="700">${initials}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-function clampText(value: string, maxLength: number) {
-  // eslint-disable-next-line no-control-regex
-  return value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
 function escapeXml(value: string) {

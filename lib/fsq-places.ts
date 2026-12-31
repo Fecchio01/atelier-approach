@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 
 import type { ExternalBusiness, SearchBounds } from './osm';
 import { buildDuckDbInstanceConfig } from './overture';
+import { insideCity } from './research/city-outline';
 import { normalizeSearchTerm } from './research/niche-terms';
 
 // Foursquare Open Source Places, read straight from its catalog: no charge and no quota per search.
@@ -178,21 +179,26 @@ async function connect() {
   return connection;
 }
 
+class FsqTimeoutError extends Error {
+  constructor() { super('A consulta Foursquare excedeu o tempo limite.'); }
+}
+
 async function runFsqQuery(sql: string, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let connection: DuckDBConnection | undefined;
   const query = async () => {
-    connectionPromise ??= connect();
+    // A failed connect is never kept; a slow one is, so the next attempt finds it further along.
+    connectionPromise ??= connect().catch((error) => { connectionPromise = null; throw error; });
     connection = await connectionPromise;
     return (await connection.runAndReadAll(sql)).getRowObjectsJS();
   };
   try {
     return await Promise.race([query(), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => { connection?.interrupt(); reject(new Error('A consulta Foursquare excedeu o tempo limite.')); }, timeoutMs);
+      timer = setTimeout(() => { connection?.interrupt(); reject(new FsqTimeoutError()); }, timeoutMs);
     })]);
   } catch (error) {
     // A broken attach or an expired token must not stay cached in a warm instance.
-    connectionPromise = null;
+    if (!(error instanceof FsqTimeoutError)) connectionPromise = null;
     throw error;
   } finally {
     if (timer) clearTimeout(timer);
@@ -203,9 +209,11 @@ const toPlaces = (rows: Array<Record<string, unknown>>) => rows.map(normalizeFsq
 
 export async function searchFsqByName(input: { name: string; bounds: SearchBounds | null; state: string }, timeoutMs: number) {
   const rows = await runFsqQuery(buildFsqNameQuery(input), timeoutMs);
-  return toPlaces(rows.filter((row) => fitsNameKind(input.name, row.category)));
+  return toPlaces(rows.filter((row) => fitsNameKind(input.name, row.category)))
+    .filter((business) => insideCity(business, input.bounds?.outline));
 }
 
 export async function searchFsqByNiche(input: { niche: string; terms?: string[]; bounds: SearchBounds; state: string; limit?: number }, timeoutMs: number) {
-  return toPlaces(await runFsqQuery(buildFsqNicheQuery(input), timeoutMs));
+  return toPlaces(await runFsqQuery(buildFsqNicheQuery(input), timeoutMs))
+    .filter((business) => insideCity(business, input.bounds.outline));
 }

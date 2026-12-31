@@ -1,9 +1,12 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useState, type RefObject } from 'react';
+import { SlidersHorizontalIcon } from '@phosphor-icons/react';
 
 import type { ExternalBusiness } from '@/lib/osm';
 import { REGIONS } from '@/lib/regions';
+import { Button, Field, fieldClass } from './ui';
+import { Sheet } from './ui/sheet';
 
 export type SearchResultBatch = {
   businesses: ExternalBusiness[];
@@ -11,10 +14,14 @@ export type SearchResultBatch = {
   hasMore: boolean;
 };
 
+/** `limit` is the daily one of paid lookups; `wait` the one of searches per minute. */
+export type SearchFailure = { kind: 'limit' | 'wait' | 'error'; message: string };
+
 type SearchFormProps = {
+  formRef?: RefObject<HTMLFormElement | null>;
   onResults: (batch: SearchResultBatch) => void;
   onSearchStart: (submittedFilters: SearchFilters) => void;
-  onFailure: () => void;
+  onFailure: (failure: SearchFailure) => void;
   filters: SearchFilters;
   onFiltersChange: (filters: SearchFilters) => void;
 };
@@ -31,8 +38,8 @@ export type SearchFilters = {
 export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
   niche: '', businessName: '', country: 'BR', region: '', city: '', includeWorked: false
 };
-export function SearchForm({ onResults, onSearchStart, onFailure, filters, onFiltersChange }: SearchFormProps) {
-  const [error, setError] = useState<string | null>(null);
+export function SearchForm({ formRef, onResults, onSearchStart, onFailure, filters, onFiltersChange }: SearchFormProps) {
+  const [advanced, setAdvanced] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,96 +62,72 @@ export function SearchForm({ onResults, onSearchStart, onFailure, filters, onFil
     });
 
     onSearchStart({ niche, businessName, country, region, city, includeWorked });
-    setError(null);
+    setAdvanced(false);
     setIsLoading(true);
+    let kind: SearchFailure['kind'] = 'error';
 
     try {
       const response = await fetch(`/api/search?${params}`);
       // A server timeout returns an error page instead of JSON.
       const payload = (await response.json().catch(() => ({ error: 'A pesquisa demorou mais do que o esperado. Tente de novo ou escolha um estado e uma cidade.' }))) as Partial<SearchResultBatch> & { error?: string };
 
+      if (response.status === 429) kind = response.headers.get('Retry-After') ? 'wait' : 'limit';
       if (!response.ok || !payload.businesses || typeof payload.searchId !== 'string' || typeof payload.hasMore !== 'boolean') {
         throw new Error(payload.error ?? 'Não foi possível concluir a pesquisa.');
       }
 
       onResults({ businesses: payload.businesses, searchId: payload.searchId, hasMore: payload.hasMore });
     } catch (requestError) {
-      onFailure();
-      setError(requestError instanceof Error ? requestError.message : 'Não foi possível concluir a pesquisa.');
+      // A request that never left has the browser's own message, in English.
+      const message = requestError instanceof TypeError ? 'Sem conexão. Confira a internet e tente de novo.'
+        : requestError instanceof Error ? requestError.message : 'Não foi possível concluir a pesquisa.';
+      onFailure({ kind, message });
     } finally {
       setIsLoading(false);
     }
   }
 
+  const extras = [filters.businessName.trim() ? `Nome: ${filters.businessName.trim()}` : null, filters.includeWorked ? 'Com as já trabalhadas' : null].filter(Boolean);
+
   return (
-    <form aria-busy={isLoading} className="grid min-w-0 gap-5 rounded-2xl border border-white/[0.09] bg-[var(--atelier-surface)] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.12)] sm:p-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto] md:items-end" onSubmit={handleSubmit}>
-      <label className="grid min-w-0 gap-2 text-sm font-medium">
-        Nicho
-        <input
-          name="niche"
-          required={!filters.businessName.trim()}
-          maxLength={80}
-          value={filters.niche}
-          onChange={(event) => onFiltersChange({ ...filters, niche: event.target.value })}
-          placeholder="Ex.: barbearia, clínica, oficina"
-          className="min-h-11 min-w-0 rounded-lg border border-white/20 bg-[#171e22] px-3 text-white outline-none placeholder:text-white/40 focus:border-[var(--atelier-green)]"
-        />
-      </label>
-      <label className="grid min-w-0 gap-2 text-sm font-medium">
-        Nome da empresa (opcional)
-        <input
-          name="businessName"
-          maxLength={120}
-          value={filters.businessName}
-          onChange={(event) => onFiltersChange({ ...filters, businessName: event.target.value })}
-          placeholder="Ex.: Barbearia do João"
-          className="min-h-11 min-w-0 rounded-lg border border-white/20 bg-[#171e22] px-3 text-white outline-none placeholder:text-white/40 focus:border-[var(--atelier-green)]"
-        />
-      </label>
-      <label className="grid min-w-0 gap-2 text-sm font-medium">
-        País
-        <select name="country" required value={filters.country} onChange={(event) => onFiltersChange({ ...filters, country: event.target.value })} className="min-h-11 min-w-0 rounded-lg border border-white/20 bg-[#171e22] px-3 text-white outline-none focus:border-[var(--atelier-green)]">
-          <option value="BR">Brasil</option>
-        </select>
-      </label>
-      <label className="grid min-w-0 gap-2 text-sm font-medium">
-        Região / estado
-        <select
-          name="region"
-          value={filters.region}
-          onChange={(event) => onFiltersChange({ ...filters, region: event.target.value, city: '' })}
-          className="min-h-11 min-w-0 rounded-lg border border-white/20 bg-[#171e22] px-3 text-white outline-none placeholder:text-white/40 focus:border-[var(--atelier-green)]"
-        >
-          <option value="">Todos os estados</option>
-          {REGIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      </label>
-      <label className="grid min-w-0 gap-2 text-sm font-medium">
-        Cidade (opcional)
-        <input
-          name="city"
-          disabled={!filters.region}
-          value={filters.city}
-          onChange={(event) => onFiltersChange({ ...filters, city: event.target.value })}
-          placeholder={filters.region ? 'Ex.: Campinas' : 'Selecione um estado primeiro'}
-          className="min-h-11 min-w-0 rounded-lg border border-white/20 bg-[#171e22] px-3 text-white outline-none placeholder:text-white/40 disabled:cursor-not-allowed disabled:opacity-40 focus:border-[var(--atelier-green)]"
-        />
-      </label>
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="min-h-11 w-full rounded-lg bg-[var(--atelier-green)] px-5 font-semibold text-black transition-[transform,opacity] duration-[var(--atelier-motion-duration)] ease-[var(--atelier-motion-easing)] hover:bg-[#d2ff55] active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 xl:w-auto"
-      >
-        {isLoading ? 'Pesquisando…' : 'Pesquisar'}
-      </button>
-      <div className="grid gap-3 border-t border-white/[0.08] pt-4 text-sm md:col-span-2 lg:col-span-3 xl:col-span-6 xl:grid-cols-[1fr_auto] xl:items-center">
-        <p className="text-white/55">Se informar o nome, a busca procura a empresa mesmo que ela não seja do nicho selecionado.</p>
-        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3">
-          <input name="includeWorked" checked={filters.includeWorked} onChange={(event) => onFiltersChange({ ...filters, includeWorked: event.target.checked })} type="checkbox" className="shrink-0 accent-[var(--atelier-green)]" />
-          Mostrar empresas já trabalhadas
+    <form ref={formRef} aria-busy={isLoading} className="mt-4 min-w-0" onSubmit={handleSubmit}>
+      <div className="grid min-w-0 grid-cols-2 items-end gap-3 md:grid-cols-[2fr_1.2fr_1.2fr_auto]">
+        <Field className="col-span-2 md:col-span-1" label="Nicho" name="niche" required={!filters.businessName.trim()} maxLength={80} value={filters.niche}
+          onChange={(event) => onFiltersChange({ ...filters, niche: event.target.value })} placeholder="Ex.: barbearia" />
+        <label className="grid min-w-0 gap-1.5 text-body font-medium text-ink">
+          Região / estado
+          <select name="region" value={filters.region} onChange={(event) => onFiltersChange({ ...filters, region: event.target.value, city: '' })} className={`${fieldClass} font-normal`}>
+            <option value="">Todos os estados</option>
+            {REGIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
         </label>
+        <Field label="Cidade (opcional)" name="city" disabled={!filters.region} value={filters.city}
+          onChange={(event) => onFiltersChange({ ...filters, city: event.target.value })} placeholder={filters.region ? 'Ex.: Campinas' : 'Escolha o estado'} className="disabled:[&_input]:opacity-45" />
+        <Button type="submit" variant="primary" disabled={isLoading} className="col-span-2 md:col-span-1">{isLoading ? 'Pesquisando…' : 'Pesquisar'}</Button>
       </div>
-      {error ? <p role="alert" className="rounded-lg border border-red-300/25 bg-[#281a1e] p-3 text-sm leading-6 text-red-200 md:col-span-2 lg:col-span-3 xl:col-span-6">{error}</p> : null}
+      <div className="mt-1 flex flex-wrap items-center gap-x-3">
+        <Button variant="quiet" className="-ml-4" aria-haspopup="dialog" onClick={() => setAdvanced(true)}><SlidersHorizontalIcon size={18} aria-hidden="true" />Mais filtros</Button>
+        {extras.length ? <p className="min-w-0 text-caption text-ink-3 [overflow-wrap:anywhere]">{extras.join(' · ')}</p> : null}
+      </div>
+      {/* Closed, the fields stay in the form and are sent with it. */}
+      <Sheet open={advanced} onClose={() => setAdvanced(false)} title="Mais filtros">
+        <div className="mt-3 grid gap-4">
+          <Field label="Nome da empresa (opcional)" name="businessName" maxLength={120} value={filters.businessName}
+            onChange={(event) => onFiltersChange({ ...filters, businessName: event.target.value })} placeholder="Ex.: Barbearia do João"
+            hint="Com o nome, a busca acha a empresa mesmo fora do nicho." />
+          <label className="grid gap-1.5 text-body font-medium text-ink">
+            País
+            <select name="country" required value={filters.country} onChange={(event) => onFiltersChange({ ...filters, country: event.target.value })} className={`${fieldClass} font-normal`}>
+              <option value="BR">Brasil</option>
+            </select>
+          </label>
+          <label className="flex min-h-tap items-center gap-3 text-body text-ink">
+            <input name="includeWorked" checked={filters.includeWorked} onChange={(event) => onFiltersChange({ ...filters, includeWorked: event.target.checked })} type="checkbox" className="size-5 shrink-0 accent-[var(--ui-brand)]" />
+            Mostrar empresas já trabalhadas
+          </label>
+          <div className="flex justify-end"><Button onClick={() => setAdvanced(false)}>Pronto</Button></div>
+        </div>
+      </Sheet>
     </form>
   );
 }

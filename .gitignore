@@ -4,6 +4,7 @@ node_modules/
 /public/pdfjs/
 /assets/darwin/renders/
 .next/
+.next-*/
 .next-e2e/
 .next-local/
 .next-metas/
@@ -20,3 +21,4 @@ test-results/
 /.swc
 /.workflow-data/
 /.workflow-vitest/
+usage-report/

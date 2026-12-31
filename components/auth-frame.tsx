@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/brand-logo';
 
+/** Screens before signing in: the product's colours, in the theme of the device. */
 export function AuthFrame({ eyebrow, title, description, children }: { eyebrow: string; title: string; description: string; children: ReactNode }) {
-  return <main className="flex min-h-dvh items-center justify-center bg-[#080c0e] px-5 py-10 text-white" style={{ backgroundImage: 'radial-gradient(circle at 80% 0%, rgba(167,216,26,.12), transparent 45%)' }}>
-    <div className="w-full max-w-[440px]">
+  return <main data-default-brand className="flex min-h-dvh items-center justify-center bg-canvas p-page py-10 text-ink">
+    <div className="w-full max-w-[26rem]">
       <BrandLogo className="mb-7 w-[150px]" priority />
-      <div className="atelier-route-enter rounded-2xl border border-[var(--atelier-line)] bg-[var(--atelier-surface)] p-6 shadow-[0_24px_60px_rgba(0,0,0,.35)] sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--atelier-green)]">{eyebrow}</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-[-0.045em]">{title}</h1>
-        <p className="mt-3 text-sm leading-6 text-white/55">{description}</p>
+      <div className="route-enter rounded-sheet bg-surface-1 p-6 shadow-raised sm:p-8">
+        <p className="text-caption font-semibold text-brand-ink">{eyebrow}</p>
+        <h1 className="mt-1 text-largetitle font-bold [overflow-wrap:anywhere]">{title}</h1>
+        <p className="mt-2 text-body text-ink-3">{description}</p>
         {children}
       </div>
     </div>

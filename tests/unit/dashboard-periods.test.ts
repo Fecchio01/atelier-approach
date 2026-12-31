@@ -97,18 +97,14 @@ describe('dashboard trend data', () => {
     }, 'week');
 
     expect(trend).toHaveLength(7);
-    expect(trend[0]).toMatchObject({ approaches: 3, interests: 1 });
+    expect(trend[0]).toMatchObject({ approaches: 1, interests: 1 });
   });
 
   test('summarizes a monthly cycle into readable seven-day groups', () => {
-    const trend = getDashboardTrend([{
-      id: 'monthly-lead', stage: 'CONTACTED', saleValue: null, mrr: null, followUps: [],
-      activities: [
-        { actorId: 'ana', type: 'CONTACT', createdAt: new Date('2026-10-02T15:00:00.000Z') },
-        { actorId: 'ana', type: 'CONTACT', createdAt: new Date('2026-10-10T15:00:00.000Z') },
-        { actorId: 'ana', type: 'CONTACT', createdAt: new Date('2026-10-31T15:00:00.000Z') }
-      ]
-    }], {
+    const trend = getDashboardTrend(['2026-10-02', '2026-10-10', '2026-10-31'].map((day) => ({
+      id: day, stage: 'CONTACTED', saleValue: null, mrr: null, followUps: [],
+      activities: [{ actorId: 'ana', type: 'CONTACT' as const, createdAt: new Date(`${day}T15:00:00.000Z`) }]
+    })), {
       start: new Date('2026-10-01T03:00:00.000Z'), end: new Date('2026-11-01T03:00:00.000Z')
     }, 'month');
 
@@ -128,8 +124,9 @@ describe('dashboard trend data', () => {
     expect(html).toContain('Interesses');
     expect(html).toContain('Nenhuma movimentação registrada neste período.');
     expect(html).toContain('seg 05: 0 abordagens e 0 interesses');
-    expect(html).toContain('data-dashboard-motion-card="section"');
-    expect(html).toContain('bg-[var(--atelier-surface)]');
+    expect(html).toContain('bg-surface-1');
+    // Nothing to draw: no empty chart takes the screen.
+    expect(html).not.toContain('<svg');
   });
 
   test('renders interactive chart lines and points when the period has activity', () => {
@@ -144,7 +141,7 @@ describe('dashboard trend data', () => {
     expect(html).toContain('data-testid="dashboard-interests-segment-0"');
     expect(html).toContain('data-testid="dashboard-interests-point-0"');
     expect(html).not.toContain('linha contínua');
-    expect(html).toContain('seg 05: 2 abordagens e 1 interesses');
+    expect(html).toContain('seg 05: 2 abordagens e 1 interesse');
     expect(html).toContain('Passe o cursor pelo gráfico para traçar os resultados.');
     expect(html).toContain('Interesses</span>');
     expect(html).not.toContain('stroke-dasharray="7 5"');
@@ -156,6 +153,7 @@ describe('dashboard trend data', () => {
     }));
 
     expect(html).toContain('seg 21: 0 abordagens e 0 interesses');
+    expect(html).toContain('Abordagens: 0');
     expect(html).not.toContain('ciclo mensal');
   });
 });

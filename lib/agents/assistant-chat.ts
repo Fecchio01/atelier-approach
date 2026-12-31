@@ -1,3 +1,5 @@
+import { plural } from '@/lib/labels';
+import { parseMoney } from '@/lib/company-fields';
 import { forbiddenMessage } from '@/lib/roles';
 import { getCurrentOrganization } from '@/lib/organizations';
 import { isPrimaryOrganization } from '@/lib/tenant';
@@ -15,8 +17,10 @@ import { buildRecommendations, buildReport, getRecentReportRange } from '@/lib/r
 import { getSaoPauloDateKey } from '@/lib/research/autonomous';
 import { createDarwinGoalSuggestion, type GoalSuggestionResult } from '@/lib/agents/goal-planner';
 import type { GoalMetricKey } from '@/lib/metrics';
+import { normalizeFunnelStage, stageLabels } from '@/lib/funnel';
 
 const MAX_OUTPUT_TOKENS = 600;
+const QUESTIONS_SPENT = 'Você chegou ao limite de 100 perguntas ao Darwin por hoje. Amanhã ele volta a responder com inteligência artificial.';
 const APPROACH_DRAFT_MAX_TOKENS = 260;
 
 const approachDraftSchema = z.object({
@@ -36,7 +40,7 @@ export type AssistantChatSources = {
   reportAvailable: boolean;
   engine: 'GEMINI' | 'LOCAL';
   /** Why the local answer was used: AI switched off in the server settings, or the AI call failed. */
-  localReason?: 'DISABLED' | 'ERROR';
+  localReason?: 'DISABLED' | 'ERROR' | 'QUOTA';
   lead: { id: string; name: string; category: string | null; stage: string; hasWebsite: boolean; hasInstagram: boolean; hasWhatsapp: boolean } | null;
 };
 
@@ -50,7 +54,7 @@ export async function answerAssistantChat(
   message: string,
   leadId?: string,
   conversation: Array<{ role: 'user' | 'assistant'; text: string }> = [],
-  permissions: { canManage: boolean } = { canManage: true }
+  permissions: { canManage: boolean; /** Spends one of the day's questions to the model; false when none is left. */ takeQuestion?: () => Promise<boolean> } = { canManage: true }
 ): Promise<{ reply: string; draftText?: string; sources: AssistantChatSources }> {
   const goalRequest = detectGoalWriteRequest(message);
   if (goalRequest) {
@@ -79,9 +83,14 @@ export async function answerAssistantChat(
     };
   }
 
+  // What needs no model goes on after the day's questions are spent.
+  const configured = isGeminiFreeTierConfigured();
+  const withModel = configured && await (permissions.takeQuestion?.() ?? true);
+  const spent = configured && !withModel;
+
   // Sellers can ask Darwin anything, but only owners and managers change how he works.
   if (permissions.canManage && mightBeSettingsRequest(message)) {
-    const actions = await interpretDarwinCommand(message, conversation);
+    const actions = withModel ? await interpretDarwinCommand(message, conversation) : null;
     // Without the AI, the plain "às 20h" phrasing still works.
     const schedule = actions ? null : detectScheduleCommand(message);
     const fallback: DarwinAction[] = schedule
@@ -98,20 +107,23 @@ export async function answerAssistantChat(
 
   const context = await loadAssistantContext(message, leadId);
   if (context.sources.lead && /rascunh|mensagem|abord|contat|falar com/.test(message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR'))) {
-    const outreach = await generateApproachDraft(message, context.data, conversation);
+    const outreach = withModel ? await generateApproachDraft(message, context.data, conversation) : null;
     return {
-      reply: outreach
+      reply: (spent ? `${QUESTIONS_SPENT} ` : '') + (outreach
         ? `Rascunho personalizado para ${context.sources.lead.name}. ${outreach.rationale} Edite e copie quando estiver pronto; Darwin não envia mensagens.`
-        : `Preparei uma versão curta para ${context.sources.lead.name} com as informações disponíveis. Acrescente um detalhe específico da empresa para deixá-la mais pessoal. O texto é editável; Darwin não envia mensagens.`,
+        : `Preparei uma versão curta para ${context.sources.lead.name} com as informações disponíveis. Acrescente um detalhe específico da empresa para deixá-la mais pessoal. O texto é editável; Darwin não envia mensagens.`),
       draftText: outreach?.message ?? buildLocalApproachDraft(message, context.data),
-      sources: { ...context.sources, engine: outreach ? 'GEMINI' : 'LOCAL' }
+      sources: { ...context.sources, engine: outreach ? 'GEMINI' : 'LOCAL', ...(spent ? { localReason: 'QUOTA' as const } : {}) }
     };
   }
   let reply = context.localReply;
   let engine: AssistantChatSources['engine'] = 'LOCAL';
   let localReason: AssistantChatSources['localReason'] = 'DISABLED';
 
-  if (isGeminiFreeTierConfigured()) {
+  if (spent) {
+    localReason = 'QUOTA';
+    reply = `${QUESTIONS_SPENT} ${reply}`;
+  } else if (withModel) {
     localReason = 'ERROR';
     try {
       const generated = await generateGeminiReply(message, context.data, conversation);
@@ -242,9 +254,7 @@ function resolveNearbyGoalPeriod(message: string, index: number, end: number): G
 }
 
 function parseGoalNumber(raw: string) {
-  if (raw.includes(',')) return Number(raw.replaceAll('.', '').replace(',', '.'));
-  if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) return Number(raw.replaceAll('.', ''));
-  return Number(raw);
+  return parseMoney(raw) ?? Number(raw.replaceAll('.', '').replace(',', '.'));
 }
 
 function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
@@ -256,7 +266,7 @@ function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
   }> : {};
   const labels: Record<string, string> = {
     approaches: 'abordagens', interests: 'interesses', meetings: 'reuniões', proposalsSent: 'propostas enviadas',
-    sales: 'vendas', revenue: 'receita', mrr: 'MRR', followUpsCompleted: 'follow-ups concluídos', conversionRate: 'conversão'
+    sales: 'vendas', revenue: 'receita', mrr: 'mensalidade (MRR)', followUpsCompleted: 'retornos concluídos', conversionRate: 'conversão'
   };
   const estimatedRates: Partial<Record<GoalMetricKey, string>> = {
     interests: '20%', meetings: '10%', proposalsSent: '5%', sales: '2%', revenue: 'preço médio do catálogo',
@@ -294,7 +304,7 @@ function formatGoalWriteReply(results: GoalSuggestionResult[], value: unknown) {
     const updateNote = result.status === 'created'
       ? ' Abordagens seguem o limite diário de prospecção.'
       : ' Recalculei os indicadores com os dados disponíveis e apliquei as correções informadas.';
-    return `${name}: ${savedLabel} ${result.metricsSaved} campo(s) na área Metas${targets.length ? ` — ${targets.join(' · ')}` : ''}.${updateNote}${projectionNote}${estimateNote}${custom}${evidenceNote}`;
+    return `${name}: ${savedLabel} ${plural(result.metricsSaved, 'campo', 'campos')} na área Metas${targets.length ? ` — ${targets.join(' · ')}` : ''}.${updateNote}${projectionNote}${estimateNote}${custom}${evidenceNote}`;
   });
   return periods.join(' ');
 }
@@ -425,7 +435,7 @@ async function loadAssistantContext(message: string, leadId?: string): Promise<C
     wins: report.conversion.wins,
     conversionPercent: report.conversion.rateSource === 'reported'
       ? report.conversion.reportedRate ?? null
-      : Number((report.conversion.rate * 100).toFixed(1)),
+      : Number(report.goalActuals.conversionRate.toFixed(1)),
     interests: report.goalActuals.interests,
     meetings: report.goalActuals.meetings,
     proposalsSent: report.goalActuals.proposalsSent,
@@ -589,28 +599,27 @@ function buildLocalReply(message: string, input: {
 }) {
   const lowerMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
   const now = new Date();
-  const today = getSaoPauloDateKey(now);
   const currentHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(now));
   const state = !input.researchAvailable
-    ? `Não consegui consultar o status da pesquisa de hoje (${today}); tente novamente em instantes.`
+    ? `Não consegui consultar o andamento da pesquisa de hoje; tente novamente em instantes.`
     : input.research
-    ? `A pesquisa de hoje (${today}) está ${researchStatusLabel(input.research.status)} e registrou ${input.research.candidateCount} candidata(s).`
+    ? `A pesquisa de hoje está ${researchStatusLabel(input.research.status)} e trouxe ${plural(input.research.candidateCount, 'empresa', 'empresas')}.`
     : input.automation?.paused
       ? 'A automação de pesquisa está pausada para a equipe.'
       : input.automation?.enabled === false
         ? 'A pesquisa automática está desativada nas configurações da equipe.'
         : input.automation && currentHour < Number(input.automation.scheduledTime.slice(0, 2))
           ? `A pesquisa de hoje ainda não começou; está programada para ${input.automation.scheduledTime} (Brasília).`
-          : `Não há uma campanha da pesquisa autônoma registrada para hoje (${today}); a execução pode não ter iniciado.`;
+          : `A pesquisa de hoje ainda não aparece aqui; pode não ter começado.`;
   const weekly = input.weekly;
   const lead = input.lead;
   if (lead) {
     const channels = [lead.hasWhatsapp ? 'WhatsApp cadastrado' : null, lead.hasInstagram ? 'Instagram cadastrado' : null, lead.hasWebsite ? 'site cadastrado' : null].filter(Boolean);
-    const stageLabel = leadStageLabel(lead.stage);
+    const stageLabel = stageLabels[normalizeFunnelStage(lead.stage)];
     if (/proxim|proximo|passo|faco|fazer|sugest/.test(lowerMessage)) {
       const nextStep: Record<string, string> = {
         NEW: 'Confira os dados e escolha um canal de primeiro contato.',
-        CONTACTED: 'Registre o retorno combinado ou programe um follow-up se ainda não respondeu.',
+        CONTACTED: 'Registre o retorno combinado ou programe um retorno se ainda não respondeu.',
         IN_CONVERSATION: 'Registre a necessidade que a empresa relatou e combine um próximo passo com data.',
         QUALIFIED: 'Confirme necessidade, decisor e prazo antes de preparar uma proposta.',
         PROPOSAL: 'Verifique se a proposta foi recebida e registre a data do próximo retorno.',
@@ -624,24 +633,24 @@ function buildLocalReply(message: string, input: {
     return `${lead.name}${lead.category ? ` · ${lead.category}` : ''} está na etapa “${stageLabel}”. ${channels.length ? `Há ${channels.join(', ')}.` : 'Não há canais digitais cadastrados.'} Posso preparar um rascunho de abordagem ou sugerir um próximo passo. Só tenho acesso aos dados cadastrais básicos desta empresa.`;
   }
   if (/empresa|lead|conta|oportunidade/.test(lowerMessage) && !input.lead) {
-    return 'Para analisar uma empresa específica, abra o chat pelo card dela no CRM ou na fila de próximas ações. Assim consulto o cadastro certo sem adivinhar qual empresa você quis dizer.';
+    return 'Para analisar uma empresa específica, abra o chat pelo card dela no funil ou na fila de próximas ações. Assim consulto o cadastro certo sem adivinhar qual empresa você quis dizer.';
   }
   const report = input.reportAvailable && weekly
-    ? `No relatório semanal: ${weekly.approaches} abordagens, ${weekly.wins} vendas e conversão de ${weekly.conversionPercent ?? 'não informada'}%; ${weekly.followUpsPending} follow-ups pendentes, ${weekly.followUpsCompleted} concluídos e ${weekly.followUpsOverdue} atrasados.`
+    ? `Nesta semana: ${plural(weekly.approaches, 'abordagem', 'abordagens')}, ${plural(weekly.wins, 'venda', 'vendas')}${weekly.conversionPercent == null ? '' : ` e conversão de ${weekly.conversionPercent}%`}. Retornos: ${plural(weekly.followUpsPending, 'pendente', 'pendentes')}, ${plural(weekly.followUpsCompleted, 'concluído', 'concluídos')} e ${plural(weekly.followUpsOverdue, 'atrasado', 'atrasados')}.`
     : 'Não consegui consultar o relatório semanal agora; não vou estimar os números.';
   const alerts = weekly?.recommendations.length
     ? `Pontos de atenção registrados: ${weekly.recommendations.map(({ message }) => message).join(' ')} `
     : '';
   if (/pesquis|rodou|execu[cç][aã]o/.test(lowerMessage)) {
     const candidates = input.research?.candidates.length
-      ? ` Algumas candidatas: ${input.research.candidates.slice(0, 4).map((candidate) => `${candidate.name}${candidate.identityReviewNeeded ? ' (identidade pendente de revisão)' : ''}`).join('; ')}.`
+      ? ` Algumas delas: ${input.research.candidates.slice(0, 4).map((candidate) => `${candidate.name}${candidate.identityReviewNeeded ? ' (cadastro a conferir)' : ''}`).join('; ')}.`
       : '';
     return `${state}${candidates} ${input.research?.status === 'FAILED' ? 'A execução precisa ser verificada; não vou tratar a falha como pesquisa concluída.' : ''}`.trim();
   }
   if (/meta|objetivo/.test(lowerMessage)) {
     const labels: Record<string, string> = {
       approaches: 'abordagens', interests: 'interesses', meetings: 'reuniões', proposalsSent: 'propostas',
-      sales: 'vendas', revenue: 'valor vendido', mrr: 'MRR', followUpsCompleted: 'follow-ups', conversionRate: 'conversão'
+      sales: 'vendas', revenue: 'valor vendido', mrr: 'mensalidade (MRR)', followUpsCompleted: 'retornos', conversionRate: 'conversão'
     };
     const format = (key: string) => {
       const target = input.goals?.[key]?.targets;
@@ -678,14 +687,6 @@ function researchStatusLabel(status: string) {
   return labels[status] ?? 'com status desconhecido';
 }
 
-function leadStageLabel(stage: string) {
-  const labels: Record<string, string> = {
-    NEW: 'Nova', CONTACTED: 'Abordado', IN_CONVERSATION: 'Em conversa', QUALIFIED: 'Qualificado',
-    PROPOSAL: 'Proposta enviada', MEETING: 'Reunião', INTEREST: 'Com interesse', FOLLOW_UP: 'Follow-up',
-    WON: 'Ganho', NO_RESPONSE: 'Sem resposta', DISCARDED: 'Descartado'
-  };
-  return labels[stage] ?? stage;
-}
 
 async function generateGeminiReply(
   message: string,

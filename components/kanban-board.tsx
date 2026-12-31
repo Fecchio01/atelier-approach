@@ -1,22 +1,31 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import type { LeadStage } from '@prisma/client';
-import { ArrowsLeftRightIcon, TrashIcon } from '@phosphor-icons/react';
+import { FunnelSimpleIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 import { mainFunnelStages, normalizeFunnelStage, stageLabels, type FunnelStage } from '@/lib/funnel';
 import { LeadDetailModal } from './lead-detail-modal';
+import { ExportMenu } from './export-menu';
+import { provideExportFilters } from '@/lib/export-request';
 import { displayCompanyName } from '@/lib/display-name';
 import { visibleLeads } from '@/lib/kanban-visible-leads';
-import { getDashboardCardMotionProps, getMotionTransition } from './motion-primitives';
 import type { CommercialServiceOption } from '@/lib/commercial-ui';
-import { synchronizeHorizontalScroll } from '@/lib/horizontal-scroll-sync';
 import { searchCrmLeads } from '@/lib/crm-search';
 import { filterCrmBoardLeads, sortCrmBoardLeads, type CrmBoardFilter, type CrmBoardSort } from '@/lib/crm-board-view';
+import { planMove } from '@/lib/crm-move';
 import { ActiveClients } from './active-clients';
 import { CrmActionQueue } from './crm-action-queue';
 import type { CrmTaskFormMember } from './crm-task-form';
+import { FunnelCard } from './funnel-card';
+import { useCardDrag } from './use-card-drag';
+import { Button, fieldClass } from './ui';
+import { Menu, type MenuItem } from './ui/menu';
+import { useToast } from './ui/toast';
+import { DiscardReasonSheet } from './discard-reason-sheet';
+import type { Discard } from '@/lib/discard-reasons';
+import type { CardValue } from '@/lib/crm-card';
 
 export type CrmLead = {
   id: string;
@@ -42,37 +51,98 @@ export type CrmLead = {
   saleValue: string | null;
   mrr: string | null;
   wonAt?: string | null;
-  activities: { id: string; type: string; actorId: string; actorName?: string | null; note: string; channel: string | null; createdAt: string; origin?: 'HUMAN' | 'AGENT' | 'SYSTEM' }[];
+  discard?: Discard | null;
+  activities: { id: string; type: string; actorId: string; actorName?: string | null; discardReason?: string | null; discardNote?: string | null; note: string; channel: string | null; createdAt: string; origin?: 'HUMAN' | 'AGENT' | 'SYSTEM' }[];
   followUps: { id: string; dueDate: string; state: string; returnStage?: LeadStage | null }[];
   detailsLoaded?: boolean;
+  nextAction?: { label: string; at: string; ownerId: string | null; done?: boolean } | null;
+  cardValue?: CardValue | null;
 };
 
 
 /** Won deals are clients, listed in their own tab. */
 const boardStages = mainFunnelStages.filter((stage) => stage !== 'WON');
 
-export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId, expectedClients = 0 }: { leads: CrmLead[]; focusedLeadId?: string; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null; expectedClients?: number }) {
+const views = [
+  { view: 'FUNNEL', id: 'funnel', label: 'Funil' },
+  { view: 'ACTIONS', id: 'actions', label: 'Ações' },
+  { view: 'CLIENTS', id: 'clients', label: 'Clientes ativos' }
+] as const;
+type View = typeof views[number]['view'];
+
+const filters: { value: CrmBoardFilter; label: string }[] = [
+  { value: 'all', label: 'Todas' },
+  { value: 'with-next-action', label: 'Com próxima ação' },
+  { value: 'without-next-action', label: 'Sem próxima ação' },
+  { value: 'has-contact', label: 'Com telefone ou WhatsApp' },
+  { value: 'proposals-without-next-action', label: 'Propostas sem retorno' }
+];
+const sorts: { value: CrmBoardSort; label: string }[] = [
+  { value: 'current', label: 'Ordem atual' },
+  { value: 'next-action', label: 'Próxima ação' },
+  { value: 'oldest-stage', label: 'Há mais tempo na etapa' },
+  { value: 'sale-value', label: 'Maior valor de venda' },
+  { value: 'name', label: 'Nome A–Z' }
+];
+
+/** Where a card was released without having a column of its own on screen. */
+const dropBar: { stage: FunnelStage; label: string }[] = [
+  { stage: 'WON', label: 'Ganho' },
+  { stage: 'NO_RESPONSE', label: 'Sem resposta' },
+  { stage: 'DISCARDED', label: 'Descartar' }
+];
+
+/** A stage shown before the server's list caught up. `base` is what that list said at the time. */
+type Override = { stage: LeadStage; stageEnteredAt?: string; base?: string };
+
+const stageName = (stage: string) => stageLabels[normalizeFunnelStage(stage)];
+
+export function KanbanBoard({ leads, focusedLeadId, focusedProposal = false, services, followUpDelayDays, boardVersion = '', members = [], currentMemberId, canDelete = true, expectedClients = 0 }: { leads: CrmLead[]; focusedLeadId?: string; focusedProposal?: boolean; services: CommercialServiceOption[]; followUpDelayDays: number; boardVersion?: string; members?: CrmTaskFormMember[]; currentMemberId?: string | null; canDelete?: boolean; expectedClients?: number }) {
   const router = useRouter();
+  const notify = useToast();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(focusedLeadId ?? null);
-  const [stageOverrides, setStageOverrides] = useState<Record<string, LeadStage>>({});
+  const [intent, setIntent] = useState<'SALE' | 'MEETING' | undefined>();
+  const [stageOverrides, setStageOverrides] = useState<Record<string, Override>>({});
   const [pendingStageIds, setPendingStageIds] = useState<string[]>([]);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [clientQuery, setClientQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<CrmBoardSort>('current');
   const [boardFilter, setBoardFilter] = useState<CrmBoardFilter>('all');
-  const [activeView, setActiveView] = useState<'FUNNEL' | 'ACTIONS' | 'CLIENTS'>('FUNNEL');
+  const [activeView, setActiveView] = useState<View>('FUNNEL');
   const [clientNotice, setClientNotice] = useState('');
+  const [moveError, setMoveError] = useState('');
+  /** A discard waiting for its reason; `from` is the company as the card window knows it. */
+  const [discarding, setDiscarding] = useState<{ lead: CrmLead; fromWindow: boolean } | null>(null);
   const [confirmingTrash, setConfirmingTrash] = useState(false);
   const [emptyTrashBusy, setEmptyTrashBusy] = useState(false);
   const [emptyTrashError, setEmptyTrashError] = useState<string | null>(null);
   const [emptyTrashNotice, setEmptyTrashNotice] = useState<string | null>(null);
-  const topScrollRef = useRef<HTMLDivElement>(null);
-  const funnelScrollRef = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = useReducedMotion() === true;
+  const focusAfterMove = useRef<string | null>(null);
+  // Kept mounted once used, so that closing it hands the focus back.
+  const askedReason = useRef(false);
+  const errorBox = useRef<HTMLDivElement>(null);
+  const tabs = useRef<Array<HTMLButtonElement | null>>([]);
   const pageWasSuspended = useRef(false);
   const boardVersionRef = useRef(boardVersion);
   useEffect(() => { boardVersionRef.current = boardVersion; }, [boardVersion]);
-  useEffect(() => { setSelectedLeadId(focusedLeadId ?? null); }, [focusedLeadId]);
+  useEffect(() => { setIntent(undefined); setSelectedLeadId(focusedLeadId ?? null); }, [focusedLeadId]);
+  const [proposalRequest, setProposalRequest] = useState(focusedProposal);
+  useEffect(() => { if (focusedProposal) setProposalRequest(true); }, [focusedProposal, focusedLeadId]);
+  useEffect(() => {
+    // The search window asks for a record without leaving this screen.
+    const openCompany = (event: Event) => {
+      const { id, proposal } = (event as CustomEvent<{ id: string; proposal?: boolean }>).detail;
+      if (!leads.some((lead) => lead.id === id)) return;
+      event.preventDefault();
+      // What a move asked for belongs to that company, not to the one opened now.
+      setIntent(undefined);
+      setSelectedLeadId(id);
+      if (proposal) setProposalRequest(true);
+    };
+    window.addEventListener('atelier:open-company', openCompany);
+    return () => window.removeEventListener('atelier:open-company', openCompany);
+  }, [leads]);
   useEffect(() => {
     let stopped = false;
     async function checkForSharedChanges() {
@@ -98,14 +168,13 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     };
   }, [router]);
   useEffect(() => {
-    // Overrides are created only after PATCH succeeds. Retire them once the
-    // refreshed server props acknowledge the transition, so later tabs can win.
+    // An override is retired once the refreshed list moved on from what it said when it was made.
     setStageOverrides((previous) => {
-      const pending = Object.entries(previous).filter(([id, stage]) => {
+      const kept = Object.entries(previous).filter(([id, override]) => {
         const lead = leads.find((item) => item.id === id);
-        return lead && normalizeFunnelStage(lead.stage) !== normalizeFunnelStage(stage);
+        return lead && lead.stageEnteredAt === override.base && normalizeFunnelStage(lead.stage) !== normalizeFunnelStage(override.stage);
       });
-      return pending.length === Object.keys(previous).length ? previous : Object.fromEntries(pending);
+      return kept.length === Object.keys(previous).length ? previous : Object.fromEntries(kept);
     });
   }, [leads, stageOverrides]);
   useEffect(() => {
@@ -138,20 +207,149 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
       window.removeEventListener('pageshow', handlePageShow);
     };
   }, [router]);
-  const currentLeads = visibleLeads(leads, removedIds);
+  const currentLeads = useMemo(() => visibleLeads(leads, removedIds).map((lead) => {
+    const override = stageOverrides[lead.id];
+    return override ? { ...lead, stage: override.stage, stageEnteredAt: override.stageEnteredAt ?? lead.stageEnteredAt } : lead;
+  }), [leads, removedIds, stageOverrides]);
   const filteredLeads = useMemo(() => {
-    const leadsWithPendingStages = currentLeads.map((lead) => stageOverrides[lead.id] ? { ...lead, stage: stageOverrides[lead.id] } : lead);
+    const leadsWithPendingStages = currentLeads;
     return filterCrmBoardLeads(searchCrmLeads(leadsWithPendingStages, searchQuery), boardFilter);
-  }, [currentLeads, searchQuery, boardFilter, stageOverrides]);
+  }, [currentLeads, searchQuery, boardFilter]);
+  const columns = useMemo(() => {
+    const byStage = new Map<FunnelStage, CrmLead[]>();
+    for (const lead of sortCrmBoardLeads(filteredLeads, sortOrder)) {
+      const stage = normalizeFunnelStage(lead.stage);
+      byStage.set(stage, [...(byStage.get(stage) ?? []), lead]);
+    }
+    return byStage;
+  }, [filteredLeads, sortOrder]);
+  // Days and lateness are measured from when the list was last received.
+  const now = useMemo(() => Date.now(), [leads]);
+  const memberNames = useMemo(() => new Map(members.map((member) => [member.id, member.name])), [members]);
   const hasSearch = Boolean(searchQuery.trim());
-  const trashedLeads = currentLeads
-    .map((lead) => stageOverrides[lead.id] ? { ...lead, stage: stageOverrides[lead.id] } : lead)
-    .filter((lead) => lead.stage === 'DISCARDED');
-  const activeClients = currentLeads
-    .map((lead) => stageOverrides[lead.id] ? { ...lead, stage: stageOverrides[lead.id] } : lead)
-    .filter((lead) => lead.stage === 'WON');
+  const trashedLeads = currentLeads.filter((lead) => lead.stage === 'DISCARDED');
+  const activeClients = currentLeads.filter((lead) => lead.stage === 'WON');
   const selectedLead = currentLeads.find((lead) => lead.id === selectedLeadId);
   const selectedFollowUpOrigin = selectedLead?.followUpOriginStage ?? selectedLead?.followUps.find((item) => item.state === 'PENDING')?.returnStage ?? null;
+
+  // The spreadsheet carries what this screen is showing; the task list has no filter of companies.
+  const shown = useRef<Record<string, unknown>>({});
+  shown.current = activeView === 'CLIENTS' ? { view: 'clients', query: clientQuery }
+    : activeView === 'FUNNEL' ? { view: 'funnel', query: searchQuery, filter: boardFilter, sort: sortOrder } : {};
+  useEffect(() => provideExportFilters('companies', () => shown.current), []);
+
+  // The cards are memoised: their callbacks read the current list from here instead of changing.
+  const latest = useRef({ leads, currentLeads, pendingStageIds });
+  latest.current = { leads, currentLeads, pendingStageIds };
+
+  const override = (id: string, next: Override | null) => setStageOverrides((previous) => {
+    const rest = { ...previous };
+    delete rest[id];
+    return next ? { ...rest, [id]: { base: latest.current.leads.find((lead) => lead.id === id)?.stageEnteredAt, ...next } } : rest;
+  });
+  const setPending = (id: string, pending: boolean) => setPendingStageIds((previous) => [...previous.filter((item) => item !== id), ...(pending ? [id] : [])]);
+
+  /** Sends a change of stage; answers with the server's company, or with what to tell the person. */
+  async function send(url: string, method: 'PATCH' | 'POST', body: unknown, name: string): Promise<{ lead: CrmLead; undo?: string } | string> {
+    try {
+      const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const payload = await response.json() as { code?: string; currentStage?: string; error?: string; lead?: CrmLead; undo?: string };
+      if (response.ok && payload.lead) return { lead: payload.lead, undo: payload.undo };
+      if (payload.code === 'STAGE_CONFLICT' && payload.currentStage) return `Outra pessoa já mudou ${name}: ela está em ${stageName(payload.currentStage)}.`;
+      return payload.error ?? `Não consegui mover ${name}.`;
+    } catch {
+      return `Sem conexão: não consegui mover ${name}.`;
+    }
+  }
+
+  async function undoMove(lead: CrmLead, moved: CrmLead, token: string) {
+    const name = displayCompanyName(lead.name);
+    override(lead.id, { stage: lead.stage, stageEnteredAt: lead.stageEnteredAt });
+    setPending(lead.id, true);
+    const result = await send(`/api/leads/${encodeURIComponent(lead.id)}/undo-move`, 'POST', { token }, name);
+    setPending(lead.id, false);
+    if (typeof result === 'string') {
+      override(lead.id, { stage: moved.stage, stageEnteredAt: moved.stageEnteredAt });
+      setMoveError(result);
+    } else {
+      override(lead.id, { stage: result.lead.stage, stageEnteredAt: result.lead.stageEnteredAt });
+      notify({ message: `${name} voltou para ${stageName(result.lead.stage)}.` });
+    }
+    router.refresh();
+  }
+
+  /**
+   * `from` is given by the company window, which then shows what went wrong itself. A discard first asks
+   * for its reason.
+   */
+  async function move(id: string, target: FunnelStage, from?: CrmLead, discard?: Discard): Promise<string | null> {
+    const lead = from ?? latest.current.currentLeads.find((item) => item.id === id);
+    if (!lead || latest.current.pendingStageIds.includes(id)) return null;
+    const plan = planMove(lead.stage, target);
+    if (plan === 'none') return null;
+    setMoveError('');
+    if (!from && plan !== 'move') {
+      // The card stays where it is until the person saves; closing the company card gives it back.
+      setIntent(plan === 'sale' ? 'SALE' : 'MEETING');
+      setSelectedLeadId(id);
+      return null;
+    }
+    if (target === 'DISCARDED' && !discard) {
+      askedReason.current = true;
+      setDiscarding({ lead, fromWindow: Boolean(from) });
+      return null;
+    }
+    const name = displayCompanyName(lead.name);
+    if (!from) focusAfterMove.current = id;
+    override(id, { stage: target, stageEnteredAt: new Date().toISOString() });
+    setPending(id, true);
+    const result = await send(`/api/leads/${encodeURIComponent(id)}`, 'PATCH', { stage: target, expectedStage: lead.stage, expectedStageEnteredAt: lead.stageEnteredAt, ...(discard ? { discardReason: discard.reason, ...(discard.note ? { discardNote: discard.note } : {}) } : {}) }, name);
+    setPending(id, false);
+    if (typeof result === 'string') {
+      override(id, null);
+      if (!from) setMoveError(`${result} O cartão voltou.`);
+    } else {
+      override(id, { stage: result.lead.stage, stageEnteredAt: result.lead.stageEnteredAt });
+      const token = result.undo;
+      notify({
+        message: `${name} foi para ${target === 'DISCARDED' ? 'a Lixeira' : stageName(target)}.`,
+        onUndo: token ? () => void undoMove(lead, result.lead, token) : undefined
+      });
+    }
+    router.refresh();
+    return typeof result === 'string' ? result : null;
+  }
+
+  async function chooseReason(discard: Discard) {
+    const pending = discarding!;
+    setDiscarding(null);
+    // Concluded in one tap: the company window goes away with the company.
+    if (pending.fromWindow) setSelectedLeadId(null);
+    const problem = await move(pending.lead.id, 'DISCARDED', pending.fromWindow ? pending.lead : undefined, discard);
+    if (problem && pending.fromWindow) setMoveError(`${problem} O cartão voltou.`);
+  }
+
+  // The explanation may be out of sight when the card was far down the page.
+  useEffect(() => { if (moveError) errorBox.current?.scrollIntoView({ block: 'nearest' }); }, [moveError]);
+
+  const moveRef = useRef(move);
+  moveRef.current = move;
+  const moveCard = useCallback((id: string, stage: FunnelStage) => void moveRef.current(id, stage), []);
+  const { root, scroller, draggingId, onPointerDown, swallowClick } = useCardDrag((id, stage) => moveCard(id, stage as FunnelStage));
+  const openLead = useCallback((id: string) => {
+    if (swallowClick.current) return;
+    setIntent(undefined);
+    setSelectedLeadId(id);
+  }, [swallowClick]);
+  const draggingName = draggingId ? displayCompanyName(currentLeads.find((lead) => lead.id === draggingId)?.name ?? null) : '';
+
+  // A card moved by keyboard is a new element in another column: hand the focus back to it.
+  useEffect(() => {
+    const id = focusAfterMove.current;
+    if (!id || (document.activeElement && document.activeElement !== document.body)) return;
+    focusAfterMove.current = null;
+    root.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"] [data-no-drag] button`)?.focus({ preventScroll: true });
+  }, [stageOverrides, root]);
 
   async function emptyTrash() {
     setEmptyTrashBusy(true);
@@ -173,150 +371,160 @@ export function KanbanBoard({ leads, focusedLeadId, services, followUpDelayDays,
     }
   }
 
-  function renderColumn(stage: FunnelStage, title: string = stageLabels[stage], description?: string) {
-    const stageLeads = sortCrmBoardLeads(filteredLeads.filter((lead) => normalizeFunnelStage(stageOverrides[lead.id] ?? lead.stage) === stage), sortOrder);
-    return <section key={stage} aria-label={title} className="min-w-0 rounded-xl border border-white/[0.07] bg-[#0d1216]/72 p-2">
-      <header className="mb-3 flex min-h-8 items-center justify-between gap-2 px-1.5 pt-1">
-        <h2 className="flex items-center gap-2 text-xs font-semibold text-white/80"><span className={`h-2 w-2 rounded-full ${stage === 'WON' ? 'bg-[var(--atelier-green)]' : stage === 'PROPOSAL' ? 'bg-amber-400' : stage === 'QUALIFIED' ? 'bg-violet-400' : stage === 'IN_CONVERSATION' ? 'bg-sky-400' : stage === 'DISCARDED' ? 'bg-red-300' : 'bg-white/60'}`} />{title}</h2>
-        <span className={`rounded-md px-2 py-0.5 text-[11px] tabular-nums ${stage === 'WON' ? 'bg-[var(--atelier-green)]/10 text-[var(--atelier-green)]' : 'bg-white/5 text-white/45'}`}>{stageLeads.length}</span>
-      </header>
-      {description ? <p className="mb-3 px-1.5 text-xs leading-relaxed text-white/45">{description}</p> : null}
-      <div data-testid="crm-stage-lead-list" className="min-h-0 p-2">
-        <div className="grid gap-3">
-          {stageLeads.map((lead) => {
-            const latest = lead.activities[0];
-            const followUpOrigin = lead.followUpOriginStage ?? lead.followUps.find((item) => item.state === 'PENDING')?.returnStage;
-            const channels = [[lead.whatsapp, 'WhatsApp'], [lead.instagram, 'Instagram'], [lead.website, 'Site'], [lead.phone, 'Telefone']].filter(([value]) => Boolean(value));
-            return <motion.div key={lead.id} layoutId={`crm-lead-${lead.id}`} initial={false} transition={getMotionTransition(false, 'normal')}>
-              <motion.button {...getDashboardCardMotionProps(prefersReducedMotion)} id={`lead-${lead.id}`} data-lead-id={lead.id} type="button" aria-label={`Abrir detalhes de ${displayCompanyName(lead.name)}`} onClick={() => setSelectedLeadId(lead.id)} className="group grid min-h-[84px] w-full gap-3 rounded-lg border border-white/[0.075] bg-[#151b20] p-3 text-left shadow-[0_10px_24px_rgba(0,0,0,.12)] hover:border-white/20 hover:bg-[#192127] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-green)]">
-              <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug text-white/90">{displayCompanyName(lead.name)}</span>
-              {pendingStageIds.includes(lead.id) ? <span role="status" className="text-[10px] font-medium text-[var(--atelier-green)]">Salvando etapa…</span> : null}
-              {normalizeFunnelStage(lead.stage) === 'FOLLOW_UP' && followUpOrigin ? <span className="text-[10px] font-medium text-[var(--atelier-green)]/80">Veio de {stageLabels[normalizeFunnelStage(followUpOrigin)]}</span> : null}
-              <span className="flex items-center justify-between gap-2 text-[10px] text-white/40">
-                <span className="flex min-w-0 items-center gap-1.5"><span className={`h-2 w-2 shrink-0 rounded-full ${channels.length ? 'bg-[var(--atelier-green)]' : 'bg-white/35'}`} />{latest ? <time dateTime={latest.createdAt}>Há atividade</time> : 'Sem contato'}</span>
-                <span aria-label="Canais disponíveis" className="shrink-0 text-white/45">{channels.length ? channels.length === 1 ? channels[0][1] : `${channels.length} canais` : ''}</span>
-              </span>
-              </motion.button>
-            </motion.div>;
-          })}
-          {!stageLeads.length ? <p className="rounded-xl border border-dashed border-white/[0.07] px-3 py-8 text-center text-xs text-white/25">{hasSearch ? 'Nenhum resultado nesta etapa' : 'Nenhuma empresa'}</p> : null}
-        </div>
-      </div>
-    </section>;
+  function selectView(view: View) {
+    if (view === 'CLIENTS') setClientNotice('');
+    // Tasks created in the queue change what the cards say.
+    if (view === 'FUNNEL' && activeView === 'ACTIONS') router.refresh();
+    setActiveView(view);
   }
 
-  return <>
-    <div role="tablist" aria-label="Visões do CRM" className="mb-4 flex w-fit max-w-full gap-1 rounded-xl border border-white/[0.09] bg-[#0d1216]/70 p-1">
-      <button id="crm-funnel-tab" type="button" role="tab" aria-selected={activeView === 'FUNNEL'} aria-controls="crm-funnel-panel" onClick={() => setActiveView('FUNNEL')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'FUNNEL' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Funil</button>
-      <button id="crm-actions-tab" type="button" role="tab" aria-selected={activeView === 'ACTIONS'} aria-controls="crm-actions-panel" onClick={() => setActiveView('ACTIONS')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'ACTIONS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Ações</button>
-      <button id="crm-clients-tab" type="button" role="tab" aria-selected={activeView === 'CLIENTS'} aria-controls="crm-clients-panel" onClick={() => { setClientNotice(''); setActiveView('CLIENTS'); }} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${activeView === 'CLIENTS' ? 'bg-white/[0.09] text-white' : 'text-white/50 hover:text-white/80'}`}>Clientes ativos <span className="tabular-nums text-[var(--atelier-green)]">{expectedClients > activeClients.length ? `${activeClients.length}/${expectedClients}` : activeClients.length}</span></button>
+  function handleTabKey(event: KeyboardEvent, index: number) {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + views.length) % views.length;
+    selectView(views[next].view);
+    tabs.current[next]?.focus();
+  }
+
+  const menuItems: MenuItem[] = [
+    ...filters.map((filter, index) => ({ label: filter.label, heading: index === 0 ? 'Mostrar' : undefined, checked: boardFilter === filter.value, onSelect: () => setBoardFilter(filter.value) })),
+    ...sorts.map((sort, index) => ({ label: sort.label, heading: index === 0 ? 'Ordenar por' : undefined, checked: sortOrder === sort.value, onSelect: () => setSortOrder(sort.value) }))
+  ];
+
+  function goTo(stage: FunnelStage) {
+    const target = root.current?.querySelector(`[data-column="${stage}"]`);
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  function renderCards(stage: FunnelStage) {
+    const stageLeads = columns.get(stage) ?? [];
+    if (!stageLeads.length) {
+      const empty = hasSearch ? 'Nenhum resultado nesta etapa' : boardFilter !== 'all' ? 'Nada neste filtro' : 'Nenhuma empresa';
+      return <p className="px-3 py-6 text-center text-caption text-ink-4">{empty}</p>;
+    }
+    return stageLeads.map((lead) => <FunnelCard
+      key={lead.id}
+      lead={lead}
+      ownerName={ownerName(lead)}
+      now={now}
+      pending={pendingStageIds.includes(lead.id)}
+      onOpen={openLead}
+      onMove={moveCard}
+      onPointerDown={onPointerDown}
+    />);
+  }
+
+  function ownerName(lead: CrmLead) {
+    const id = lead.nextAction?.ownerId;
+    if (!id) return null;
+    return memberNames.get(id) ?? (id === '__team__' ? 'Equipe' : 'Fora da equipe');
+  }
+
+  const count = (stage: FunnelStage) => columns.get(stage)?.length ?? 0;
+  const columnClass = 'rounded-card p-1 transition-colors data-[over=true]:bg-brand-soft data-[over=true]:outline-2 data-[over=true]:outline-dashed data-[over=true]:outline-brand-ink';
+
+  function renderHeader(stage: FunnelStage, title: string, sticky = false) {
+    return <header className={`flex items-baseline justify-between gap-2 px-2 py-2 ${sticky ? '@[60rem]:sticky @[60rem]:top-0 @[60rem]:z-10 @[60rem]:bg-canvas' : ''}`}>
+      <h2 className="text-body font-semibold text-ink">{title}</h2>
+      <span className="text-caption tabular-nums text-ink-3">{count(stage)}</span>
+    </header>;
+  }
+
+  return <div ref={root} className="@container space-y-4" onClickCapture={(event) => { if (swallowClick.current) { event.preventDefault(); event.stopPropagation(); } }}>
+    {moveError ? <div ref={errorBox} role="alert" className="flex items-center gap-2 rounded-card bg-danger/10 py-1.5 pl-4 pr-1.5 text-body text-danger">
+      <span className="min-w-0 flex-1">{moveError}</span>
+      <button type="button" aria-label="Fechar aviso" onClick={() => setMoveError('')} className="flex size-tap shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-3"><XIcon size={18} aria-hidden="true" /></button>
+    </div> : null}
+    <div className="flex items-center gap-2">
+    <div role="tablist" aria-label="Visões do funil" className="flex w-full min-w-0 max-w-md flex-wrap rounded-control bg-surface-2 p-0.5">
+      {views.map(({ view, id, label }, index) => <button key={view} ref={(element) => { tabs.current[index] = element; }} id={`crm-${id}-tab`} type="button" role="tab" aria-selected={activeView === view} aria-controls={`crm-${id}-panel`} tabIndex={activeView === view ? 0 : -1} onClick={() => selectView(view)} onKeyDown={(event) => handleTabKey(event, index)} className={`min-h-tap flex-auto rounded-[calc(var(--radius-control)-2px)] px-3 text-body desk:min-h-9 ${activeView === view ? 'bg-surface-3 font-semibold text-ink shadow-raised' : 'text-ink-3 hover:text-ink'}`}>
+        {label}
+        {view === 'CLIENTS' ? <span className="tabular-nums text-brand-ink"> {expectedClients > activeClients.length ? `${activeClients.length}/${expectedClients}` : activeClients.length}</span> : null}
+      </button>)}
     </div>
-    {clientNotice ? <p role="status" className="mb-4 rounded-lg border border-[var(--atelier-green)]/40 bg-[var(--atelier-green)]/10 px-4 py-3 text-sm">{clientNotice}</p> : null}
+    <div className="ml-auto"><ExportMenu kind="companies" label="Mais ações do funil" /></div>
+    </div>
+    {clientNotice ? <p role="status" className="rounded-card bg-brand-soft px-4 py-3 text-body text-ink">{clientNotice}</p> : null}
     {activeView === 'CLIENTS' ? <div id="crm-clients-panel" role="tabpanel" aria-labelledby="crm-clients-tab">
-      <ActiveClients clients={activeClients} expected={expectedClients} onOpen={setSelectedLeadId} />
+      <ActiveClients clients={activeClients} expected={expectedClients} onOpen={openLead} query={clientQuery} onQuery={setClientQuery} />
     </div> : activeView === 'ACTIONS' ? <div id="crm-actions-panel" role="tabpanel" aria-labelledby="crm-actions-tab">
-      <CrmActionQueue leads={leads.map(({ id, name }) => ({ id, name }))} members={members} currentMemberId={currentMemberId} onOpenLead={setSelectedLeadId} />
-    </div> : <div id="crm-funnel-panel" role="tabpanel" aria-labelledby="crm-funnel-tab">
-    <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-      <label className="grid w-full gap-1.5 text-xs font-medium text-white/55 sm:max-w-md">
-        Buscar empresas
-        <input
-          type="search"
-          aria-label="Buscar empresas no CRM"
-          placeholder="Nome, telefone, WhatsApp, site ou endereço"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          className="min-h-11 w-full rounded-lg border border-white/[0.12] bg-[#151b20] px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[var(--atelier-green)]/60 focus:ring-2 focus:ring-[var(--atelier-green)]/20"
-        />
-      </label>
-      <div className="grid gap-2 sm:grid-cols-2 sm:items-end">
-        <label className="grid w-full gap-1.5 text-xs font-medium text-white/55 sm:w-60">
-          Filtrar empresas
-          <select aria-label="Filtrar empresas" value={boardFilter} onChange={(event) => setBoardFilter(event.target.value as CrmBoardFilter)} className="min-h-11 w-full rounded-lg border border-white/[0.12] bg-[#151b20] px-3 text-sm text-white outline-none focus:border-[var(--atelier-green)]/60 focus:ring-2 focus:ring-[var(--atelier-green)]/20">
-            <option value="all">Todas</option>
-            <option value="with-next-action">Com próxima ação</option>
-            <option value="without-next-action">Sem próxima ação</option>
-            <option value="has-contact">Com telefone ou WhatsApp</option>
-            <option value="proposals-without-next-action">Propostas sem retorno</option>
-          </select>
-        </label>
-        <label className="grid w-full gap-1.5 text-xs font-medium text-white/55 sm:w-60">
-          Ordenar empresas
-          <select aria-label="Ordenar empresas" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as CrmBoardSort)} className="min-h-11 w-full rounded-lg border border-white/[0.12] bg-[#151b20] px-3 text-sm text-white outline-none focus:border-[var(--atelier-green)]/60 focus:ring-2 focus:ring-[var(--atelier-green)]/20">
-            <option value="current">Ordem atual</option>
-            <option value="next-action">Próxima ação</option>
-            <option value="oldest-stage">Há mais tempo na etapa</option>
-            <option value="sale-value">Maior valor de venda</option>
-            <option value="name">Nome A–Z</option>
-          </select>
-        </label>
-        {hasSearch ? <div className="flex items-center justify-between gap-3 text-xs text-white/45">
-          <p role="status">{filteredLeads.length} {filteredLeads.length === 1 ? 'empresa encontrada' : 'empresas encontradas'}</p>
-          <button type="button" onClick={() => setSearchQuery('')} className="min-h-9 rounded-md px-2 font-medium text-[var(--atelier-green)] hover:bg-white/[0.05]">Limpar busca</button>
-        </div> : null}
+      <CrmActionQueue leads={leads.map(({ id, name }) => ({ id, name }))} revision={leads.map(({ version, nextAction }) => `${version}:${nextAction?.at}:${nextAction?.label}`).join()} members={members} currentMemberId={currentMemberId} onOpenLead={openLead} />
+    </div> : <div id="crm-funnel-panel" role="tabpanel" aria-labelledby="crm-funnel-tab" className="space-y-3">
+    <div className="flex items-center gap-2">
+      <input
+        type="search"
+        aria-label="Buscar empresas no funil"
+        placeholder="Buscar empresa"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        className={`${fieldClass} max-w-md`}
+      />
+      <div className="rounded-full bg-surface-2">
+        <Menu label="Filtrar e ordenar" items={menuItems} icon={<FunnelSimpleIcon size={22} weight={boardFilter !== 'all' || sortOrder !== 'current' ? 'fill' : 'regular'} aria-hidden="true" />} />
       </div>
     </div>
-    <p className="mb-2 flex items-center gap-2 text-xs text-white/40 md:hidden"><ArrowsLeftRightIcon size={15} aria-hidden="true" />Deslize para ver todas as etapas</p>
-    <div className="rounded-2xl border border-white/[0.1] bg-[#0d1216]/55 p-2.5 md:p-3">
-      <div className="mb-3 flex justify-center px-2">
-        <div ref={topScrollRef} data-testid="crm-funnel-top-scrollbar" role="region" aria-label="Arraste para navegar horizontalmente pelas etapas do funil" tabIndex={0} onScroll={(event) => synchronizeHorizontalScroll(event.currentTarget, funnelScrollRef.current)} className="atelier-scrollbar-accent w-full max-w-[42rem] overflow-x-auto overflow-y-hidden rounded-full focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)]">
-          <div aria-hidden="true" className="h-2" style={{ minWidth: '1320px' }} />
-        </div>
+    {hasSearch || boardFilter !== 'all' || sortOrder !== 'current' ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-3">
+      {hasSearch ? <><p role="status">{filteredLeads.length} {filteredLeads.length === 1 ? 'empresa encontrada' : 'empresas encontradas'}</p><Button variant="quiet" onClick={() => setSearchQuery('')}>Limpar busca</Button></> : null}
+      {boardFilter !== 'all' ? <Button variant="quiet" onClick={() => setBoardFilter('all')}>{filters.find((item) => item.value === boardFilter)!.label}<XIcon size={14} aria-label="remover filtro" /></Button> : null}
+      {sortOrder !== 'current' ? <Button variant="quiet" onClick={() => setSortOrder('current')}>Ordem: {sorts.find((item) => item.value === sortOrder)!.label}<XIcon size={14} aria-label="remover ordem" /></Button> : null}
+    </div> : null}
+    <nav aria-label="Ir para uma etapa" className="-mx-page flex gap-2 overflow-x-auto px-page [scrollbar-width:none] @[60rem]:hidden">
+      {[...boardStages, 'NO_RESPONSE' as const, 'DISCARDED' as const].map((stage) => <Button key={stage} className="shrink-0 rounded-full" onClick={() => goTo(stage)}>
+        {stage === 'DISCARDED' ? 'Lixeira' : stageLabels[stage]} <span className="font-normal tabular-nums text-ink-3">{count(stage)}</span>
+      </Button>)}
+    </nav>
+    <div ref={scroller} data-testid="crm-funnel-scroller" role="region" aria-label="Funil" tabIndex={0} className="-mx-page snap-x snap-proximity scroll-px-page overflow-x-auto px-page pb-2 data-[dragging=true]:snap-none @[60rem]:mx-0 @[60rem]:overflow-visible @[60rem]:px-0">
+      <div className="flex min-w-max items-stretch gap-2 @[60rem]:grid @[60rem]:min-w-0 @[60rem]:grid-cols-6">
+        {boardStages.map((stage) => <section key={stage} aria-label={stageLabels[stage]} data-column={stage} data-drop-stage={stage} className={`flex w-[min(17rem,80vw)] shrink-0 snap-start flex-col @[60rem]:w-auto @[60rem]:min-w-0 ${columnClass}`}>
+          {renderHeader(stage, stageLabels[stage], true)}
+          <div data-testid="crm-stage-lead-list" className="grid content-start gap-2">{renderCards(stage)}</div>
+        </section>)}
       </div>
-      <section data-testid="crm-main-funnel-scrollport" role="region" aria-label="Etapas principais do funil" tabIndex={0} className="atelier-scrollbar h-auto max-h-none overflow-y-visible overscroll-y-contain rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)] md:h-auto md:max-h-[min(68dvh,42rem)] md:overflow-y-auto">
-        <div ref={funnelScrollRef} role="region" aria-label="Funil CRM" tabIndex={0} onScroll={(event) => synchronizeHorizontalScroll(event.currentTarget, topScrollRef.current)} onWheel={(event) => {
-          if (!event.deltaY) return;
-          const verticalScrollport = event.currentTarget.closest<HTMLElement>('[data-testid="crm-main-funnel-scrollport"]');
-          if (!verticalScrollport || verticalScrollport.scrollHeight <= verticalScrollport.clientHeight) return;
-          event.preventDefault();
-          verticalScrollport.scrollTop += event.deltaY;
-        }} className="atelier-scrollbar-hidden-x min-w-0 max-w-full touch-auto overscroll-x-contain overflow-x-auto overflow-y-hidden pb-1 focus-visible:outline-2 focus-visible:outline-[var(--atelier-green)]">
-          <div className="grid grid-cols-6 items-start gap-2.5" style={{ minWidth: '1320px' }}>{boardStages.map((stage) => renderColumn(stage))}</div>
-        </div>
+    </div>
+    <div className="space-y-section pt-4">
+      <section aria-label="Sem resposta" data-column="NO_RESPONSE" data-drop-stage="NO_RESPONSE" className={columnClass}>
+        {renderHeader('NO_RESPONSE', 'Sem resposta')}
+        <div className="grid items-start gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{renderCards('NO_RESPONSE')}</div>
       </section>
-    </div>
-    <section className="mt-9 border-t border-white/[0.07] pt-6" aria-label="Outras situações">
-      <h2 className="mb-4 text-xs font-medium uppercase tracking-[0.15em] text-white/35">Outras situações</h2>
-      <div className="grid gap-4 md:grid-cols-2">{renderColumn('NO_RESPONSE')}</div>
-    </section>
-    <section className="mt-9 border-t border-red-300/[0.12] pt-6" aria-label="Lixeira">
-      {trashedLeads.length ? <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-white/45">{trashedLeads.length} {trashedLeads.length === 1 ? 'empresa na lixeira' : 'empresas na lixeira'}</p>
-        <button type="button" onClick={() => { setEmptyTrashError(null); setConfirmingTrash(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-300/35 px-3 text-xs font-semibold text-red-100 hover:bg-red-300/[0.07] active:scale-[0.98]"><TrashIcon size={16} aria-hidden="true" />Esvaziar lixeira</button>
-      </div> : null}
-      {emptyTrashNotice ? <p role="status" className="mb-3 text-sm text-white/70">{emptyTrashNotice}</p> : null}
-      {renderColumn('DISCARDED', 'Lixeira', 'Empresas descartadas ficam guardadas aqui, com o histórico preservado, sem voltar para a pesquisa.')}
+      <section aria-label="Lixeira" data-column="DISCARDED" data-drop-stage="DISCARDED" className={columnClass}>
+        {renderHeader('DISCARDED', 'Lixeira')}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
+          <p className="max-w-xl text-caption text-ink-3">Empresas descartadas ficam guardadas aqui, com o histórico preservado, sem voltar para a pesquisa.</p>
+          {canDelete && trashedLeads.length ? <Button className="text-danger" onClick={() => { setEmptyTrashError(null); setConfirmingTrash(true); }}><TrashIcon size={16} aria-hidden="true" />Esvaziar lixeira</Button> : null}
+        </div>
+        {emptyTrashNotice ? <p role="status" className="px-2 pb-2 text-body text-ink-2">{emptyTrashNotice}</p> : null}
+        <div className="grid items-start gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{renderCards('DISCARDED')}</div>
+      </section>
       {confirmingTrash ? <EmptyTrashConfirmation count={trashedLeads.length} busy={emptyTrashBusy} error={emptyTrashError} onCancel={() => setConfirmingTrash(false)} onConfirm={() => void emptyTrash()} /> : null}
-    </section>
+    </div>
     </div>}
-    <AnimatePresence>{selectedLead ? <LeadDetailModal key={selectedLead.id} lead={{ ...selectedLead, followUpOriginStage: selectedFollowUpOrigin }} services={services} followUpDelayDays={followUpDelayDays} onClose={() => setSelectedLeadId(null)} onDeleted={(id) => {
+    {draggingId ? <div data-drop-bar className="material-sheet fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-[55] mx-auto grid max-w-md grid-cols-3 gap-2 rounded-card p-2 shadow-float md:bottom-4">
+      {dropBar.map(({ stage, label }) => <div key={stage} data-drop-stage={stage} className={`grid min-h-14 place-items-center rounded-control border border-dashed border-line px-2 text-center text-body font-semibold data-[over=true]:border-brand-ink data-[over=true]:bg-brand-soft ${stage === 'DISCARDED' ? 'text-danger' : 'text-ink'}`}>{label}</div>)}
+    </div> : null}
+    <p role="status" aria-live="assertive" className="sr-only">{draggingId ? `Arrastando ${draggingName}. Solte em uma etapa; a tecla Esc cancela.` : ''}</p>
+    <AnimatePresence>{selectedLead ? <LeadDetailModal key={selectedLead.id} lead={{ ...selectedLead, followUpOriginStage: selectedFollowUpOrigin }} intent={intent} startProposal={proposalRequest} onProposalStarted={() => setProposalRequest(false)} services={services} followUpDelayDays={followUpDelayDays} onClose={() => { setIntent(undefined); setSelectedLeadId(null); }} onDeleted={(id) => {
       setRemovedIds((previous) => [...previous, id]);
       setSelectedLeadId(null);
       router.refresh();
     }} onStagePending={(stage) => {
-      if (stage) {
-        setStageOverrides((previous) => ({ ...previous, [selectedLead.id]: stage }));
-        setPendingStageIds((previous) => previous.includes(selectedLead.id) ? previous : [...previous, selectedLead.id]);
-      } else {
-        setStageOverrides((previous) => {
-          const next = { ...previous };
-          delete next[selectedLead.id];
-          return next;
-        });
-        setPendingStageIds((previous) => previous.filter((id) => id !== selectedLead.id));
-      }
-    }} onUpdated={(updatedStage) => {
-      setPendingStageIds((previous) => previous.filter((id) => id !== selectedLead.id));
+      override(selectedLead.id, stage ? { stage } : null);
+      setPending(selectedLead.id, Boolean(stage));
+    }} onMove={(stage, from) => move(from.id, stage, from)} onUpdated={(updatedStage) => {
+      setPending(selectedLead.id, false);
       if (!updatedStage) return;
       const stageChanged = normalizeFunnelStage(updatedStage) !== normalizeFunnelStage(selectedLead.stage);
       if (stageChanged) {
         setClientNotice(updatedStage === 'WON' ? `${displayCompanyName(selectedLead.name)} agora está em Clientes ativos.` : '');
-        setStageOverrides((previous) => ({ ...previous, [selectedLead.id]: updatedStage }));
-        setSelectedLeadId(null);
+        override(selectedLead.id, { stage: updatedStage });
+        // A sale or a move that opened the window is done; otherwise the person stays on the company.
+        if (updatedStage === 'WON' || intent) setSelectedLeadId(null);
       }
       router.refresh();
-    }} members={members} currentMemberId={currentMemberId} /> : null}</AnimatePresence>
-  </>;
+    }} members={members} currentMemberId={currentMemberId} canDelete={canDelete} /> : null}</AnimatePresence>
+    {askedReason.current ? <DiscardReasonSheet name={discarding ? displayCompanyName(discarding.lead.name) : null} onClose={() => setDiscarding(null)} onChoose={(discard) => void chooseReason(discard)} /> : null}
+  </div>;
 }
 
 export function EmptyTrashConfirmation({ count, busy, error, onCancel, onConfirm }: {
@@ -326,16 +534,16 @@ export function EmptyTrashConfirmation({ count, busy, error, onCancel, onConfirm
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  return <div className="fixed inset-0 z-40 grid place-items-center bg-[#030506]/80 p-4">
-    <section role="alertdialog" aria-modal="true" aria-labelledby="empty-trash-title" aria-describedby="empty-trash-description" className="w-full max-w-md rounded-2xl border border-red-300/25 bg-[#151c20] p-6 shadow-[0_24px_70px_rgba(0,0,0,.42)]">
-      <div className="mb-4 grid size-10 place-items-center rounded-lg border border-red-300/25 bg-red-300/[0.07] text-red-200"><TrashIcon size={20} aria-hidden="true" /></div>
-      <h3 id="empty-trash-title" className="text-lg font-semibold">Esvaziar lixeira?</h3>
-      <p id="empty-trash-description" className="mt-2 text-sm leading-relaxed text-white/60">Esta ação exclui permanentemente {count} {count === 1 ? 'empresa' : 'empresas'} da Lixeira. Não pode ser desfeita.</p>
-      {error ? <p role="alert" className="mt-4 text-sm text-red-200">{error}</p> : null}
-      <div className="mt-6 grid gap-2 sm:grid-cols-2">
-        <button type="button" disabled={busy} onClick={onCancel} className="min-h-11 rounded-lg border border-white/15 px-4 text-sm font-semibold text-white/75 disabled:opacity-50">Cancelar</button>
-        <button type="button" disabled={busy} onClick={onConfirm} className="min-h-11 rounded-lg border border-red-300/40 bg-red-300/10 px-4 text-sm font-semibold text-red-100 hover:bg-red-300/15 active:scale-[0.98] disabled:opacity-50">{busy ? 'Excluindo…' : 'Confirmar exclusão permanente'}</button>
-      </div>
-    </section>
-  </div>;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
+
+  return <dialog ref={dialog} data-ui="confirmation" role="alertdialog" aria-modal="true" aria-labelledby="empty-trash-title" aria-describedby="empty-trash-description" onCancel={(event) => { event.preventDefault(); if (!busy) onCancel(); }} className="material-sheet m-auto w-[min(28rem,calc(100vw-2rem))] rounded-sheet p-5 text-ink shadow-float backdrop:bg-scrim">
+    <h3 id="empty-trash-title" className="text-headline font-semibold">Esvaziar lixeira?</h3>
+    <p id="empty-trash-description" className="mt-2 text-body text-ink-3">Esta ação exclui permanentemente {count} {count === 1 ? 'empresa' : 'empresas'} da Lixeira. Não pode ser desfeita.</p>
+    {error ? <p role="alert" className="mt-3 text-body text-danger">{error}</p> : null}
+    <div className="mt-5 grid gap-2 sm:grid-cols-2">
+      <Button disabled={busy} onClick={onCancel}>Cancelar</Button>
+      <Button variant="danger" disabled={busy} onClick={onConfirm}>{busy ? 'Excluindo…' : 'Confirmar exclusão permanente'}</Button>
+    </div>
+  </dialog>;
 }

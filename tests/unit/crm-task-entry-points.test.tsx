@@ -4,9 +4,9 @@ import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@phosphor-icons/react', () => ({
-  ArrowSquareOutIcon: () => null, GlobeIcon: () => null, InstagramLogoIcon: () => null,
+  ArrowSquareOutIcon: () => null, FileTextIcon: () => null, GlobeIcon: () => null, InstagramLogoIcon: () => null,
   MapPinIcon: () => null, PhoneIcon: () => null, StorefrontIcon: () => null,
-  TrashIcon: () => null, WhatsappLogoIcon: () => null
+  TrashIcon: () => null, WhatsappLogoIcon: () => null, XIcon: () => null, CheckIcon: () => null, DotsThreeIcon: () => null, CircleNotchIcon: () => null
 }));
 
 import { LeadDetailModal } from '../../components/lead-detail-modal';

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { table } from '@/lib/db-schema';
 import { ProspectFeedbackReason } from '@prisma/client';
 import { saveCandidateFeedback } from '@/lib/research/feedback';
 
@@ -20,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const { id } = await params;
   const result = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "atelier"."ProspectCandidate" WHERE "id" = ${id} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM ${table('ProspectCandidate')} WHERE "id" = ${id} AND "organizationId" = ${await currentOrganizationId()} FOR UPDATE`;
     const candidate = await tx.prospectCandidate.findUnique({
       where: { id },
       select: {
@@ -62,7 +63,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   });
 
   if (result.kind === 'not_found') return Response.json({ error: 'Empresa pesquisada não encontrada.' }, { status: 404 });
-  if (result.kind === 'already_linked') return Response.json({ error: 'Esta empresa já foi registrada no CRM. Abra o funil para conferir o cadastro existente.' }, { status: 409 });
+  if (result.kind === 'already_linked') return Response.json({ error: 'Esta empresa já foi registrada no funil. Abra o funil para conferir o cadastro existente.' }, { status: 409 });
   if (result.kind === 'legacy_rejected') return Response.json({ error: 'Esta empresa já foi recusada na análise e não pode ser restaurada por aqui.' }, { status: 409 });
   if (result.kind === 'conflict') return Response.json({ error: 'A empresa mudou de estado. Atualize a pesquisa e tente de novo.' }, { status: 409 });
   return Response.json({ discardedAt: result.discardedAt?.toISOString() ?? null });

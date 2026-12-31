@@ -216,6 +216,7 @@ model Lead {
   messages                    MessagingMessage[]
   proposals                   Proposal[]
   cadenceEnrollment           CadenceEnrollment?
+  contactRegistrations        ContactRegistration[]
 
   @@index([stage, stageEnteredAt])
   @@index([stage, stageEnteredAt, id], map: "Lead_stage_stageEnteredAt_id_idx")
@@ -233,12 +234,28 @@ model Activity {
   origin    ActivityOrigin @default(HUMAN)
   channel   Channel?
   note      String
+  /// Only on DISCARDED lines. Values in lib/discard-reasons.ts.
+  discardReason String?
+  discardNote   String?
   effectKey String?        @unique
   createdAt DateTime       @default(now())
   lead      Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
   @@index([actorId])
+}
+
+/// What stays of a discard when its company is erased for good: enough to sum losses by reason.
+model LossRecord {
+  organizationId String    @default("arvello")
+  id             String    @id @default(cuid())
+  /// The erased company's id, only to count it once.
+  leadKey        String
+  reason         String?
+  createdAt      DateTime
+  recoveredAt    DateTime?
+
+  @@index([organizationId, createdAt])
 }
 
 model StageHistory {
@@ -376,6 +393,9 @@ model ProposalVersion {
   customerName String
   notes        String?               @db.Text
   validUntil   DateTime?
+  deliveryTime String?
+  /// Company name, colours and logo as they were; empty on versions saved before it existed.
+  brand        Json?
   saleValue    Decimal               @db.Decimal(12, 2)
   mrr          Decimal               @db.Decimal(12, 2)
   contentHash  String
@@ -386,9 +406,31 @@ model ProposalVersion {
   createdAt    DateTime              @default(now())
   proposal     Proposal              @relation(fields: [proposalId], references: [id], onDelete: Cascade)
   lineItems    ProposalLineItem[]
+  links        ProposalLink[]
 
   @@unique([proposalId, version])
   @@index([status, createdAt])
+}
+
+/// The public address of one version. The code itself is never stored in the clear.
+model ProposalLink {
+  organizationId String          @default("arvello")
+  id             String          @id @default(cuid())
+  versionId      String
+  /// SHA-256 of the code: what the public address is looked up by.
+  codeHash       String          @unique
+  /// The code encrypted with a key that is not in the database, so the team can copy it again.
+  sealedCode     String
+  createdById    String
+  createdAt      DateTime        @default(now())
+  expiresAt      DateTime
+  disabledAt     DateTime?
+  firstOpenedAt  DateTime?
+  lastOpenedAt   DateTime?
+  openCount      Int             @default(0)
+  version        ProposalVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId, createdAt])
 }
 
 model ProposalLineItem {
@@ -398,6 +440,8 @@ model ProposalLineItem {
   serviceName       String
   description       String              @db.Text
   price             Decimal             @db.Decimal(12, 2)
+  /// Unit price in the catalogue then; `price` is what this proposal asks.
+  catalogPrice      Decimal?            @db.Decimal(12, 2)
   billingType       ServiceBillingType
   quantity          Int                 @default(1)
   proposalVersion   ProposalVersion     @relation(fields: [proposalVersionId], references: [id], onDelete: Cascade)
@@ -470,6 +514,19 @@ model CrmTask {
   @@index([state, dueDate])
   @@index([assigneeId, state, dueDate])
   @@index([leadId, createdAt])
+}
+
+model ContactRegistration {
+  id        String    @id
+  leadId    String
+  actorId   String
+  createdAt DateTime  @default(now())
+  undoneAt  DateTime?
+  nextAt    DateTime?
+  snapshot  Json
+  lead      Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
 }
 
 model CadenceEnrollment {
@@ -588,7 +645,13 @@ model MemberProfile {
   removedAt     DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+  /// Mark of the current password, set when it is changed: a session carrying another one has ended.
+  passwordStamp String?
   credential    MemberCredential?
+  passwordReset PasswordReset?
+  pushSubscriptions      PushSubscription[]
+  notificationPreference NotificationPreference?
+  notificationDeliveries NotificationDelivery[]
   crmSavedViews CrmSavedView[]
 }
 
@@ -617,6 +680,17 @@ model MemberCredential {
   member       MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
 }
 
+/// The one recovery link a person may have at a time: a newer request replaces it.
+model PasswordReset {
+  organizationId String        @default("arvello")
+  memberId       String        @id
+  /// SHA-256 of the code in the link.
+  tokenHash      String        @unique
+  createdAt      DateTime      @default(now())
+  expiresAt      DateTime
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
 model ResearchSearchSession {
   id        String   @id
   ownerId   String
@@ -630,13 +704,19 @@ model ResearchSearchSession {
 }
 
 model ResearchDismissal {
+  organizationId String @default("arvello")
   id        String   @id @default(cuid())
   ownerId   String
   osmId     String
+  /// What identifies the same company when another source lists it.
+  name      String?
+  phone     String?
+  address   String?
   createdAt DateTime @default(now())
 
   @@unique([ownerId, osmId])
   @@index([ownerId])
+  @@index([organizationId])
 }
 
 model ResearchCampaign {
@@ -833,6 +913,93 @@ model Organization {
   prospectsPerDay Int       @default(10)
   existingClients Int?
   onboardedAt     DateTime?
+  /// Lowercase #rrggbb. Empty means the default brand.
+  brandPrimary    String?
+  brandSecondary  String?
+  /// A data URL, stored the same way as the profile photo.
+  logo            String?   @db.Text
+  /// "dark", "light" or "mixed": which page colour would swallow the logo.
+  logoTone        String?
+  /// Where customers reach the company from a proposal. Optional.
+  whatsapp        String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+}
+
+/// Attempts at something guessable (password, sign-up). The key is a keyed hash: no e-mail or address is stored.
+model AttemptLimit {
+  key       String   @id
+  attempts  Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// Paid lookups a company made on a day.
+model PaidSearchUsage {
+  organizationId String @default("arvello")
+  day            String
+  bucket         String
+  count          Int    @default(0)
+
+  @@id([organizationId, day, bucket])
+}
+
+/// A ready message of a company, for one niche or for all of them. Archived, never erased.
+model MessageTemplate {
+  organizationId String    @default("arvello")
+  id             String    @id @default(cuid())
+  /// Set when the row replaces one of the starting messages, which live in the code.
+  starterKey     String?
+  title          String
+  /// Empty means every niche.
+  niche          String    @default("")
+  body           String    @db.Text
+  archivedAt     DateTime?
+  createdById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([organizationId, starterKey])
+}
+
+/// One device of one account that receives notices. The same browser serves every account it remembers.
+model PushSubscription {
+  organizationId String        @default("arvello")
+  memberId       String
+  /// From the HttpOnly cookie of the device.
+  deviceId       String
+  /// An address of the push service of the browser, given by the browser.
+  endpoint       String
+  p256dh         String
+  auth           String
+  /// The mark of the password when the device was turned on.
+  passwordStamp  String?
+  createdAt      DateTime      @default(now())
+  seenAt         DateTime      @default(now())
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, deviceId])
+  @@index([deviceId])
+  @@index([endpoint])
+}
+
+model NotificationPreference {
+  organizationId String        @default("arvello")
+  memberId       String        @id
+  followUp       Boolean       @default(false)
+  morning        Boolean       @default(false)
+  darwin         Boolean       @default(false)
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+/// What was already told: the key keeps a notice from going out twice.
+model NotificationDelivery {
+  organizationId String        @default("arvello")
+  memberId       String
+  key            String
+  createdAt      DateTime      @default(now())
+  member         MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, key])
 }
